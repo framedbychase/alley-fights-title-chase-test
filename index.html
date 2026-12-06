@@ -687,6 +687,74 @@
       .mode-btn.locked { opacity: 0.5; }
       .mode-btn.locked .mode-main { color: var(--muted); }
 
+      .mode-btn.mode-poster { border-color: #8f6b00; }
+      /* Sound toggle: always visible on the title screen, same width as
+         the other menu buttons so it reads as part of the menu. */
+      .sound-btn {
+        width: min(94vw, 30rem); min-height: 2.7rem; flex: 0 0 auto;
+        border-radius: 999px; border: 2px solid var(--panel-edge);
+        background: linear-gradient(180deg, #1d1d23, var(--panel)); color: var(--ink);
+        font-size: 0.98rem; font-weight: 800; line-height: 1.25; padding: 0.35rem 0.8rem;
+      }
+      .sound-btn:active { background: #26262d; }
+      .sound-btn.off { color: var(--muted); }
+      /* ---------- Champion Poster screen: one fixed phone screen ----------
+         The card flexes inside the screen and the wrestler picture is the
+         shock absorber (min-height: 0), so the belt strip, name, nickname,
+         defenses line and both buttons always fit — no scrolling, nothing
+         cut off, nothing overlapping. */
+      #poster-screen {
+        align-items: center; text-align: center;
+        height: 100dvh; max-height: 100dvh; overflow: hidden;
+        padding: calc(0.5rem + env(safe-area-inset-top)) calc(0.9rem + env(safe-area-inset-right)) calc(0.6rem + env(safe-area-inset-bottom)) calc(0.9rem + env(safe-area-inset-left));
+        gap: 0.45rem;
+      }
+      #poster-screen > * { flex-shrink: 0; }
+      .poster-card {
+        width: min(94vw, 26rem); flex: 1 1 auto; min-height: 0;
+        display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+        background: linear-gradient(180deg, #1d1d23, var(--panel));
+        border: 3px solid var(--gold); border-radius: 18px;
+        padding: 0.65rem 0.8rem 0.75rem;
+        box-shadow: 0 18px 50px rgba(0,0,0,0.65), 0 0 34px rgba(255,215,94,0.22);
+        overflow: hidden;
+      }
+      .poster-card > * { flex-shrink: 0; }
+      .poster-kicker { margin: 0; color: var(--red); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; font-size: 0.72rem; }
+      .poster-champ {
+        margin: 0; color: var(--gold); font-weight: 900; letter-spacing: 0.06em; line-height: 1.08;
+        font-size: clamp(1.3rem, 6vw, 1.8rem); text-transform: uppercase;
+        text-shadow: 0 2px 0 #7a4d00, 0 0 18px rgba(255,215,94,0.5);
+      }
+      .poster-wrestler {
+        flex: 1 1 auto; min-height: 0; width: auto; max-width: 84%;
+        object-fit: contain; object-position: bottom center; display: block;
+        filter: drop-shadow(0 10px 20px rgba(0,0,0,0.55));
+      }
+      .poster-belt {
+        flex: 0 0 auto; height: min(11dvh, 96px); width: auto; max-width: 94%;
+        object-fit: contain; display: block; background: #000; border-radius: 8px;
+        border: 1px solid rgba(255,215,94,0.45);
+      }
+      .poster-nick { margin: 0; color: var(--gold); font-style: italic; font-weight: 700; font-size: 0.95rem; line-height: 1.25; }
+      .poster-nick[hidden] { display: none; }
+      .poster-name { margin: 0; color: var(--ink); font-weight: 900; font-size: clamp(1.3rem, 6vw, 1.65rem); line-height: 1.12; }
+      .poster-def { margin: 0; color: var(--muted); font-weight: 700; font-size: 0.88rem; line-height: 1.3; }
+      .poster-save {
+        width: min(94vw, 26rem); min-height: 3.2rem; padding: 0.6rem 1.4rem;
+        border-radius: 999px; border: 3px solid #7a4d00;
+        background: linear-gradient(180deg, #ffe98a, var(--gold) 55%, #f0b93c);
+        color: #241a00; font-size: 1.05rem; font-weight: 900; letter-spacing: 0.03em;
+        box-shadow: 0 6px 0 rgba(0,0,0,0.4), 0 12px 26px rgba(0,0,0,0.5);
+      }
+      .poster-save:active { transform: translateY(3px); }
+      #poster-screen .ghost-btn { min-width: 0; width: min(94vw, 26rem); min-height: 2.8rem; padding: 0.5rem 1.2rem; font-size: 0.98rem; }
+      @media (max-height: 520px) {
+        .poster-belt { height: min(9dvh, 64px); }
+        .poster-champ { font-size: 1.15rem; }
+        .poster-name { font-size: 1.15rem; }
+      }
+
       /* ---------- 2-Player RPS screen ---------- */
       #rps-screen {
         align-items: center;
@@ -1070,6 +1138,7 @@
       </div>
       <button id="btn-howto" class="howto-btn" type="button">❓ How to play</button>
       <button id="btn-stats" class="howto-btn" type="button">📊 Run Stats</button>
+      <button id="btn-sound" class="sound-btn" type="button" aria-pressed="true">🔊 Sound On</button>
       <div class="mode-actions">
         <button id="btn-endless" class="mode-btn mode-endless" type="button"><span class="mode-main">🏃 Endless Run</span><span class="mode-sub" id="endless-sub">🔒 Beat Level 1 to unlock</span></button>
         <button id="btn-gauntlet" class="mode-btn mode-gauntlet" type="button"><span class="mode-main">⚔️ Gauntlet Mode</span><span class="mode-sub" id="gauntlet-sub">Showdowns only — how many can you beat?</span></button>
@@ -1077,6 +1146,7 @@
         <button id="btn-tagteam" class="mode-btn mode-tag" type="button"><span class="mode-main">👯 Tag Team</span><span class="mode-sub" id="tag-sub">🔒 Beat Level 5 to unlock</span></button>
         <button id="btn-rivals" class="mode-btn mode-rivals" type="button"><span class="mode-main">🔥 Rivals</span><span class="mode-sub" id="rivals-sub">Your grudge, records &amp; rematches</span></button>
         <button id="btn-defense" class="mode-btn mode-defense" type="button"><span class="mode-main">🏆 Defend the Title</span><span class="mode-sub" id="defense-sub">🔒 Win the belt on Level 20 to unlock</span></button>
+        <button id="btn-poster" class="mode-btn mode-poster" type="button"><span class="mode-main">🖼️ Champion Poster</span><span class="mode-sub" id="poster-sub">🔒 Win the belt on Level 20 to unlock</span></button>
         <button id="btn-daily" class="mode-btn mode-daily" type="button"><span class="mode-main">📅 Daily Challenges</span><span class="mode-sub" id="daily-sub">5 fresh goals today — star one to track it</span></button>
       </div>
       <p class="champ-line" id="title-champ" hidden>🏆 Alley Fights Champion — title belt won!</p>
@@ -1317,6 +1387,28 @@
       <button id="btn-rivals-back" class="ghost-btn" type="button">← Back</button>
     </main>
 
+    <!-- ================= CHAMPION POSTER SCREEN =================
+         Menu-only screen: the equipped wrestler big with the title belt,
+         their name and nickname, ALLEY FIGHTS CHAMPION, and the defenses
+         won count. One fixed phone screen — the card flexes and the
+         wrestler picture gives up height first, so nothing scrolls,
+         nothing is cut off and nothing overlaps. The Save button draws
+         this same poster to a canvas and downloads it as a PNG. -->
+    <main id="poster-screen" class="screen">
+      <img class="screen-logo" data-embed="logo" alt="Alley Fights logo" />
+      <div class="poster-card" id="poster-card">
+        <p class="poster-kicker">Alley Fights Pro Wrestling</p>
+        <h2 class="poster-champ">Alley Fights Champion</h2>
+        <img class="poster-wrestler" id="poster-wrestler-img" alt="Your champion wrestler" />
+        <img class="poster-belt" id="poster-belt-img" alt="Alley Fights title belt" />
+        <p class="poster-nick" id="poster-nick"></p>
+        <p class="poster-name" id="poster-name">Luis Leon</p>
+        <p class="poster-def" id="poster-defenses">Title defenses won: 0</p>
+      </div>
+      <button id="btn-poster-save" class="poster-save" type="button">⬇ Save poster</button>
+      <button id="btn-poster-back" class="ghost-btn" type="button">← Back</button>
+    </main>
+
     <script>
       "use strict";
 
@@ -1334,7 +1426,8 @@
         win: document.getElementById("win-screen"),
         shop: document.getElementById("shop-screen"),
         rps: document.getElementById("rps-screen"),
-        rivals: document.getElementById("rivals-screen")
+        rivals: document.getElementById("rivals-screen"),
+        poster: document.getElementById("poster-screen")
       };
       function showScreen(name) {
         for (var k in screens) screens[k].classList.toggle("active", k === name);
@@ -1776,6 +1869,316 @@
       var btnDailyClose = document.getElementById("btn-daily-close");
       if (btnDailyClose) btnDailyClose.addEventListener("click", function () { if (dailyOverlay) dailyOverlay.hidden = true; });
       if (dailyOverlay) dailyOverlay.addEventListener("click", function (e) { if (e.target === dailyOverlay) dailyOverlay.hidden = true; });
+
+      /* ================= Crowd sounds (Web Audio, synthesized) =================
+         No audio files: every sound is synthesized live with the Web
+         Audio API — a filtered-noise crowd that swells for cheers, a
+         metallic bell, a short pop, and a brief entrance-music sting.
+         Autoplay-safe: the AudioContext is only ever created or resumed
+         inside a user gesture (the global pointerdown/click unlock, the
+         sound toggle, or a tap that starts a run / showdown flow), so
+         nothing can sound before the player has tapped something.
+         The toggle lives on the title screen, defaults to ON, and the
+         choice saves per device. Nothing here touches the run screen —
+         sounds only, no new buttons, words or bars during a run. */
+      var SOUND_KEY = "luisLeonSoundOn";
+      var soundOn = lsGet(SOUND_KEY) !== "0";
+      var audioCtx = null, masterGain = null, noiseBuffer = null;
+      function ensureAudio() {
+        if (!soundOn) return null;
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.9;
+            masterGain.connect(audioCtx.destination);
+            var len = Math.floor(audioCtx.sampleRate * 2);
+            noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            var d = noiseBuffer.getChannelData(0);
+            for (var ni = 0; ni < len; ni++) d[ni] = Math.random() * 2 - 1;
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          return audioCtx;
+        } catch (e) { return null; }
+      }
+      // First tap anywhere unlocks the audio context (creates/resumes
+      // it silently — no sound plays from the unlock itself).
+      document.addEventListener("pointerdown", function () { ensureAudio(); }, { passive: true });
+      document.addEventListener("click", function () { ensureAudio(); });
+      function noiseSource() {
+        var src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+        return src;
+      }
+      // Crowd cheer: two band-passed noise layers whose gain swells up
+      // like a crowd rising, holds a beat, then settles back down.
+      function playCheer() {
+        var ac = ensureAudio(); if (!ac) return;
+        try {
+          var t = ac.currentTime;
+          var dur = 2.4;
+          var g = ac.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.5, t + 0.45);
+          g.gain.setValueAtTime(0.5, t + 1.15);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          g.connect(masterGain);
+          [420, 950].forEach(function (freq, idx) {
+            var src = noiseSource();
+            var bp = ac.createBiquadFilter();
+            bp.type = "bandpass"; bp.frequency.value = freq; bp.Q.value = 0.7;
+            var lg = ac.createGain(); lg.gain.value = idx === 0 ? 0.75 : 0.5;
+            // Slow random-feeling wobble so the roar feels alive.
+            var lfo = ac.createOscillator(); lfo.frequency.value = idx === 0 ? 5.3 : 7.1;
+            var lfoG = ac.createGain(); lfoG.gain.value = 0.18;
+            lfo.connect(lfoG); lfoG.connect(lg.gain);
+            src.connect(bp); bp.connect(lg); lg.connect(g);
+            src.start(t); src.stop(t + dur + 0.1);
+            lfo.start(t); lfo.stop(t + dur + 0.1);
+          });
+        } catch (e) { /* audio is decoration — never break the game */ }
+      }
+      // Ring bell: inharmonic metallic partials with a long decay,
+      // struck `times` times in quick succession (ding-ding-ding).
+      function bellStrike(when) {
+        var partials = [[1567, 0.30], [2093, 0.20], [2637, 0.13], [3520, 0.07]];
+        partials.forEach(function (pr) {
+          var o = audioCtx.createOscillator();
+          o.type = "sine"; o.frequency.value = pr[0];
+          var g = audioCtx.createGain();
+          g.gain.setValueAtTime(pr[1], when);
+          g.gain.exponentialRampToValueAtTime(0.0001, when + 1.1);
+          o.connect(g); g.connect(masterGain);
+          o.start(when); o.stop(when + 1.15);
+        });
+      }
+      function playBell(times) {
+        var ac = ensureAudio(); if (!ac) return;
+        try {
+          var t = ac.currentTime + 0.02;
+          for (var i = 0; i < (times || 1); i++) bellStrike(t + i * 0.38);
+        } catch (e) { /* ignore */ }
+      }
+      // Short pop for a won showdown round: a quick pitch-drop blip
+      // plus a tiny noise snap.
+      function playPop() {
+        var ac = ensureAudio(); if (!ac) return;
+        try {
+          var t = ac.currentTime;
+          var o = ac.createOscillator();
+          o.type = "sine";
+          o.frequency.setValueAtTime(520, t);
+          o.frequency.exponentialRampToValueAtTime(140, t + 0.11);
+          var g = ac.createGain();
+          g.gain.setValueAtTime(0.28, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+          o.connect(g); g.connect(masterGain);
+          o.start(t); o.stop(t + 0.15);
+          var src = noiseSource();
+          var hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1800;
+          var ng = ac.createGain();
+          ng.gain.setValueAtTime(0.12, t);
+          ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+          src.connect(hp); hp.connect(ng); ng.connect(masterGain);
+          src.start(t); src.stop(t + 0.08);
+        } catch (e) { /* ignore */ }
+      }
+      // Entrance music sting: a short triumphant power-chord hit —
+      // three detuned saws through a lowpass, one beat, then out.
+      function playEntranceSting() {
+        var ac = ensureAudio(); if (!ac) return;
+        try {
+          var t = ac.currentTime + 0.05;
+          var lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1600; lp.Q.value = 0.6;
+          var g = ac.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.16, t + 0.06);
+          g.gain.setValueAtTime(0.16, t + 0.55);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+          lp.connect(g); g.connect(masterGain);
+          [110, 164.8, 220, 277.2].forEach(function (freq) {
+            var o = ac.createOscillator();
+            o.type = "sawtooth"; o.frequency.value = freq;
+            o.detune.value = (Math.random() * 10 - 5);
+            o.connect(lp); o.start(t); o.stop(t + 1.0);
+          });
+        } catch (e) { /* ignore */ }
+      }
+      function playRunStartSounds() { playBell(3); playEntranceSting(); }
+      var btnSound = document.getElementById("btn-sound");
+      function renderSoundButton() {
+        if (!btnSound) return;
+        btnSound.textContent = soundOn ? "🔊 Sound On" : "🔇 Sound Off";
+        btnSound.classList.toggle("off", !soundOn);
+        btnSound.setAttribute("aria-pressed", soundOn ? "true" : "false");
+      }
+      if (btnSound) btnSound.addEventListener("click", function () {
+        soundOn = !soundOn;
+        lsSet(SOUND_KEY, soundOn ? "1" : "0");
+        renderSoundButton();
+        if (soundOn) { ensureAudio(); playPop(); }
+        else if (audioCtx) { try { audioCtx.suspend(); } catch (e) { /* ignore */ } }
+      });
+      renderSoundButton();
+
+      /* ================= Champion Poster =================
+         The poster button sits with the other mode buttons and locks
+         exactly like Defend the Title: until the belt is won on Level
+         20 it shows the lock line and does nothing. The poster screen
+         shows the EQUIPPED wrestler big with the title belt, their
+         name and nickname, ALLEY FIGHTS CHAMPION, and the defenses-won
+         count from the saved stats. Save poster redraws the same
+         poster on an offscreen canvas (1080 x 1350) and downloads it
+         as a PNG — the wrestler art, the belt photo and the logo are
+         the game's own embedded images, so the PNG matches the screen. */
+      var btnPoster = document.getElementById("btn-poster");
+      var posterSub = document.getElementById("poster-sub");
+      var posterWrestlerImg = document.getElementById("poster-wrestler-img");
+      var posterBeltImg = document.getElementById("poster-belt-img");
+      var posterNickEl = document.getElementById("poster-nick");
+      var posterNameEl = document.getElementById("poster-name");
+      var posterDefEl = document.getElementById("poster-defenses");
+      // The belt photo already lives in the win screen's showcase —
+      // reuse that exact image for the poster.
+      (function () {
+        var showImg = document.querySelector("#champion-belt-showcase img");
+        if (showImg && posterBeltImg) posterBeltImg.src = showImg.src;
+      })();
+      function renderPosterButton() {
+        if (!btnPoster) return;
+        var champ = titleWon();
+        btnPoster.disabled = !champ;
+        btnPoster.classList.toggle("locked", !champ);
+        if (posterSub) {
+          var dw = loadStats().defensesWon;
+          posterSub.textContent = !champ
+            ? "🔒 Win the belt on Level 20 to unlock"
+            : (dw > 0 ? "Your champion, belt and all · Defenses won: " + dw : "Your champion, belt and all — save it & share it");
+        }
+      }
+      // Split a roster display name into nickname + name: roster names
+      // carry the nickname in quotes up front ("\"The Designer\" Carson
+      // Chris"); Luis's nickname is his alone.
+      function posterNameParts() {
+        var who = equippedWrestlerInfo();
+        if (who.name === "Luis Leon") return { name: "Luis Leon", nick: "The Uncut Gem of Professional Wrestling", src: who.src };
+        var m = /^"([^"]+)"\s+(.+)$/.exec(who.name || "");
+        if (m) return { name: m[2], nick: m[1], src: who.src };
+        return { name: who.name, nick: "", src: who.src };
+      }
+      function renderPoster() {
+        var parts = posterNameParts();
+        if (posterWrestlerImg) { posterWrestlerImg.src = parts.src; posterWrestlerImg.alt = parts.name + " holding the Alley Fights title belt"; }
+        if (posterNameEl) posterNameEl.textContent = parts.name;
+        if (posterNickEl) {
+          posterNickEl.textContent = parts.nick ? "\u201C" + parts.nick + "\u201D" : "";
+          posterNickEl.hidden = !parts.nick;
+        }
+        if (posterDefEl) {
+          var dw = loadStats().defensesWon;
+          posterDefEl.textContent = "Title defenses won: " + dw;
+        }
+      }
+      if (btnPoster) btnPoster.addEventListener("click", function () {
+        if (!titleWon()) return;
+        renderPoster();
+        showScreen("poster");
+      });
+      var btnPosterBack = document.getElementById("btn-poster-back");
+      if (btnPosterBack) btnPosterBack.addEventListener("click", goToTitle);
+      function loadPosterImg(src, cb) {
+        var im = new Image();
+        im.onload = function () { cb(im); };
+        im.onerror = function () { cb(null); };
+        im.src = src;
+      }
+      function drawContain(g, im, cx, bottom, maxW, maxH) {
+        if (!im || !im.naturalWidth) return;
+        var sc = Math.min(maxW / im.naturalWidth, maxH / im.naturalHeight);
+        var w = im.naturalWidth * sc, h = im.naturalHeight * sc;
+        g.drawImage(im, cx - w / 2, bottom - h, w, h);
+      }
+      var btnPosterSave = document.getElementById("btn-poster-save");
+      if (btnPosterSave) btnPosterSave.addEventListener("click", function () {
+        var parts = posterNameParts();
+        var dw = loadStats().defensesWon;
+        var beltSrc = posterBeltImg ? posterBeltImg.src : "";
+        loadPosterImg(LOGO_IMG, function (logoIm) {
+          loadPosterImg(parts.src, function (wIm) {
+            loadPosterImg(beltSrc, function (bIm) {
+              var c = document.createElement("canvas");
+              c.width = 1080; c.height = 1350;
+              var g = c.getContext("2d");
+              // Backdrop: near-black with a red arena glow up top.
+              g.fillStyle = "#0a0a10"; g.fillRect(0, 0, 1080, 1350);
+              var glow = g.createRadialGradient(540, 120, 60, 540, 120, 780);
+              glow.addColorStop(0, "rgba(224,35,28,0.5)");
+              glow.addColorStop(1, "rgba(224,35,28,0)");
+              g.fillStyle = glow; g.fillRect(0, 0, 1080, 1350);
+              // Gold frame.
+              g.strokeStyle = "#ffd75e"; g.lineWidth = 8; g.strokeRect(26, 26, 1028, 1298);
+              g.strokeStyle = "rgba(255,215,94,0.35)"; g.lineWidth = 2; g.strokeRect(48, 48, 984, 1254);
+              g.textAlign = "center"; g.textBaseline = "middle";
+              // Logo, then the champion banner.
+              drawContain(g, logoIm, 540, 208, 620, 140);
+              g.fillStyle = "#ffd75e";
+              g.font = "900 62px 'Avenir Next','Segoe UI',sans-serif";
+              g.shadowColor = "rgba(255,215,94,0.55)"; g.shadowBlur = 18;
+              g.fillText("ALLEY FIGHTS CHAMPION", 540, 268);
+              g.shadowBlur = 0;
+              // The champion, big, standing on the belt line.
+              drawContain(g, wIm, 540, 884, 780, 560);
+              // The belt, across the bottom of the wrestler area.
+              if (bIm && bIm.naturalWidth) {
+                var bw = Math.min(840, bIm.naturalWidth);
+                var bh = bw * (bIm.naturalHeight / bIm.naturalWidth);
+                if (bh > 190) { bh = 190; bw = bh * (bIm.naturalWidth / bIm.naturalHeight); }
+                g.fillStyle = "#000";
+                g.fillRect(540 - bw / 2, 896, bw, bh);
+                g.drawImage(bIm, 540 - bw / 2, 896, bw, bh);
+              }
+              var textY = 896 + (bIm && bIm.naturalWidth ? Math.min(190, 840 * (bIm.naturalHeight / bIm.naturalWidth)) : 0) + 44;
+              if (parts.nick) {
+                g.fillStyle = "#ffd75e";
+                g.font = "italic 700 40px 'Avenir Next','Segoe UI',sans-serif";
+                g.fillText("\u201C" + parts.nick + "\u201D", 540, textY);
+                textY += 62;
+              }
+              g.fillStyle = "#f5f5f7";
+              g.font = "900 74px 'Avenir Next','Segoe UI',sans-serif";
+              g.fillText(parts.name, 540, textY);
+              textY += 64;
+              g.fillStyle = "#b9bbc4";
+              g.font = "700 36px 'Avenir Next','Segoe UI',sans-serif";
+              g.fillText("Title defenses won: " + dw, 540, textY);
+              g.fillStyle = "#e0231c";
+              g.font = "800 27px 'Avenir Next','Segoe UI',sans-serif";
+              g.fillText("A L L E Y   F I G H T S   P R O   W R E S T L I N G", 540, 1286);
+              function deliver(url) {
+                var a = document.createElement("a");
+                a.href = url;
+                a.download = "alley-fights-champion-poster.png";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+              }
+              if (c.toBlob) {
+                c.toBlob(function (blob) {
+                  if (!blob) { deliver(c.toDataURL("image/png")); return; }
+                  var url = URL.createObjectURL(blob);
+                  deliver(url);
+                  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+                }, "image/png");
+              } else {
+                deliver(c.toDataURL("image/png"));
+              }
+            });
+          });
+        });
+      });
 
       /* ================= Title Defenses =================
          The champion's mode button: locked until the belt is won on
@@ -2847,6 +3250,7 @@
         else { sdYouImg.src = HERO_IMG; sdYouImg.alt = "Luis Leon"; sdYouName.textContent = "Luis Leon"; }
         sdEl.hidden = false;
         renderShowdown();
+        playBell(2);
         shake = Math.max(shake, 5);
         // Staged intro — boom, boom, boom, BANG: the Alley Fights logo
         // pops in alone, then your wrestler on the left, then the big VS,
@@ -2925,6 +3329,7 @@
           showdown.lastResult = "win";
           showdown.note = p.label + " " + p.verb + " " + f.label + " — round to YOU!";
           addFinisher(30);
+          playPop();
           if (showdown.taunted) {
             coinCount += 15;
             hudCoins.textContent = String(coinCount);
@@ -3011,6 +3416,7 @@
         }
         if (sdRematchBtn) sdRematchBtn.hidden = wonShowdown;
         sdOutcome.hidden = false;
+        if (wonShowdown) playCheer();
         shake = Math.max(shake, wonShowdown ? 7 : 9);
         renderShowdown();
       }
@@ -4169,6 +4575,7 @@
 
       function markGoalReached() {
         goalHit = true;
+        playCheer();
         goalNewlyUnlocked = false;
         shake = 0;
         // Gold celebration burst around the wrestler — the goal is
@@ -5762,6 +6169,7 @@
         saveStats(stP);
         showScreen("game");
         renderDailyTrack();
+        playRunStartSounds();
         startLoop();
       }
       function goToTitle() {
@@ -6243,6 +6651,7 @@
       function showWin() {
         stopLoop();
         restoreTagEquip();
+        playCheer();
         var lvl = currentLevel();
         var distM = Math.floor(distancePx / PX_PER_M);
         var rec = recordRun(distM);
@@ -6586,6 +6995,8 @@
         renderModeButtons();
         renderTagButton();
         renderDefenseButton();
+        renderPosterButton();
+        renderSoundButton();
         renderDailyButton();
         renderRivals();
       }
