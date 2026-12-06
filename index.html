@@ -2437,14 +2437,48 @@
 
       // The obstacles are wrestling weapons — and which one you run into
       // decides the damage: a chair is just a tap, barbed wire is huge.
-      var OBSTACLE_TYPES = ["chair", "table", "ladder", "barbedwire"];
+      var OBSTACLE_TYPES = ["chair", "table", "ladder", "barbedwire", "kendo", "thumbtacks", "sledgehammer", "trashcan", "guitar", "lighttube", "steelsteps"];
       var OBSTACLE_SIZE = {
         chair:      { w: 46,  h: 62 },
         table:      { w: 110, h: 58 },
         ladder:     { w: 56,  h: 132 },
-        barbedwire: { w: 92,  h: 48 }
+        barbedwire: { w: 92,  h: 48 },
+        kendo:      { w: 36,  h: 102 },
+        thumbtacks: { w: 112, h: 22 },
+        sledgehammer: { w: 68, h: 118 },
+        trashcan:   { w: 54,  h: 58 },
+        guitar:     { w: 58,  h: 98 },
+        lighttube:  { w: 76,  h: 108 },
+        steelsteps: { w: 80,  h: 68 }
       };
-      var OBSTACLE_DAMAGE = { chair: 5, table: 15, ladder: 25, barbedwire: 50, wrestler: 10 };
+      var OBSTACLE_DAMAGE = { chair: 5, table: 15, ladder: 25, barbedwire: 50, wrestler: 10, kendo: 20, thumbtacks: 15, sledgehammer: 35, trashcan: 10, guitar: 30, lighttube: 20, steelsteps: 25 };
+      // Weighted spawn pool: the original four dominate (~74%), each new
+      // weapon is kept LOW (3–4%) so it feels random and fresh when it
+      // shows up — never repetitive — mixed in at every level.
+      var OBSTACLE_WEIGHTS = [
+        ["chair", 26], ["table", 21], ["ladder", 16], ["barbedwire", 11],
+        ["kendo", 4], ["thumbtacks", 4], ["trashcan", 4], ["lighttube", 4], ["steelsteps", 4],
+        ["sledgehammer", 3], ["guitar", 3]
+      ];
+      // Dodge variety: JUMP-ONLY weapons are solid to the mat (chair,
+      // barbed wire, kendo, thumbtacks, trash can, steel steps) — the
+      // only clean way past is over them. SLIDE-UNDER weapons swing /
+      // hang high (table, ladder, sledgehammer, guitar, light tube) —
+      // sliding drops him under the danger line, and jumping also works
+      // on the shorter ones, so the player has to read each weapon and
+      // pick jump vs slide instead of doing the same move every time.
+      var SLIDE_UNDER_TYPES = { table: 1, ladder: 1, sledgehammer: 1, guitar: 1, lighttube: 1 };
+      function pickObstacleType() {
+        var total = 0, i;
+        for (i = 0; i < OBSTACLE_WEIGHTS.length; i++) total += OBSTACLE_WEIGHTS[i][1];
+        var roll = Math.random() * total, acc = 0;
+        for (i = 0; i < OBSTACLE_WEIGHTS.length; i++) { acc += OBSTACLE_WEIGHTS[i][1]; if (roll <= acc) return OBSTACLE_WEIGHTS[i][0]; }
+        return "chair";
+      }
+      // Sledgehammer swing cycle (seconds): wind-up, slam, hold/recover.
+      var SLEDGE_CYCLE = 1.8, SLEDGE_WINDUP = 0.9, SLEDGE_SLAM_END = 1.55;
+      function sledgePhase(o) { return (o.swingT || 0) % SLEDGE_CYCLE; }
+      function sledgeIsStriking(o) { var p = sledgePhase(o); return p >= SLEDGE_WINDUP && p <= SLEDGE_SLAM_END; }
       // Wrestler obstacles: one of the seven unlockable wrestlers standing in
       // the run, drawn with their own sprite. Same size class as the runner.
       var WRESTLER_OBSTACLE_SIZE = { w: 54, h: 100 };
@@ -2641,7 +2675,7 @@
         THEME = lvl.theme;
         player = {
           x: PLAYER_X, y: GROUND_Y - 96, w: 44, h: 96,
-          vy: 0, onGround: true, coyote: 0, jumpBuf: 0, jumps: 0, flipT: 0, slideT: 0
+          vy: 0, onGround: true, coyote: 0, jumpBuf: 0, jumps: 0, flipT: 0, slideT: 0, fallT: 0, slowT: 0
         };
         obstacles = [];
         pickups = [];
@@ -3618,13 +3652,13 @@
           nextSpawnX += WRESTLER_OBSTACLE_SIZE.w + fgap;
           return;
         }
-        var type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
+        var type = pickObstacleType();
         // No fresh ladders rolling in mid-flight: a ladder's top reaches
         // up into the low flight band, and pairing one with a hanging
         // hazard overhead would leave no safe altitude at all.
-        if (flyTime > 0 && type === "ladder") type = "table";
+        if (flyTime > 0 && (type === "ladder" || type === "sledgehammer" || type === "kendo" || type === "lighttube")) type = "table";
         var size = OBSTACLE_SIZE[type];
-        obstacles.push({ type: type, x: nextSpawnX, w: size.w, h: size.h, dead: false });
+        obstacles.push({ type: type, x: nextSpawnX, w: size.w, h: size.h, dead: false, swingT: Math.random() * SLEDGE_CYCLE, bouncePhase: Math.random() * Math.PI * 2, bounceY: 0, rollRot: 0 });
         // The gap also breathes with the run's spacing ramp (spacingMul):
         // wide open early, packing down to the usual density as the run
         // goes on. It always leaves room to land and jump again between
@@ -3914,6 +3948,8 @@
         if (invulnTime > 0) invulnTime -= dt;
         if (flyTime > 0) { flyTime -= dt; if (flyTime <= 0) { flyTime = 0; player.jumps = 1; endFlight(); } }
         if (player.slideT > 0) player.slideT -= dt;
+        if (player.fallT > 0) player.fallT -= dt;
+        if (player.slowT > 0) player.slowT -= dt;
         if (inAlley) player.slideT = 0; // no room to slide in the alley
         if (tauntTime > 0) {
           tauntTime -= dt;
@@ -3950,6 +3986,10 @@
         var effSpeed = speed + (dashTime > 0 ? 280 : 0);
         // Taunting: he stops and poses — the world crawls while he does
         if (tauntTime > 0) effSpeed *= 0.3;
+        // Kendo fall: flat on his face, the world crawls while he recovers
+        if (player.fallT > 0) effSpeed *= 0.22;
+        // Thumbtacks: limping slow for a few seconds after landing in them
+        else if (player.slowT > 0) effSpeed *= 0.55;
         var dx = effSpeed * dt;
         // Climbing a wall is slower than running — that's the trade for
         // the coin line up the wall (see the Building Climb constants).
@@ -3977,7 +4017,10 @@
         // second tap mid-air fires the double jump (with a backflip).
         if (jumpQueued) {
           jumpQueued = false;
-          if (tauntTime > 0 || wallRunTime > 0) {
+          if (player.fallT > 0) {
+            // Flat on his face from a kendo hit: no jump until he recovers
+            player.jumpBuf = 0;
+          } else if (tauntTime > 0 || wallRunTime > 0) {
             // Posing for the crowd / running the wall: no jump fires
             player.jumpBuf = 0;
           } else if (climbState === "climb") {
@@ -4015,7 +4058,9 @@
         if (fastFallQueued) {
           fastFallQueued = false;
           player.jumpBuf = 0;
-          if (wallRunTime > 0) {
+          if (player.fallT > 0) {
+            // Flat on his face: no slide, no slam until he gets up
+          } else if (wallRunTime > 0) {
             // Swipe down mid-wall-run: drop back to the street NOW —
             // timing this drop is the whole risk of the move
             wallRunTime = 0;
@@ -4301,6 +4346,22 @@
           }
         }
 
+        // Animated new weapons tick here: the trash can rolls and bounces
+        // toward the Wrestler (the one weapon that closes in on its own),
+        // and the sledgehammer runs its wind-up / slam cycle.
+        for (var tj = 0; tj < obstacles.length; tj++) {
+          var to = obstacles[tj];
+          if (to.dead) continue;
+          if (to.type === "trashcan") {
+            to.x -= 135 * dt;
+            to.bouncePhase = (to.bouncePhase || 0) + dt * 9;
+            to.bounceY = Math.abs(Math.sin(to.bouncePhase)) * 20;
+            to.rollRot = (to.rollRot || 0) + dt * 5.5;
+          } else if (to.type === "sledgehammer") {
+            to.swingT = (to.swingT || 0) + dt;
+          }
+        }
+
         // Obstacles: dashing smashes through, a crown shield blocks one hit,
         // otherwise one hit ends the run (slightly forgiving hitbox)
         for (var oj = obstacles.length - 1; oj >= 0; oj--) {
@@ -4320,14 +4381,24 @@
           // Up on a wall or a rooftop, a street rival can't reach him —
           // he charges on underneath and the run-in resolves as passed
           if (o.type === "wrestler" && climbState !== "run") continue;
+          // Sledgehammer only connects while it is actually swinging
+          // through / holding low — during the visible wind-up he can
+          // slip straight past it. That's the timing the wind-up sells.
+          if (o.type === "sledgehammer" && !sledgeIsStriking(o)) continue;
           var hitbox = { x: osx + 5, y: GROUND_Y - o.h + 6, w: o.w - 10, h: o.h - 6 };
+          // Trash can rides its bounce: its solid box lifts off the mat
+          if (o.type === "trashcan") hitbox.y = GROUND_Y - (o.bounceY || 0) - o.h + 6;
+          // Sledgehammer head swings out toward the runner past its base
+          if (o.type === "sledgehammer") { hitbox.x = osx - 18; hitbox.w = o.w + 10; }
           var sliding = player.slideT > 0 && player.onGround;
-          // Sliding low: his box shrinks to SLIDE_H, and a table or a
-          // ladder only counts a hit ABOVE the slide clearance line —
-          // so he slides clean under both instead of clipping them.
-          // Chairs and barbed wire stay solid all the way down to the
-          // mat: no sliding through those.
-          if (sliding && (o.type === "table" || o.type === "ladder")) {
+          // Sliding low: his box shrinks to SLIDE_H, and a slide-under
+          // weapon (table, ladder, sledgehammer swing, guitar swing,
+          // light tube rig) only counts a hit ABOVE the slide clearance
+          // line — so he slides clean under all of them. Everything
+          // else (chair, barbed wire, kendo, thumbtacks, trash can,
+          // steel steps) stays solid all the way down to the mat:
+          // no sliding through those, he has to jump them.
+          if (sliding && SLIDE_UNDER_TYPES[o.type]) {
             hitbox.h = Math.max(0, (GROUND_Y - SLIDE_CLEAR) - hitbox.y);
           }
           // (the slide box hangs off his feet, so it sits right on a
@@ -4339,6 +4410,8 @@
               o.dead = true;
               burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#7ce7ff", 14);
               burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#ffd75e", 10);
+              if (o.type === "guitar") { burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#c47a2b", 12); burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#8a4a16", 10); }
+              if (o.type === "lighttube") { burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#eaffff", 14); burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#bfefff", 10); burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#ffffff", 8); }
               shake = Math.max(shake, 5);
             } else if (invulnTime > 0) {
               // just shield-blocked something — ghost through briefly
@@ -4541,6 +4614,47 @@
         burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#ff5f6e", 14);
         burst(player.x + player.w / 2, player.y + player.h / 2, "#f6f2ff", 8);
         shake = Math.max(shake, 7);
+        // New-weapon reactions
+        if (o.type === "kendo") {
+          // Falls flat on his face: grounded, face-down, brief recovery
+          player.fallT = 0.95;
+          player.slowT = 0;
+          player.vy = 0;
+          player.onGround = true;
+          player.y = GROUND_Y - player.h;
+          player.slideT = 0;
+          player.flipT = 0;
+          burst(player.x + player.w / 2, GROUND_Y - 6, "#d8cfc0", 12);
+          shake = Math.max(shake, 8);
+        } else if (o.type === "thumbtacks") {
+          // Limping slow for a few seconds after landing in the pile
+          player.slowT = 3.0;
+          burst(player.x + player.w / 2, GROUND_Y - 8, "#c9d1de", 10);
+          burst(player.x + player.w / 2, GROUND_Y - 8, "#ff5f6e", 6);
+        } else if (o.type === "sledgehammer") {
+          shake = Math.max(shake, 11);
+          burst(osx + o.w / 2, GROUND_Y - 10, "#d8cfc0", 14);
+        } else if (o.type === "guitar") {
+          // Smashes over his head and breaks into pieces
+          burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#c47a2b", 16);
+          burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#8a4a16", 12);
+          burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#ffd75e", 8);
+          burst(player.x + player.w / 2, player.y + 10, "#c47a2b", 10);
+          shake = Math.max(shake, 9);
+        } else if (o.type === "trashcan") {
+          burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#9aa3b5", 10);
+        } else if (o.type === "lighttube") {
+          // Fluorescent tube shatters into bright shards on impact
+          burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#eaffff", 16);
+          burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#bfefff", 12);
+          burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#ffffff", 10);
+          burst(player.x + player.w / 2, player.y + 24, "#eaffff", 8);
+          shake = Math.max(shake, 8);
+        } else if (o.type === "steelsteps") {
+          burst(osx + o.w / 2, GROUND_Y - o.h / 2, "#9aa3b5", 10);
+          burst(player.x + player.w / 2, GROUND_Y - 6, "#d8cfc0", 10);
+          shake = Math.max(shake, 9);
+        }
         if (hp <= 0) { die(); return; }
         invulnTime = 1.5;
       }
@@ -5374,11 +5488,195 @@
         else drawAirTruss(sx, ao.w);
       }
 
+      /* ===== New weapons (canvas-drawn, in-world) ===== */
+      function drawKendo(sx) {
+        var base = GROUND_Y;
+        ctx.save(); ctx.translate(sx, base);
+        // small weighted base block it stands in
+        ctx.fillStyle = "#23232f"; ctx.fillRect(6, -10, 24, 10);
+        ctx.fillStyle = "#3a3a48"; ctx.fillRect(6, -10, 24, 3);
+        // bamboo shaft leaning into the runner's path, segmented
+        ctx.save(); ctx.translate(18, -8); ctx.rotate(-0.09);
+        ctx.fillStyle = "#d9b878"; ctx.fillRect(-5, -94, 10, 94);
+        ctx.fillStyle = "#c49a52"; ctx.fillRect(2, -94, 3, 94);
+        ctx.fillStyle = "#8a6a30";
+        for (var i = 0; i < 4; i++) ctx.fillRect(-5, -88 + i * 22, 10, 3);
+        // red cord grip at the bottom
+        ctx.fillStyle = "#b02020"; ctx.fillRect(-5, -26, 10, 18);
+        ctx.fillStyle = "#7a1414"; ctx.fillRect(-5, -26, 10, 3); ctx.fillRect(-5, -18, 10, 3);
+        // rounded tip cap
+        ctx.fillStyle = "#e8cc8e"; ctx.beginPath(); ctx.arc(0, -94, 5, Math.PI, 0); ctx.fill();
+        ctx.restore(); ctx.restore();
+      }
+
+      function drawThumbtacks(sx) {
+        var base = GROUND_Y;
+        ctx.save(); ctx.translate(sx, base);
+        // scattered pile: flat grey mound the whole width of the obstacle
+        ctx.fillStyle = "#6d7688";
+        ctx.beginPath(); ctx.ellipse(56, -4, 56, 9, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#8f99ab";
+        ctx.beginPath(); ctx.ellipse(56, -5, 46, 7, 0, Math.PI, 0); ctx.fill();
+        // pins at fixed offsets (stable frame to frame): stem + flat head
+        var pins = [6, 16, 27, 38, 49, 60, 71, 82, 93, 104, 12, 33, 55, 77, 99, 22, 44, 66, 88];
+        var hs = [13, 18, 11, 16, 20, 12, 17, 11, 15, 13, 8, 9, 10, 9, 8, 7, 7, 7, 7];
+        for (var i = 0; i < pins.length; i++) {
+          var px = pins[i], ph = hs[i];
+          ctx.strokeStyle = "#dfe5ef"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(px, -4); ctx.lineTo(px, -4 - ph); ctx.stroke();
+          ctx.fillStyle = i % 3 ? "#c3cadb" : "#ffd75e";
+          ctx.beginPath(); ctx.arc(px, -3, 2.4, 0, Math.PI * 2); ctx.fill();
+        }
+        // a couple of sharp glints off the pile
+        ctx.fillStyle = "rgba(255,255,255," + (0.5 + 0.4 * Math.sin(elapsed * 5 + sx * 0.1)) + ")";
+        ctx.beginPath(); ctx.arc(30, -14, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(78, -17, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawSledgehammer(sx, o) {
+        var base = GROUND_Y;
+        var ph = sledgePhase(o || {});
+        var ang;
+        if (ph < SLEDGE_WINDUP) {
+          // Wind-up: hauls back slowly with a heavy tremble — the tell
+          var wp = ph / SLEDGE_WINDUP;
+          ang = 0.12 + wp * 0.78 + Math.sin(elapsed * 34) * 0.028 * wp;
+        } else if (ph < SLEDGE_WINDUP + 0.25) {
+          var sp = (ph - SLEDGE_WINDUP) / 0.25;
+          ang = 0.9 - sp * 1.68; // the slam: fast fall toward the runner
+        } else {
+          ang = -0.78 + Math.sin((ph - SLEDGE_WINDUP - 0.25) * 9) * 0.03; // settled low, striking zone
+        }
+        ctx.save(); ctx.translate(sx, base);
+        // pivot base: heavy steel block bolted to the mat
+        ctx.fillStyle = "#23232f"; ctx.fillRect(18, -14, 32, 14);
+        ctx.fillStyle = "#3a3a48"; ctx.fillRect(18, -14, 32, 4);
+        ctx.save(); ctx.translate(34, -12); ctx.rotate(ang);
+        // long handle
+        ctx.fillStyle = "#8a5a33"; ctx.fillRect(-4, -100, 8, 100);
+        ctx.fillStyle = "#6e4525"; ctx.fillRect(1, -100, 3, 100);
+        // big double-faced head at the top
+        ctx.fillStyle = "#5b6678"; ctx.fillRect(-19, -116, 38, 20);
+        ctx.fillStyle = "#7d8798"; ctx.fillRect(-19, -116, 38, 6);
+        ctx.fillStyle = "#454f5e"; ctx.fillRect(-19, -100, 38, 4);
+        ctx.fillStyle = "#2e3542"; ctx.fillRect(-23, -112, 4, 12); ctx.fillRect(19, -112, 4, 12);
+        ctx.restore();
+        // pivot bolt
+        ctx.fillStyle = "#c3cadb"; ctx.beginPath(); ctx.arc(34, -12, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#454f5e"; ctx.beginPath(); ctx.arc(34, -12, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawTrashCan(sx, o) {
+        var bounce = (o && o.bounceY) || 0;
+        var rot = (o && o.rollRot) || 0;
+        ctx.save(); ctx.translate(sx + 27, GROUND_Y - bounce - 21);
+        // body lying on its side, rolling toward the runner
+        ctx.fillStyle = "#8f99ab"; ctx.fillRect(-27, -19, 46, 38);
+        ctx.fillStyle = "#aeb7c6"; ctx.fillRect(-27, -19, 46, 7);
+        ctx.fillStyle = "#6d7688"; ctx.fillRect(-27, 10, 46, 9);
+        ctx.strokeStyle = "#5b6678"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-14, -19); ctx.lineTo(-14, 19); ctx.moveTo(0, -19); ctx.lineTo(0, 19); ctx.stroke();
+        // round end cap with spokes that spin with the roll
+        ctx.fillStyle = "#c3cadb"; ctx.beginPath(); ctx.arc(21, 0, 19, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#6d7688"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(21, 0, 15, 0, Math.PI * 2); ctx.stroke();
+        ctx.save(); ctx.translate(21, 0); ctx.rotate(rot);
+        ctx.strokeStyle = "#7d8798"; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.moveTo(0, -12); ctx.lineTo(0, 12); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = "#454f5e"; ctx.beginPath(); ctx.arc(21, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+        // dented lid trailing at the back
+        ctx.fillStyle = "#7d8798"; ctx.beginPath(); ctx.ellipse(-31, 12, 7, 11, 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawGuitar(sx) {
+        var base = GROUND_Y;
+        ctx.save(); ctx.translate(sx + 29, base); ctx.rotate(-0.1);
+        // neck + headstock rising up
+        ctx.fillStyle = "#5a3418"; ctx.fillRect(-3, -96, 7, 52);
+        ctx.fillStyle = "#2b1a0e"; ctx.fillRect(-4, -106, 9, 12);
+        ctx.fillStyle = "#c3cadb"; ctx.fillRect(-4, -103, 2, 2); ctx.fillRect(3, -103, 2, 2); ctx.fillRect(-4, -98, 2, 2); ctx.fillRect(3, -98, 2, 2);
+        // sunburst body (figure-eight)
+        var bg = ctx.createRadialGradient(0, -34, 4, 0, -30, 30);
+        bg.addColorStop(0, "#e8a34c"); bg.addColorStop(0.65, "#c47a2b"); bg.addColorStop(1, "#7a3c10");
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(0, -20, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -40, 14.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#4a2408"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, -20, 20, 0, Math.PI * 2); ctx.stroke();
+        // sound hole + bridge + strings
+        ctx.fillStyle = "#1a0d04"; ctx.beginPath(); ctx.arc(0, -38, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2b1a0e"; ctx.fillRect(-8, -18, 16, 4);
+        ctx.strokeStyle = "rgba(255,240,200,0.8)"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-2, -94); ctx.lineTo(-2, -16); ctx.moveTo(2, -94); ctx.lineTo(2, -16); ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawLightTube(sx) {
+        var base = GROUND_Y;
+        ctx.save(); ctx.translate(sx, base);
+        // two A-frame stands with a clear gap underneath to slide through
+        ctx.strokeStyle = "#39415e"; ctx.lineWidth = 5; ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(10, 0); ctx.lineTo(16, -78); ctx.moveTo(22, 0); ctx.lineTo(16, -78);
+        ctx.moveTo(54, 0); ctx.lineTo(60, -78); ctx.moveTo(66, 0); ctx.lineTo(60, -78);
+        ctx.stroke();
+        ctx.fillStyle = "#232a42"; ctx.fillRect(4, -84, 24, 7); ctx.fillRect(48, -84, 24, 7);
+        // the tube itself: glowing fluorescent bar across the top
+        var flick = 0.92 + 0.08 * Math.sin(elapsed * 27 + sx * 0.05);
+        ctx.save();
+        ctx.globalAlpha = flick;
+        ctx.shadowColor = "#bfefff"; ctx.shadowBlur = 16;
+        ctx.fillStyle = "#39415e"; ctx.fillRect(2, -104, 72, 16);
+        if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(6, -101, 64, 10, 5); ctx.fillStyle = "#eaffff"; ctx.fill(); }
+        else { ctx.fillStyle = "#eaffff"; ctx.fillRect(6, -101, 64, 10); }
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(10, -99, 56, 3);
+        ctx.restore();
+        // cold light spill under the tube
+        var lg = ctx.createLinearGradient(0, -88, 0, -30);
+        lg.addColorStop(0, "rgba(191,239,255,0.20)"); lg.addColorStop(1, "rgba(191,239,255,0)");
+        ctx.fillStyle = lg; ctx.fillRect(4, -88, 68, 58);
+        ctx.restore();
+      }
+
+      function drawSteelSteps(sx) {
+        var base = GROUND_Y;
+        ctx.save(); ctx.translate(sx, base);
+        // three solid steel tiers rising toward the ring side
+        var tiers = [[0, -22, 80], [0, -44, 62], [0, -66, 44]];
+        for (var i = 0; i < tiers.length; i++) {
+          var tw = tiers[i][2], ty = tiers[i][1];
+          ctx.fillStyle = i % 2 ? "#6d7688" : "#7d8798";
+          ctx.fillRect(0, ty, tw, 22);
+          ctx.fillStyle = "#aeb7c6"; ctx.fillRect(0, ty, tw, 4);
+          ctx.fillStyle = "#454f5e"; ctx.fillRect(0, ty + 18, tw, 4);
+          // diamond-plate dots on the tread
+          ctx.fillStyle = "rgba(20,24,34,0.45)";
+          for (var d = 8; d < tw - 4; d += 13) { ctx.fillRect(d, ty + 8, 4, 2); ctx.fillRect(d + 6, ty + 13, 4, 2); }
+        }
+        // yellow edge stripe on the top step + side bolts
+        ctx.fillStyle = "#ffd75e"; ctx.fillRect(0, -66, 44, 3);
+        ctx.fillStyle = "#2e3542";
+        ctx.beginPath(); ctx.arc(6, -11, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(74, -11, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
       function drawObstacle(o, sx) {
         if (o.type === "chair") drawChair(sx);
         else if (o.type === "table") drawTable(sx);
         else if (o.type === "ladder") drawLadder(sx);
         else if (o.type === "wrestler") drawWrestlerObstacle(o, sx);
+        else if (o.type === "kendo") drawKendo(sx);
+        else if (o.type === "thumbtacks") drawThumbtacks(sx);
+        else if (o.type === "sledgehammer") drawSledgehammer(sx, o);
+        else if (o.type === "trashcan") drawTrashCan(sx, o);
+        else if (o.type === "guitar") drawGuitar(sx);
+        else if (o.type === "lighttube") drawLightTube(sx);
+        else if (o.type === "steelsteps") drawSteelSteps(sx);
         else drawBarbedWire(sx);
       }
 
@@ -6019,6 +6317,9 @@
         // Sliding: he drops low and stretches out along the mat
         var slidingNow = player.slideT > 0 && player.onGround && !dead;
         if (slidingNow) drawH = 64;
+        // Kendo fall: flat on his face along the mat while fallT runs
+        var fallenNow = player.fallT > 0 && !dead;
+        if (fallenNow) drawH = 72;
         var drawW = drawH * (1069 / 1477);
         if (runnerImg) {
           var rimW = runnerImg.width || runnerImg.naturalWidth;
@@ -6032,6 +6333,7 @@
         if (invulnTime > 0 && !dead) ctx.globalAlpha = Math.sin(elapsed * 24) > 0 ? 0.4 : 0.85;
         ctx.translate(player.x + player.w / 2, dy + drawH / 2);
         if (dead) ctx.rotate(0.9);
+        else if (fallenNow) ctx.rotate(1.35);
         else if (player.flipT > 0) ctx.rotate(-(1 - player.flipT / 0.5) * Math.PI * 2);
         else if (slidingNow) ctx.rotate(-0.3);
         else if (wallRunTime > 0) ctx.rotate(-0.35);
