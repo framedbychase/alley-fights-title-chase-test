@@ -772,6 +772,11 @@
       .rps-title { margin: 0; font-size: clamp(1.3rem, 5.5vw, 1.9rem); line-height: 1.15; }
       .rps-note { margin: 0; color: var(--muted); font-size: 0.92rem; font-weight: 700; line-height: 1.4; max-width: 28rem; }
       .rps-list { width: 100%; }
+      /* Format menu: the two Best of 3 / Best of 7 choices stack like
+         the title screen's mode buttons. Just a kicker, title, note,
+         two buttons and the menu button — everything fits one phone
+         screen with room to spare, nothing scrolls or overlaps. */
+      .rps-format-list { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; max-width: 28rem; margin-top: 0.4rem; }
       /* Wrestler picking is a picture grid — 3 columns, one tile per
          wrestler (Luis + the 12 roster wrestlers = 13 tiles). The grid
          does NOT squeeze onto one screen anymore: every row keeps the
@@ -7467,15 +7472,18 @@
 
       /* ================= 2-Player RPS =================
          A separate mode for two real people sharing one phone. Flow:
-         Player 1 picks any wrestler — in RPS ONLY all 10 are open,
-         whether the player owns them in the shop or not — then
-         Player 2 picks. In the battle the screen splits — Player 2's half is
-         rotated 180° so the person across the phone plays upright.
-         Both throw in secret: a made pick shows only "Locked in!", and
-         once both are in, the ROCK… PAPER… SCISSORS… SHOOT! chant runs
-         and both picks reveal together. Best of 3 (first to 2) takes
-         the match and lands on a big winner screen. All state lives in
-         rps2; every render rebuilds #rps-root and re-wires its buttons. */
+         first the format menu — Best of 3 (first to 2 round wins) or
+         Best of 7 (first to 4) — then Player 1 picks any wrestler —
+         in RPS ONLY all 10 are open, whether the player owns them in
+         the shop or not — then Player 2 picks. In the battle the screen
+         splits — Player 2's half is rotated 180° so the person across
+         the phone plays upright. Both throw in secret: a made pick
+         shows only "Locked in!", and once both are in, the ROCK…
+         PAPER… SCISSORS… SHOOT! chant runs and both picks reveal
+         together. First to rps2.target round wins takes the match and
+         lands on a big winner screen; ties just replay the round.
+         All state lives in rps2; every render rebuilds #rps-root and
+         re-wires its buttons. */
       var rpsRoot = document.getElementById("rps-root");
       var rps2 = null;
       var rpsTimers = [];
@@ -7500,9 +7508,17 @@
       }
       function openRps() {
         rpsClearTimers();
-        rps2 = { phase: "pick1", p1: null, p2: null, p1Wins: 0, p2Wins: 0, p1Pick: null, p2Pick: null, revealed: false, decided: false, note: "" };
+        rps2 = { phase: "format", target: 2, p1: null, p2: null, p1Wins: 0, p2Wins: 0, p1Pick: null, p2Pick: null, revealed: false, decided: false, note: "" };
         renderRps();
         showScreen("rps");
+      }
+      // Format menu pick: 2 = Best of 3, 4 = Best of 7. Stores the win
+      // target, then drops into the regular wrestler picker.
+      function rpsPickFormat(target) {
+        if (!rps2 || rps2.phase !== "format") return;
+        rps2.target = target;
+        rps2.phase = "pick1";
+        renderRps();
       }
       function rpsHalfHtml(pnum, flip) {
         var w = rpsWrestler(pnum === 1 ? rps2.p1 : rps2.p2);
@@ -7544,11 +7560,22 @@
       }
       function renderRps() {
         if (!rps2 || !rpsRoot) return;
-        if (rps2.phase === "pick1" || rps2.phase === "pick2") {
+        if (rps2.phase === "format") {
+          rpsRoot.innerHTML =
+            '<p class="rps-kicker">2-Player RPS</p>' +
+            '<h2 class="rps-title">Pick the match format</h2>' +
+            '<p class="rps-note">How long is this match? Pick one, then choose your wrestlers.</p>' +
+            '<div class="rps-format-list">' +
+              '<button type="button" class="mode-btn mode-rps" data-rps-format="2"><span class="mode-main">🏆 Best of 3</span><span class="mode-sub">First to 2 round wins takes the match</span></button>' +
+              '<button type="button" class="mode-btn mode-rps" data-rps-format="4"><span class="mode-main">🔥 Best of 7</span><span class="mode-sub">First to 4 round wins takes the match</span></button>' +
+            "</div>" +
+            '<button type="button" class="ghost-btn" data-rps-menu="1">← Menu</button>';
+        } else if (rps2.phase === "pick1" || rps2.phase === "pick2") {
           var who = rps2.phase === "pick1" ? 1 : 2;
+          var fmtNote = rps2.target >= 4 ? " Best of 7 — first to 4 wins." : " Best of 3 — first to 2 wins.";
           var html = '<p class="rps-kicker">2-Player RPS</p>' +
             '<h2 class="rps-title">Player ' + who + " — pick your wrestler</h2>" +
-            '<p class="rps-note">Every wrestler is open in RPS — owned or not.' + (who === 1 ? " Player 2 picks next." : " Player 1 is locked in.") + "</p>" +
+            '<p class="rps-note">Every wrestler is open in RPS — owned or not.' + (who === 1 ? " Player 2 picks next." : " Player 1 is locked in.") + fmtNote + "</p>" +
             '<div class="rps-grid">';
           rpsRoster().forEach(function (w) {
             // Every tile is a picture of the wrestler with their name
@@ -7571,7 +7598,7 @@
           rpsRoot.innerHTML =
             rpsHalfHtml(2, true) +
             '<div class="rps-center">' +
-              '<p class="rps-score">P1 <b>' + rps2.p1Wins + "</b> — <b>" + rps2.p2Wins + "</b> P2 · FIRST TO 2</p>" +
+              '<p class="rps-score">P1 <b>' + rps2.p1Wins + "</b> — <b>" + rps2.p2Wins + "</b> P2 · FIRST TO " + (rps2.target || 2) + "</p>" +
               '<p class="rps-chant" id="rps-chant"></p>' +
               '<p class="rps-round-note">' + rps2.note + "</p>" +
               (rps2.revealed && !rps2.decided ? '<button type="button" class="sd-next rps-next" data-rps-next="1">NEXT ROUND ▶</button>' : "") +
@@ -7579,7 +7606,7 @@
             "</div>" +
             rpsHalfHtml(1, false);
         } else if (rps2.phase === "winner") {
-          var winnerIs1 = rps2.p1Wins >= 2;
+          var winnerIs1 = rps2.p1Wins >= (rps2.target || 2);
           var ww = rpsWrestler(winnerIs1 ? rps2.p1 : rps2.p2);
           rpsRoot.innerHTML =
             '<p class="rps-kicker">2-Player RPS</p>' +
@@ -7592,6 +7619,9 @@
             '<button type="button" class="ghost-btn" data-rps-menu="1">← Menu</button>';
         }
         // Wire whatever this render produced
+        rpsRoot.querySelectorAll("[data-rps-format]").forEach(function (b) {
+          b.addEventListener("click", function () { rpsPickFormat(parseInt(b.getAttribute("data-rps-format"), 10)); });
+        });
         rpsRoot.querySelectorAll("[data-rps-pick]").forEach(function (b) {
           b.addEventListener("click", function () { rpsPickWrestler(b.getAttribute("data-rps-pick")); });
         });
@@ -7660,7 +7690,7 @@
             rps2.note = f.label + " " + f.verb + " " + p.label + " — round to Player 2!";
           }
           rps2.revealed = true;
-          rps2.decided = rps2.p1Wins >= 2 || rps2.p2Wins >= 2;
+          rps2.decided = rps2.p1Wins >= (rps2.target || 2) || rps2.p2Wins >= (rps2.target || 2);
           renderRps();
           if (rps2.decided) {
             rpsLater(1700, function () {
