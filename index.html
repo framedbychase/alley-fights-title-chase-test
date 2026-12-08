@@ -9981,7 +9981,17 @@
             // Fence height is measured in normal-gravity jump px:
             // with low gravity on (Moon) jumps go higher, so the bar
             // rises too — otherwise the fence is trivial there.
-            if (sim.y > RACE_FENCE_H / raceGravity(mapId)) { ev = "fence-clear"; }
+            if (sim.y > RACE_FENCE_H / raceGravity(mapId)) {
+              ev = "fence-clear";
+              // Round 14: toast HERE, not only via the raceTick
+              // branch — a rank toast ("YOU PASSED ...!") landing
+              // in the same tick used to replace the non-priority
+              // HOPPED IT toast before any draw (round 13 live:
+              // the tester hopped the fence and only ever saw
+              // "YOU PASSED CARSON!"). Priority + direct = it
+              // survives the rank toast (which queues behind it).
+              if (sim === raceLocal) raceShowToast("✅ HOPPED IT!", true, 4000);
+            }
             else {
               raceHitReact(sim, -1);
               sim.stumbleUntil = now + raceStumbleMs(sim, 1000);
@@ -11028,14 +11038,24 @@
           // nobody ahead (you are in 1st) it still fires forward —
           // a visible throw that just meets no one — instead of
           // sitting in the slot doing nothing.
+          // Round 14: fall back to the nearest rival BEHIND (thrown
+          // backwards, dir -1) when nobody is ahead — grenade and
+          // flame already do this. A signature throw with no target
+          // used to fly visibly and hit nothing (round 13 live:
+          // the tester's Pigeon Swarm flew at Carson with no
+          // target, no label, no toast, no slow) because neither
+          // the resolver nor the sim path can land a target-less
+          // throw. Leading the race must not make your items dead.
           var t2 = raceNearestAhead();
+          var t2b = t2 ? null : raceNearestBehind();
+          var tgt2 = t2 || t2b;
           raceLocal.item = null;
           raceShowToast((RACE_ITEMS[item].icon || "🎯") + " " + (RACE_ITEMS[item].label || item) + "!");
           var sp = RACE_ITEMS[item].proj;
           if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.8);
-          var pd = { weapon: item, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect };
-          if (t2) pd.target = t2;
-          pd.flightMs = Math.max(3000, Math.round((t2 ? Math.abs(raceLiveDist(t2) - raceLocal.dist) : 40) / Math.max(5, sp - 20) * 1000));
+          var pd = { weapon: item, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect, dir: t2 ? 1 : -1 };
+          if (tgt2) pd.target = tgt2;
+          pd.flightMs = Math.max(3000, Math.round((tgt2 ? Math.abs(raceLiveDist(tgt2) - raceLocal.dist) : 40) / Math.max(5, sp - 20) * 1000));
           raceSendEvent("proj", pd);
         } else if (item === "moonrock") {
           raceLocal.item = null;
@@ -11386,7 +11406,13 @@
           if (pj.effect === "grenade") bot.stuckUntil = Math.max(bot.stuckUntil, now + 2800);
           else if (pj.effect === "burn") bot.burnUntil = Math.max(bot.burnUntil, now + 2500);
           else bot.slowUntil = now + 2000;
-          if (pj.by === raceState.role) { raceHitToast(pj.target, pj.weapon, pj.effect); raceShake(6, 200); raceHitSurge(raceState.role); }
+          // Round 14: EVERY hit toasts — a bot-on-bot hit used to
+          // land silently (round 13 live: a bot grenade stuck
+          // Jermaine, the STUCK! label showed, no toast, and he
+          // lost no position on screen). The human is watching the
+          // race; every hit is announced.
+          raceHitToast(pj.target, pj.weapon, pj.effect); raceShake(6, 200);
+          if (pj.by === raceState.role) raceHitSurge(raceState.role);
           else if (pj.by && raceBots[pj.by]) raceHitSurge(pj.by);
         });
       }
@@ -11420,7 +11446,7 @@
         // Round 12: hopping a fence must SAY so — the round-11
         // tester never knew whether they had hopped one (no
         // feedback at all on a clean clear).
-        else if (ev === "fence-clear") { raceShowToast("✅ HOPPED IT!"); raceShake(4, 150); }
+        else if (ev === "fence-clear") { raceShowToast("✅ HOPPED IT!", true, 4000); raceShake(4, 150); }
         // A box I ran over with full hands owes me one draw — pay it
         // the moment my hands are free (see raceStepRacer's boxOwed).
         if (!raceLocal.item && raceLocal.boxOwed) { raceLocal.item = raceDrawItem(mapId, raceState.role); raceLocal.boxOwed = false; }
@@ -11460,7 +11486,9 @@
             // on my screen — a rain hit 200m ahead is invisible
             // without the toast (same pattern as the projHit toast
             // just below).
-            if (bev === "erupt" && bot.pendingEruptBy === raceState.role) { raceHitToast(s, "eruption", "stumble"); raceHitSurge(raceState.role); }
+            // Round 14: every hit toasts, whoever threw it — a
+            // bot's eruption landing on a bot used to be silent too.
+            if (bev === "erupt" && bot.pendingEruptBy) { raceHitToast(s, "eruption", "stumble"); if (bot.pendingEruptBy === raceState.role) raceHitSurge(raceState.role); else if (raceBots[bot.pendingEruptBy]) raceHitSurge(bot.pendingEruptBy); }
             if (bev === "erupt") bot.pendingEruptBy = null;
             // Owed box draw for this bot, same as the human.
             if (!bot.item && bot.boxOwed) { bot.item = raceDrawItem(mapId, s); bot.boxOwed = false; }
@@ -11471,7 +11499,12 @@
             if (bot.projHit) {
               var bph = bot.projHit; bot.projHit = null;
               raceClearWorldProj(bph.weapon, bot.dist);
-              if (bph.by === raceState.role) { raceHitToast(s, bph.weapon, bph.effect); raceShake(6, 200); raceHitSurge(raceState.role); }
+              // Round 14: every hit toasts, whoever threw it (see
+              // the resolver) — the sim path is the other landing
+              // path, and it had the same thrower-only gate.
+              raceHitToast(s, bph.weapon, bph.effect); raceShake(6, 200);
+              if (bph.by === raceState.role) raceHitSurge(raceState.role);
+              else if (bph.by && raceBots[bph.by]) raceHitSurge(bph.by);
             }
             // Round 12: a bot tripping on MY fence is the payoff
             // of Steel Caged — in live play it was invisible (the
@@ -11636,21 +11669,27 @@
           bot.item = null;
           ev.d = Math.round(bot.dist) + 20;
         } else if (RACE_ITEMS[item] && RACE_ITEMS[item].proj) {
-          var best2 = null, bestD2 = Infinity;
+          // Round 14: same behind-fallback as the human's throw —
+          // a leading bot's signature item used to fly with no
+          // target and hit nothing.
+          var best2 = null, bestD2 = Infinity, bestB2 = null, bestDB2 = Infinity;
           RACE_SEATS.forEach(function (s) {
             if (s === seat) return;
             var rm = raceRoom[s];
             if (!rm || rm.finished || rm.eliminated) return;
             var dd = raceLiveDist(s) - bot.dist;
             if (dd > 0 && dd < bestD2) { bestD2 = dd; best2 = s; }
+            if (dd < 0 && -dd < bestDB2) { bestDB2 = -dd; bestB2 = s; }
           });
+          var tgtB2 = best2 || bestB2;
           bot.item = null;
           ev.kind = "proj"; ev.weapon = item;
-          if (best2) ev.target = best2;
+          if (tgtB2) ev.target = tgtB2;
+          ev.dir = best2 ? 1 : -1;
           ev.fromDist = Math.round(bot.dist);
           ev.speed = raceLowGrav(raceState.map) ? Math.round(RACE_ITEMS[item].proj * 0.6) : RACE_ITEMS[item].proj;
           ev.effect = RACE_ITEMS[item].effect;
-          ev.flightMs = Math.max(3000, Math.round((best2 ? Math.abs(raceLiveDist(best2) - bot.dist) : 40) / Math.max(5, (ev.speed || 24) - 20) * 1000));
+          ev.flightMs = Math.max(3000, Math.round((tgtB2 ? Math.abs(raceLiveDist(tgtB2) - bot.dist) : 40) / Math.max(5, (ev.speed || 24) - 20) * 1000));
         } else if (item === "moonrock") {
           bot.item = null;
           ev.kind = "moonrock"; ev.d = Math.round(bot.dist) + 30;
