@@ -7621,6 +7621,7 @@
          re-wires its buttons. */
       var rpsRoot = document.getElementById("rps-root");
       var rps2 = null;
+      var rpsGridPhase = null; // last phase renderRps drew, so a fresh pick step starts at the top
       var rpsTimers = [];
       function rpsClearTimers() {
         for (var i = 0; i < rpsTimers.length; i++) clearTimeout(rpsTimers[i]);
@@ -7695,6 +7696,13 @@
       }
       function renderRps() {
         if (!rps2 || !rpsRoot) return;
+        // Same snap-back as the online picker: every render rebuilds
+        // the grid, and a fresh grid starts at the top. Keep where the
+        // player was — but only within the same pick step, so Player 2
+        // starts at the top of a fresh pick, not where Player 1 left off.
+        var savedRpsGridTop = 0, savedRpsGridSamePhase = (rpsGridPhase === rps2.phase);
+        var oldRpsGrid = rpsRoot.querySelector(".rps-grid");
+        if (oldRpsGrid) savedRpsGridTop = oldRpsGrid.scrollTop || 0;
         if (rps2.phase === "format") {
           rpsRoot.innerHTML =
             '<p class="rps-kicker">2-Player RPS</p>' +
@@ -7781,6 +7789,18 @@
         });
         var ch = rpsRoot.querySelector("[data-rps-change]");
         if (ch) ch.addEventListener("click", openRps);
+        // Put the picker back where the player left it (see above).
+        // Instant, not smooth: the grid's own smooth scrolling would
+        // animate the restore and fight the player's finger.
+        if (savedRpsGridTop && savedRpsGridSamePhase) {
+          var newRpsGrid = rpsRoot.querySelector(".rps-grid");
+          if (newRpsGrid) {
+            newRpsGrid.style.scrollBehavior = "auto";
+            newRpsGrid.scrollTop = savedRpsGridTop;
+            newRpsGrid.style.scrollBehavior = "";
+          }
+        }
+        rpsGridPhase = rps2.phase;
       }
       function rpsPickWrestler(id) {
         if (!rps2) return;
@@ -7980,7 +8000,7 @@
         if (!onrps) return;
         onrps.sawFriend = false; onrps.oppMissingSince = null;
         onrps.myWrestler = null; onrps.myWins = 0;
-        onrps.revealed = false; onrps.decided = false;
+        onrps.revealed = false; onrps.decided = false; onrps.overScheduled = false;
         onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = "";
       }
       // Re-assert my seat as alive + re-arm the disconnect handler.
@@ -8041,7 +8061,7 @@
             if (onrps) onrps.reclaiming = false;
             if (!err && committed) {
               onAssertAlive();
-              if (onrps && onrps.phase === "battle") { onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; }
+              if (onrps && onrps.phase === "battle") { onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; onrps.overScheduled = false; }
               renderOnline();
             } else if (onrps && !err) {
               onrps.phase = "gone"; onrps.goneReason = "full"; renderOnline();
@@ -8051,7 +8071,7 @@
           onDb.ref(onRoomPath(onrps.code) + "/host").set(seat).then(function () {
             if (onrps) onrps.reclaiming = false;
             onAssertAlive();
-            if (onrps && onrps.phase === "battle") { onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; }
+            if (onrps && onrps.phase === "battle") { onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; onrps.overScheduled = false; }
             renderOnline();
           }).catch(function () { if (onrps) onrps.reclaiming = false; });
         }
@@ -8128,7 +8148,7 @@
       function openOnlineRps() {
         onClearTimers();
         onDetachRoom();
-        onrps = { phase: "home", role: null, code: "", error: "", goneReason: "", sawFriend: false, revealed: false, decided: false, chanting: false, chantKey: "", wroteKey: "", note: "", joinCode: "", copyNote: "", oppMissingSince: null, reclaiming: false, myWrestler: null, myWins: 0 };
+        onrps = { phase: "home", role: null, code: "", error: "", goneReason: "", sawFriend: false, revealed: false, decided: false, overScheduled: false, chanting: false, chantKey: "", wroteKey: "", note: "", joinCode: "", copyNote: "", oppMissingSince: null, reclaiming: false, myWrestler: null, myWins: 0 };
         onRoom = null;
         if (!onReady()) onrps.phase = "noconfig";
         renderOnline();
@@ -8158,7 +8178,7 @@
               onRememberRoom(code);
               onResetMatchFlags();
               db.ref(onRoomPath(code)).set({
-                created: Date.now(), phase: "lobby", target: null, round: 1, chant: false,
+                created: Date.now(), phase: "lobby", target: null, round: 1, chant: false, scored: null,
                 host: { wrestler: null, pick: null, wins: 0, next: false, alive: true },
                 guest: null
               }).then(function () {
@@ -8281,18 +8301,30 @@
           } else if (onRoom.phase === "battle" && onRoom.host && onRoom.host.pick && onRoom.guest && onRoom.guest.pick && !onRoom.chant) {
             onRoomRef.update({ chant: true });
           } else if (onRoom.phase === "battle" && onRoom.chant && onRoom.host && onRoom.host.next && onRoom.guest && onRoom.guest.next) {
-            onRoomRef.update({ round: (onRoom.round || 1) + 1, chant: false, "host/pick": null, "guest/pick": null, "host/next": false, "guest/next": false });
+            onRoomRef.update({ round: (onRoom.round || 1) + 1, chant: false, scored: null, "host/pick": null, "guest/pick": null, "host/next": false, "guest/next": false });
           }
         }
         // A fresh round started (picks cleared, chant off): reset the
         // local reveal guards so the next round can chant again.
         if (onRoom.phase === "battle" && !onRoom.chant && onRoom.host && !onRoom.host.pick && onRoom.guest && !onRoom.guest.pick && onrps.revealed) {
-          onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = "";
+          onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; onrps.overScheduled = false;
         }
         // Keep my screen on the room's phase (the host writes it).
         if (onRoom.phase && onrps.phase !== onRoom.phase && (onRoom.phase === "format" || onRoom.phase === "pick" || onRoom.phase === "battle" || onRoom.phase === "over")) {
           onrps.phase = onRoom.phase;
           if (onRoom.phase !== "battle") { onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; }
+        }
+        // The room's score is the only score: keep my local "decided"
+        // in step with it. A guest whose reveal ran before the host's
+        // write landed flips to decided the moment the deciding win
+        // arrives in a snapshot — and schedules the winner screen, so
+        // a host that vanishes right after scoring can't strand me on
+        // the reveal with no NEXT ROUND button and no match end.
+        if (onRoom.phase === "battle" && onrps.revealed && onRoom.host && onRoom.guest) {
+          var dt = onRoom.target || 2;
+          var wasDecided = onrps.decided;
+          onrps.decided = (onRoom.host.wins || 0) >= dt || (onRoom.guest.wins || 0) >= dt;
+          if (onrps.decided && !wasDecided) onScheduleOver();
         }
         // Both picks are in and the host flipped the chant: run the same
         // countdown on both phones, then score the round.
@@ -8328,41 +8360,63 @@
           onRevealRound();
         });
       }
+      // Schedule the winner screen once the match is decided: after
+      // the same beat local RPS waits, so both phones see the reveal
+      // first. Scheduled at most once per match (overScheduled) and
+      // the callback re-verifies from the room's own score, so a
+      // stale timer from a finished match can never end a rematch.
+      function onScheduleOver() {
+        if (!onRoomRef || !onrps || onrps.overScheduled) return;
+        onrps.overScheduled = true;
+        onLater(1700, function () {
+          if (!onRoomRef || !onrps || onrps.phase !== "battle" || !onRoom) return;
+          var t2 = onRoom.target || 2;
+          var hw2 = (onRoom.host && onRoom.host.wins) || 0, gw2 = (onRoom.guest && onRoom.guest.wins) || 0;
+          if (hw2 >= t2 || gw2 >= t2) onRoomRef.update({ phase: "over" });
+        });
+      }
       function onRevealRound() {
         if (!onRoom || !onRoom.host || !onRoom.guest) return;
         var hp = onRoom.host.pick, gp = onRoom.guest.pick;
         if (!hp || !gp) return;
+        var round = onRoom.round || 1;
         var hw = onRoom.host.wins || 0, gw = onRoom.guest.wins || 0;
         var note;
         if (hp === gp) {
           note = "Tie — " + RPS[hp].label + " meets " + RPS[gp].label + ". Shoot again!";
         } else if (RPS[hp].beats === gp) {
-          hw++;
+          // Host took the round — scored by the host only, below.
           note = RPS[hp].label + " " + RPS[hp].verb + " " + RPS[gp].label + " — round to " + (onrps.role === "host" ? "YOU!" : "your friend!");
+          if (onrps.role === "host" && onRoom.scored !== round) hw++;
         } else {
-          gw++;
+          // Guest took the round — scored by the host only, below.
           note = RPS[gp].label + " " + RPS[gp].verb + " " + RPS[hp].label + " — round to " + (onrps.role === "guest" ? "YOU!" : "your friend!");
+          if (onrps.role === "host" && onRoom.scored !== round) gw++;
         }
         onrps.note = note;
         onrps.revealed = true;
-        // Both phones compute the same score, so writing it from either
-        // side lands the same values — and each side writes once.
-        var wk = (onRoom.round || 1) + ":" + hp + ":" + gp;
-        if (onrps.wroteKey !== wk && onRoomRef) {
-          onrps.wroteKey = wk;
-          onRoomRef.update({ "host/wins": hw, "guest/wins": gw });
+        // SCORE — host only, once per round. Both phones used to score
+        // from their own snapshot, and whichever phone revealed second
+        // read the first phone's write and counted the round twice:
+        // one round win ended a Best of 3 (2-0 after a single round).
+        // The host is the only writer now, and the room's `scored`
+        // field is the durable receipt — a re-reveal of an already
+        // scored round (after a reconnect, say) scores nothing again.
+        // The guest never writes wins; it just reads the room's score.
+        if (onrps.role === "host" && hp !== gp && onRoom.scored !== round && onRoomRef) {
+          var wk = round + ":" + hp + ":" + gp;
+          if (onrps.wroteKey !== wk) {
+            onrps.wroteKey = wk;
+            onRoomRef.update({ "host/wins": hw, "guest/wins": gw, scored: round });
+          }
         }
+        // "Decided" comes from the room's score only — never from a
+        // locally incremented one. A guest whose reveal ran before the
+        // host's write landed flips to decided in onRoomChanged the
+        // moment the deciding win arrives in a snapshot.
         var target = onRoom.target || 2;
         onrps.decided = hw >= target || gw >= target;
-        // Close the match after the same beat local RPS waits, so both
-        // phones see the reveal before the winner screen. Either phone
-        // may write it (same value), so a slow host can't strand the
-        // guest on the reveal screen.
-        if (onrps.decided && onRoomRef) {
-          onLater(1700, function () {
-            if (onRoomRef && onrps && onrps.phase === "battle") onRoomRef.update({ phase: "over" });
-          });
-        }
+        if (onrps.decided) onScheduleOver();
         renderOnline();
       }
       function onThrow(key) {
@@ -8380,7 +8434,12 @@
         onRoomRef.update(u);
       }
       function onPickFormat(target) {
-        if (!onrps || onrps.phase !== "format" || onrps.role !== "host" || !onRoomRef) return;
+        if (!onrps || onrps.role !== "host" || !onRoomRef) return;
+        // Accept the tap when either my screen or the room itself is
+        // on the format step: a tap that lands a beat before my screen
+        // syncs from "lobby" to "format" must still count, or the
+        // format (and target) would never get set.
+        if (onrps.phase !== "format" && !(onRoom && onRoom.phase === "format")) return;
         onRoomRef.update({ target: target });
       }
       function onNextRound() {
@@ -8397,12 +8456,12 @@
         // calls landing together write the same values. Wrestlers and
         // the format stay, so the rematch starts right in the battle.
         onRoomRef.update({
-          phase: "battle", round: 1, chant: false,
+          phase: "battle", round: 1, chant: false, scored: null,
           "host/pick": null, "guest/pick": null,
           "host/wins": 0, "guest/wins": 0,
           "host/next": false, "guest/next": false
         });
-        onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = "";
+        onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; onrps.overScheduled = false;
       }
       function onChangeWrestlers() {
         if (!onrps || onrps.phase !== "over" || !onRoomRef) return;
@@ -8410,13 +8469,13 @@
         // Back through the format menu, like local RPS: the host picks
         // the format again, then both pick wrestlers again.
         onRoomRef.update({
-          phase: "format", target: null, round: 1, chant: false,
+          phase: "format", target: null, round: 1, chant: false, scored: null,
           "host/wrestler": null, "guest/wrestler": null,
           "host/pick": null, "guest/pick": null,
           "host/wins": 0, "guest/wins": 0,
           "host/next": false, "guest/next": false
         });
-        onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = "";
+        onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; onrps.overScheduled = false;
       }
       // One battle half: the friend on top, me on the bottom — each phone
       // is upright for its own owner, so nothing is flipped (unlike
@@ -8618,6 +8677,14 @@
             '<button type="button" class="big-btn" data-on-play-again="1">↻ Play Again</button>' +
             '<button type="button" class="ghost-btn" data-on-menu="1">← Menu</button>';
         }
+        // The picker grid rebuilds with every render — and renders fire
+        // on every room snapshot (heartbeats every 4s, every tap). A
+        // fresh grid starts scrolled to the top, so a player swiping
+        // down the roster kept snapping back to row one. Keep where
+        // they were and put it back after the rebuild.
+        var savedOnGridTop = 0;
+        var oldOnGrid = rpsRoot.querySelector(".rps-grid");
+        if (oldOnGrid) savedOnGridTop = oldOnGrid.scrollTop || 0;
         rpsRoot.innerHTML = html;
         // Wire whatever this render produced
         rpsRoot.querySelectorAll("[data-on-create]").forEach(function (b) { b.addEventListener("click", onCreateRoom); });
@@ -8646,6 +8713,17 @@
         rpsRoot.querySelectorAll("[data-on-play-again]").forEach(function (b) { b.addEventListener("click", function () { if (!onrps) return; onResetMatchFlags(); onrps.phase = "home"; onrps.error = ""; onrps.goneReason = ""; renderOnline(); }); });
         var codeInp2 = document.getElementById("on-code-input");
         if (codeInp2) codeInp2.addEventListener("input", function () { if (onrps) onrps.joinCode = codeInp2.value; });
+        // Put the picker back where the player left it (see above).
+        // Instant, not smooth: the grid's own smooth scrolling would
+        // animate the restore and fight the player's finger.
+        if (savedOnGridTop) {
+          var newOnGrid = rpsRoot.querySelector(".rps-grid");
+          if (newOnGrid) {
+            newOnGrid.style.scrollBehavior = "auto";
+            newOnGrid.scrollTop = savedOnGridTop;
+            newOnGrid.style.scrollBehavior = "";
+          }
+        }
       }
 
       /* ================= Level select ================= */
