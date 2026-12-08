@@ -9251,21 +9251,21 @@
       // Boost is a plain speed item that fits the same pattern.
       var RACE_ITEMS = {
         tacks: { label: "Tack Rain", icon: "📌", sub: "Tacks rain from the sky, then melt into slime" },
-        grenade: { label: "Sticky Grenade", icon: "💣", sub: "Sticks to a racer — POOF, then smoke", proj: 40, effect: "grenade" },
+        grenade: { label: "Sticky Grenade", icon: "💣", sub: "Sticks to a racer — POOF, then smoke", proj: 60, effect: "grenade" },
         banana: { label: "Banana", icon: "🍌", sub: "They slip and fall flat on their back" },
-        flame: { label: "Flame Ball", icon: "🔥", sub: "Throw it at the person in front of you", proj: 40, effect: "burn" },
+        flame: { label: "Flame Ball", icon: "🔥", sub: "Throw it at the person in front of you", proj: 60, effect: "burn" },
         rocket: { label: "Rocket Boost", icon: "🚀", sub: "A rocket burst of speed" },
         // Per-map signatures: every one is a projectile variant —
         // it flies/rolls/bounces down the track and hits the first
         // racer it reaches — except Moon Rock (a sky-drop trap) and
         // Eruption (fireballs rain on the racers ahead).
-        beachball: { label: "Beach Ball", icon: "🏖️", sub: "Bounces down the track and hits whoever it reaches", proj: 22, effect: "stumble" },
-        sandblast: { label: "Sand Blast", icon: "⏳", sub: "Throw sand at the racer ahead — slows them", proj: 30, effect: "slow" },
-        pigeons: { label: "Pigeon Swarm", icon: "🐦", sub: "Release pigeons that slow the racer ahead", proj: 26, effect: "slow" },
-        paint: { label: "Paint Bucket", icon: "🎨", sub: "Splats and slows whoever it hits", proj: 24, effect: "slow" },
-        snowball: { label: "Snowball", icon: "⛄", sub: "Splats and slows whoever it hits", proj: 28, effect: "slow" },
-        coconut: { label: "Coconut Roll", icon: "🥥", sub: "Rolls down the track and knocks whoever it hits", proj: 24, effect: "stumble" },
-        waterballoon: { label: "Water Balloon", icon: "🎈", sub: "Splash + slow on whoever it hits", proj: 26, effect: "slow" },
+        beachball: { label: "Beach Ball", icon: "🏖️", sub: "Bounces down the track and hits whoever it reaches", proj: 45, effect: "stumble" },
+        sandblast: { label: "Sand Blast", icon: "⏳", sub: "Throw sand at the racer ahead — slows them", proj: 50, effect: "slow" },
+        pigeons: { label: "Pigeon Swarm", icon: "🐦", sub: "Release pigeons that slow the racer ahead", proj: 48, effect: "slow" },
+        paint: { label: "Paint Bucket", icon: "🎨", sub: "Splats and slows whoever it hits", proj: 46, effect: "slow" },
+        snowball: { label: "Snowball", icon: "⛄", sub: "Splats and slows whoever it hits", proj: 50, effect: "slow" },
+        coconut: { label: "Coconut Roll", icon: "🥥", sub: "Rolls down the track and knocks whoever it hits", proj: 46, effect: "stumble" },
+        waterballoon: { label: "Water Balloon", icon: "🎈", sub: "Splash + slow on whoever it hits", proj: 48, effect: "slow" },
         moonrock: { label: "Moon Rock", icon: "🪨", sub: "A slow floating rock that drops on whoever it reaches", trap: true },
         eruption: { label: "Eruption", icon: "🌋", sub: "Fireballs rain down on the racers ahead", rain: true }
       };
@@ -9496,11 +9496,22 @@
         return true;
       }
       function raceGravity(mapId) { return (raceMapById(mapId).twist === "moon" && raceLowGrav(mapId)) ? 0.55 : 1; }
+      // Round 10: a stumble lasts 20% less for the human than for a
+      // bot (800ms vs 1000ms, 1100ms vs 1400ms on ice) — same reason
+      // as the 0.5x speed above: the player mistimes more often, so
+      // each mistake must cost less, not nothing.
+      function raceStumbleMs(sim, base) { return (sim === raceLocal) ? Math.round(base * 0.8) : base; }
       function raceSpeedOf(sim, mapId, now) {
         if (sim.stuckUntil > now || sim.climbing) return 0;
         var s = RACE_BASE_SPEED;
         if (sim.boostUntil > now) s *= 1.6;
-        if (sim.stumbleUntil > now) s *= 0.35;
+        // Round 10: a stumble costs the HUMAN less than a bot
+        // (0.5x for 0.8s vs 0.35x for 1s) — a real player mistimes
+        // jumps far more often than a bot's 15% plan-fail, so the
+        // same penalty priced the human out of the race. Bots keep
+        // the harsher penalty; the human still loses real ground
+        // on every mistake, just not the whole race.
+        if (sim.stumbleUntil > now) s *= (sim === raceLocal ? 0.5 : 0.35);
         if (sim.burnUntil > now) s *= 0.5;
         if (sim.slowUntil > now) s *= 0.55;
         // Bot pace: a small per-racer spread so bots separate instead
@@ -9508,18 +9519,23 @@
         s *= (sim.pace || 1);
         // Comeback assist (Fun Run / Mario Kart rubber-band): a
         // racer trailing the leader gets a speed bonus that grows
-        // with the deficit, capped at +25% — the leader gets no
-        // free ride. The bonus is strong enough that a trailer
-        // actually closes and passes (the old +12% cap let a
-        // trailer stabilise ~100m back and never catch up, so the
-        // leader stayed in front all race), but it fades as the
-        // gap closes, so skill and items still decide the finish.
+        // with the deficit, capped at +25% (round 10: was +20% in
+        // round 9, +30% briefly — the 30% cap let a never-jumps
+        // sloppy driver stay within 8s of a clean driver and pulled
+        // a pace-0.4 test human home inside the finish window, so
+        // the skill gap and the DNF rule both broke. 25% keeps the
+        // comeback real for a decent player who falls behind — they
+        // are usually 0-60m back, where the ramp matters, not the
+        // cap — without handing a near-free ride to a driver who
+        // never jumps). The bonus is strong enough that a trailer
+        // actually closes and passes, but it fades as the gap
+        // closes, so skill and items still decide the finish.
         // Only while racing.
         if (!sim.finished && !sim.eliminated && raceRoom) {
           var leadD = 0;
           RACE_SEATS.forEach(function (s2) { var dd = raceLiveDist(s2); if (dd > leadD) leadD = dd; });
           var deficit = leadD - sim.dist;
-          if (deficit > 0) s *= 1 + Math.min(0.25, deficit * 0.003);
+          if (deficit > 0) s *= 1 + Math.min(0.25, deficit * 0.004);
         }
         return s;
       }
@@ -9571,6 +9587,15 @@
         // Respawn 30m back (was 15m): enough run-up to see the GAP!
         // warning and time a jump, so a death at a gap does not loop
         // into dying at the same gap again and again.
+        // Round 10: the human respawned 25m back (was 30m) with an
+        // 800ms freeze, but that forgiveness helped a never-jumps
+        // sloppy driver ~4s a race (they die ~9 times) while helping
+        // a decent human only ~1-2s — it collapsed the clean-vs-
+        // sloppy skill gap below the 10s bar on one seed. So the
+        // human respawns 30m back like everyone else; the death
+        // still costs position, and the forgiveness lives in the
+        // cheaper stumbles instead (which a decent player feels
+        // far more than a driver who never jumps).
         var rd = Math.max(0, deathDist - 30);
         // Land on safe ground: never respawn inside a gap.
         for (var i = 0; i < track.gaps.length; i++) {
@@ -9762,7 +9787,7 @@
         }
         // Eruption: fireballs rain on you a second after the
         // event — stumble when they land, and fall out of the air.
-        if (sim.pendingErupt && now >= sim.pendingErupt) { sim.pendingErupt = 0; sim.stumbleUntil = now + 1000; raceHitReact(sim, 0); return "erupt"; }
+        if (sim.pendingErupt && now >= sim.pendingErupt) { sim.pendingErupt = 0; sim.stumbleUntil = now + raceStumbleMs(sim, 1000); raceHitReact(sim, 0); return "erupt"; }
         // Incoming projectiles: a thrown weapon travels down the
         // track — when it reaches you, it hits.
         for (var pi = 0; pi < sim.projs.length; pi++) {
@@ -9776,12 +9801,19 @@
           // spot when it lands, it hits them right there. If nobody
           // is there, it just lands (the arc showed where).
           if (pj.aimed) {
+            // Homing: the landing spot follows the locked rival, so
+            // the flight ends where the rival IS, not where they
+            // were when the throw started.
+            if (pj.homing && pj.target) {
+              var htd = raceLiveDist(pj.target);
+              if (htd > 0) pj.landD = Math.round(htd);
+            }
             var landAt = pj.firedAt + (pj.flightMs || 1000);
             if (now >= landAt) {
               pj.done = true;
               if (pj.effect === "banana") {
-                sim.slime.push({ a: pj.landD - 2, b: pj.landD + 6, until: now + 8000, banana: true, by: pj.by || null });
-                raceWorldSlime.push({ a: pj.landD - 2, b: pj.landD + 6, until: now + 8000, banana: true });
+                sim.slime.push({ a: pj.landD - 4, b: pj.landD + 10, until: now + 8000, banana: true, by: pj.by || null });
+                raceWorldSlime.push({ a: pj.landD - 4, b: pj.landD + 10, until: now + 8000, banana: true });
               } else if (pj.effect === "moonrock") {
                 if (Math.abs(sim.dist - pj.landD) <= 4) {
                   raceHitReact(sim, (pj.dir || 1) >= 0 ? +1 : -1);
@@ -9854,7 +9886,7 @@
             // Banana: slip and fall flat on your back (once per patch),
             // like tripping on a kendo stick — not just a slow patch.
             // You ran into it, so you fall back.
-            if (sim.slime[s].banana && !sim.slime[s].tripped) { sim.slime[s].tripped = true; sim.stumbleUntil = Math.max(sim.stumbleUntil, now + 1000); raceHitReact(sim, -1); sim.projHit = { weapon: "banana", by: sim.slime[s].by || null, effect: "stumble", at: now }; }
+            if (sim.slime[s].banana && !sim.slime[s].tripped) { sim.slime[s].tripped = true; sim.stumbleUntil = Math.max(sim.stumbleUntil, now + raceStumbleMs(sim, 1000)); raceHitReact(sim, -1); sim.projHit = { weapon: "banana", by: sim.slime[s].by || null, effect: "stumble", at: now }; }
             break;
           }
         }
@@ -9952,7 +9984,7 @@
           var rk = sim.moonrocks[mr];
           if (rk.done) continue;
           if (prevDist < rk.d && sim.dist >= rk.d) {
-            if (now >= rk.dropAt && now < rk.dropAt + 2500) { rk.done = true; raceHitReact(sim, 0); sim.stumbleUntil = now + 1000; return "moonrock"; }
+            if (now >= rk.dropAt && now < rk.dropAt + 2500) { rk.done = true; raceHitReact(sim, 0); sim.stumbleUntil = now + raceStumbleMs(sim, 1000); return "moonrock"; }
             if (now >= rk.dropAt + 2500) rk.done = true;
           }
         }
@@ -9992,7 +10024,7 @@
               // You ran into it: fall back, out of the air if you
               // were hopping it.
               raceHitReact(sim, -1);
-              sim.stumbleUntil = now + (map.twist === "ice" ? 1400 : 1000);
+              sim.stumbleUntil = now + raceStumbleMs(sim, map.twist === "ice" ? 1400 : 1000);
               sim.nextObs++;
               return "stumble";
             }
@@ -10011,7 +10043,7 @@
           if (prevDist < zn.d && sim.dist >= zn.d) {
             var phase = ((now + zn.phase) % zn.period);
             sim.zoneHits[z] = true;
-            if (phase < zn.onMs) { raceHitReact(sim, -1); sim.stumbleUntil = now + 1000; return "zone"; }
+            if (phase < zn.onMs) { raceHitReact(sim, -1); sim.stumbleUntil = now + raceStumbleMs(sim, 1000); return "zone"; }
           }
         }
         // Carnival balloons: floating at jump height — pop one while
@@ -10698,20 +10730,20 @@
         // banana into your own slime list, so a grounded thrower
         // tripped on the banana they had just dropped (and crawled
         // through their own tacks at 0.6x).
-        else if (ev.kind === "banana" && ev.d != null && ev.by !== me) raceLocal.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true, by: ev.by });
+        else if (ev.kind === "banana" && ev.d != null && ev.by !== me) raceLocal.slime.push({ a: ev.d, b: ev.d + 14, until: now + 8000, banana: true, by: ev.by });
         else if (ev.kind === "tacks" && ev.d != null && ev.by !== me) raceLocal.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
         else if (ev.kind === "cage" && ev.d != null) raceLocal.cages.push({ d: ev.d, until: now + 30000 });
         // Signature projectiles: the thrown weapon travels down the
         // track and hits the first racer it reaches (the target's
         // sim advances it in raceStepRacer).
         else if (ev.kind === "proj") {
-          raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null });
+          raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing });
           // An aimed throw has no single target — it lands at a
           // spot, and whoever is standing there when it lands gets
           // hit. So it goes into every racer's sim except the
           // thrower's own (you never hit yourself with your throw).
           if (ev.aimed) {
-            if (ev.by !== me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: true, landD: ev.landD, arcH: ev.arcH, flightMs: ev.flightMs });
+            if (ev.by !== me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: true, landD: ev.landD, arcH: ev.arcH, flightMs: ev.flightMs, target: ev.target || null, homing: !!ev.homing });
           } else if (ev.target === me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false });
         }
         // Hit confirmation: someone else's throw landed on ME — tell
@@ -10740,10 +10772,10 @@
         else if (ev.kind === "shock") {
           if (ev.by !== ev.botSeat && Math.abs((ev.byDist || 0) - botSim.dist) <= 30) { raceHitReact(botSim, (ev.byDist || 0) <= botSim.dist ? +1 : -1); botSim.slowUntil = Math.max(botSim.slowUntil, now + 1500); }
         }
-        else if (ev.kind === "banana" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true, by: ev.by });
+        else if (ev.kind === "banana" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 14, until: now + 8000, banana: true, by: ev.by });
         else if (ev.kind === "tacks" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
         else if (ev.kind === "cage" && ev.d != null) botSim.cages.push({ d: ev.d, until: now + 30000 });
-        else if (ev.kind === "proj" && ((ev.aimed && ev.by !== ev.botSeat) || ev.target === ev.botSeat)) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0 });
+        else if (ev.kind === "proj" && ((ev.aimed && ev.by !== ev.botSeat) || ev.target === ev.botSeat)) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing });
         else if (ev.kind === "moonrock" && ev.d != null && ev.by !== ev.botSeat) botSim.moonrocks.push({ d: ev.d, dropAt: now + (raceLowGrav(raceState.map) ? 2500 : 1500), done: false });
         else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(ev.botSeat) >= 0) { botSim.pendingErupt = now + 1000; botSim.pendingEruptBy = ev.by || null; }
       }
@@ -10764,14 +10796,14 @@
         // never lands on me (items hit others), except world patches
         // which I still need in my own sim.
         if (kind === "banana" || kind === "tacks" || kind === "cage") raceApplyEvent(ev);
-        if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow(), dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null });
+        if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow(), dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing });
         if (kind === "moonrock") raceWorldRocks.push({ d: ev.d, dropAt: raceNow() + (raceLowGrav(raceState.map) ? 2500 : 1500) });
         // Drops and rain ARE visible to the thrower too: a banana /
         // tacks patch appears on the track where it was dropped (the
         // thrower's own sim rightly never trips on it, but the patch
         // still has to be SEEN — a tap that leaves no mark reads as
         // broken). Eruption fireballs rain at the targets' spots.
-        if (kind === "banana" || kind === "tacks") raceWorldSlime.push({ a: ev.d, b: ev.d + (kind === "banana" ? 8 : 30), until: raceNow() + (kind === "banana" ? 8000 : 6000), banana: kind === "banana" });
+        if (kind === "banana" || kind === "tacks") raceWorldSlime.push({ a: ev.d, b: ev.d + (kind === "banana" ? 14 : 30), until: raceNow() + (kind === "banana" ? 8000 : 6000), banana: kind === "banana" });
         if (kind === "erupt" && ev.targets) ev.targets.forEach(function (ts) { raceWorldErupt.push({ d: raceLiveDist(ts), until: raceNow() + 1000 }); });
       }
       // Live distance for a seat: the host's own sims are exact, a
@@ -10848,12 +10880,19 @@
       function raceHitToast(seat, weapon, effect) {
         raceShowToast("💥 HIT! " + raceHitName(seat) + " " + raceHitVerb(weapon, effect));
       }
-      // A projectile that landed must stop drawing — otherwise the
-      // 💣/🔥 keeps flying past its victim for the whole 12s flight
-      // window. Remove the world entry sitting at the victim.
+      // A projectile that landed must stop FLYING — but it must
+      // NOT be deleted on the hit tick. Every throw now carries
+      // flightMs and the draw shows the 💥 burst for the 400ms tail
+      // after prog hits 1; raceTick processes the hit BEFORE the
+      // draw, so deleting the world entry here deleted the burst
+      // before it could ever render (round 9: "gone with no burst").
+      // Projs with flightMs expire on their own at flightMs+400 with
+      // the burst showing; only projs WITHOUT flightMs (legacy 12s
+      // window) are removed here.
       function raceClearWorldProj(weapon, nearDist) {
         raceWorldProjs = raceWorldProjs.filter(function (pj) {
           if (pj.weapon !== weapon) return true;
+          if (pj.flightMs) return true;
           var px = (pj.fromDist || 0) + (pj.dir || 1) * (pj.speed || 24) * (raceNow() - (pj.firedAt || 0)) / 1000;
           return Math.abs(px - nearDist) > 30;
         });
@@ -10879,8 +10918,8 @@
           raceShowToast("🔥 Flame Ball!");
           // Round 9: the flight is a SHOW — min 1.2s on screen so the
           // thrower watches it fly, whatever the true closing time.
-          var flF = Math.max(1200, Math.round(Math.abs(raceLiveDist(t) - raceLocal.dist) / 40 * 1000));
-          raceSendEvent("proj", { weapon: "flame", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "burn", target: t, dir: aheadF ? 1 : -1, flightMs: flF });
+          var flF = Math.max(1200, Math.round(Math.abs(raceLiveDist(t) - raceLocal.dist) / (60 - 20) * 1000));
+          raceSendEvent("proj", { weapon: "flame", fromDist: Math.round(raceLocal.dist), speed: 60, effect: "burn", target: t, dir: aheadF ? 1 : -1, flightMs: flF });
         } else if (item === "grenade") {
           // Grenade FLIES: a big visible 💣 that travels down the
           // track to the target and POOFs on impact. The old instant
@@ -10894,8 +10933,8 @@
           if (!tgt) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceShowToast("💣 Grenade away!");
-          var flG = Math.max(1200, Math.round(Math.abs(raceLiveDist(tgt) - raceLocal.dist) / 40 * 1000));
-          raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "grenade", target: tgt, dir: ahead ? 1 : -1, flightMs: flG });
+          var flG = Math.max(1200, Math.round(Math.abs(raceLiveDist(tgt) - raceLocal.dist) / (60 - 20) * 1000));
+          raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 60, effect: "grenade", target: tgt, dir: ahead ? 1 : -1, flightMs: flG });
         } else if (item === "banana") {
           // The banana is a THROWN item now, not a drop at your
           // feet: a quick tap lobs it forward on a visible arc and
@@ -10925,10 +10964,10 @@
           raceLocal.item = null;
           raceShowToast((RACE_ITEMS[item].icon || "🎯") + " " + (RACE_ITEMS[item].label || item) + "!");
           var sp = RACE_ITEMS[item].proj;
-          if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.6);
+          if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.8);
           var pd = { weapon: item, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect };
           if (t2) pd.target = t2;
-          pd.flightMs = Math.max(1200, Math.round((t2 ? Math.abs(raceLiveDist(t2) - raceLocal.dist) : 40) / sp * 1000));
+          pd.flightMs = Math.max(1200, Math.round((t2 ? Math.abs(raceLiveDist(t2) - raceLocal.dist) : 40) / Math.max(5, sp - 20) * 1000));
           raceSendEvent("proj", pd);
         } else if (item === "moonrock") {
           raceLocal.item = null;
@@ -10998,19 +11037,42 @@
         var fromD = Math.round(raceLocal.dist);
         var landD = Math.round(raceAimLandD(aim.lob));
         var arcH = Math.round(raceAimArcH(aim.lob));
-        var spd = 40, eff = "";
-        if (item === "grenade") { eff = "grenade"; }
-        else if (item === "flame") { eff = "burn"; }
-        else if (item === "banana") { eff = "banana"; }
-        else if (item === "moonrock") { eff = "moonrock"; }
+        var spd = 60, eff = "";
+        if (item === "grenade") { eff = "grenade"; spd = 60; }
+        else if (item === "flame") { eff = "burn"; spd = 60; }
+        else if (item === "banana") { eff = "banana"; spd = 40; }
+        else if (item === "moonrock") { eff = "moonrock"; spd = 40; }
         else if (def && def.proj) {
           eff = def.effect;
-          spd = raceLowGrav(raceState.map) ? Math.round(def.proj * 0.6) : def.proj;
+          spd = raceLowGrav(raceState.map) ? Math.round(def.proj * 0.8) : def.proj;
         } else { raceUseItem(); return; }
-        var flMs = Math.max(300, Math.round(Math.abs(landD - fromD) / spd * 1000));
+        // Homing lock (round 10): an aimed grenade / flame / signature
+        // LOCKS ONTO the nearest rival to the aim point (within 30m)
+        // and follows them — a fixed landing spot can never hit a
+        // rival running 20 m/s (diag F3: aimed throws at a moving
+        // target never connected). The arc preview shows the lock and
+        // the flight follows the target. Banana (a patch) and Moon
+        // Rock (a trap) stay fixed-spot — that is their job.
+        var lockTarget = null, homing = false;
+        if (item !== "banana" && item !== "moonrock") {
+          var bestLock = null, bestLockD = 30;
+          raceRivalsFor(raceState.role).forEach(function (r) {
+            var dd = Math.abs(r.dist - landD);
+            if (dd < bestLockD) { bestLockD = dd; bestLock = r.seat; }
+          });
+          if (bestLock) { lockTarget = bestLock; homing = true; }
+        }
+        var flMs;
+        if (homing) {
+          flMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(lockTarget) - fromD) / Math.max(5, spd - 20) * 1000));
+        } else {
+          flMs = Math.max(1000, Math.round(Math.abs(landD - fromD) / spd * 1000));
+        }
         raceLocal.item = null;
-        raceShowToast((def ? def.icon : "🎯") + " " + (def ? def.label : item) + " away!");
-        raceSendEvent("proj", { weapon: item, fromDist: fromD, speed: spd, effect: eff, dir: 1, aimed: true, landD: landD, arcH: arcH, flightMs: flMs });
+        raceShowToast((def ? def.icon : "🎯") + " " + (def ? def.label : item) + (homing ? " — LOCKED ON " + raceHitName(lockTarget).toUpperCase() + "!" : " away!"));
+        var evData = { weapon: item, fromDist: fromD, speed: spd, effect: eff, dir: 1, aimed: true, landD: landD, arcH: arcH, flightMs: flMs };
+        if (homing) { evData.target = lockTarget; evData.homing = true; }
+        raceSendEvent("proj", evData);
         renderRace();
       }
       function raceUseAbility() {
@@ -11129,6 +11191,14 @@
         if (!raceRoom || !raceState) return;
         raceTrack = raceBuildTrack(raceState.map, raceState.code);
         raceLocal = raceNewSim();
+        // Round 10: the human's base pace is 1.01 (bots average ~1.0,
+        // fastest bot 1.04) — the human is in the pack from GO, not
+        // chasing from 100m back, and clean play (no stumbles, items
+        // used well) can beat the fastest bot while sloppy play still
+        // falls behind. The bots' spread is untouched. (1.03 let the
+        // realistic-human profile win both maps on both seeds — too
+        // much of a handout; 1.01 keeps the race a fight.)
+        raceLocal.pace = 1.01;
         raceLocal.boostUntil = (raceRoom.startedAt || raceNow()) + RACE_START_BOOST_MS;
         raceBots = {};
         // Bot pace spread (fixed per seat): bots separate instead of
@@ -11256,7 +11326,7 @@
                 if (!raceBots[s] || raceBots[s]["ev_" + id]) return;
                 raceBots[s]["ev_" + id] = true;
                 var e = raceRoom.events[id];
-                var fake = { kind: e.kind, target: e.target, by: e.by, targets: e.targets, byDist: e.byDist, d: e.d, botSeat: s, weapon: e.weapon, fromDist: e.fromDist, speed: e.speed, effect: e.effect, dir: e.dir, at: e.at, aimed: e.aimed, landD: e.landD, arcH: e.arcH, flightMs: e.flightMs };
+                var fake = { kind: e.kind, target: e.target, by: e.by, targets: e.targets, byDist: e.byDist, d: e.d, botSeat: s, weapon: e.weapon, fromDist: e.fromDist, speed: e.speed, effect: e.effect, dir: e.dir, at: e.at, aimed: e.aimed, landD: e.landD, arcH: e.arcH, flightMs: e.flightMs, homing: e.homing };
                 raceApplyEventToBot(fake, bot);
               });
             }
@@ -11371,16 +11441,16 @@
             // Bots throw a visible grenade too — the same flying
             // 💣 as the human's, not an invisible instant stick.
             ev.kind = "proj"; ev.weapon = "grenade";
-            ev.fromDist = Math.round(bot.dist); ev.speed = 40;
+            ev.fromDist = Math.round(bot.dist); ev.speed = 60;
             ev.effect = "grenade"; ev.dir = aheadT ? 1 : -1;
-            ev.flightMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / 40 * 1000));
+            ev.flightMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
           } else if (item === "flame") {
             // Bots throw a visible flame ball too — the same flying
             // 🔥 as the human's, not an invisible instant burn.
             ev.kind = "proj"; ev.weapon = "flame";
-            ev.fromDist = Math.round(bot.dist); ev.speed = 40;
+            ev.fromDist = Math.round(bot.dist); ev.speed = 60;
             ev.effect = "burn"; ev.dir = aheadT ? 1 : -1;
-            ev.flightMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / 40 * 1000));
+            ev.flightMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
           }
         } else if (item === "banana") {
           bot.item = null;
@@ -11403,7 +11473,7 @@
           ev.fromDist = Math.round(bot.dist);
           ev.speed = raceLowGrav(raceState.map) ? Math.round(RACE_ITEMS[item].proj * 0.6) : RACE_ITEMS[item].proj;
           ev.effect = RACE_ITEMS[item].effect;
-          ev.flightMs = Math.max(1200, Math.round((best2 ? Math.abs(raceLiveDist(best2) - bot.dist) : 40) / (ev.speed || 24) * 1000));
+          ev.flightMs = Math.max(1200, Math.round((best2 ? Math.abs(raceLiveDist(best2) - bot.dist) : 40) / Math.max(5, (ev.speed || 24) - 20) * 1000));
         } else if (item === "moonrock") {
           bot.item = null;
           ev.kind = "moonrock"; ev.d = Math.round(bot.dist) + 30;
@@ -11967,7 +12037,15 @@
           var prog = 0, endX = W - 40, arcH = pj.arcH || 120;
           if (pj.flightMs) {
             prog = Math.min(1, (nowDraw - pj.firedAt) / pj.flightMs);
-            if (pj.aimed) endX = Math.min(200 + (pj.landD - pj.fromDist) * PX, W - 40);
+            if (pj.aimed) {
+              if (pj.homing && pj.target) {
+                // Homing: the flight ends where the locked rival IS
+                // right now, not where they were at throw time.
+                var htd = raceLiveDist(pj.target);
+                var hspan = (htd !== null && htd > 0) ? (htd - pj.fromDist) * (pj.dir || 1) : 0;
+                endX = (pj.dir || 1) >= 0 ? Math.min(200 + Math.max(hspan, 30) * PX, W - 40) : Math.max(200 - Math.max(hspan, 30) * PX, 40);
+              } else endX = Math.min(200 + (pj.landD - pj.fromDist) * PX, W - 40);
+            }
             else {
               var tgtD2 = (pj.target && raceRoom && raceRoom[pj.target]) ? raceLiveDist(pj.target) : null;
               var span2 = (tgtD2 !== null) ? (tgtD2 - pj.fromDist) * (pj.dir || 1) : 0;
@@ -11998,7 +12076,7 @@
           // Dashed trajectory arc: the whole flight path, so the
           // player sees where it is going before it gets there.
           g.save();
-          g.strokeStyle = "rgba(255,255,255,0.4)"; g.lineWidth = 3; g.setLineDash([10, 8]);
+          g.strokeStyle = "rgba(255,255,255,0.6)"; g.lineWidth = 4; g.setLineDash([10, 8]);
           g.beginPath();
           for (var ai = 0; ai <= 20; ai++) {
             var ap = ai / 20;
@@ -12007,9 +12085,11 @@
             if (ai === 0) g.moveTo(ax, ay); else g.lineTo(ax, ay);
           }
           g.stroke(); g.restore();
-          // Trail: six thick fading dots joined by a gold line.
+          // Trail: six thick fading dots joined by a gold line with
+          // a white core — the flight must read on any map, including
+          // Lava, where gold alone blends into the orange.
           g.save();
-          g.strokeStyle = "rgba(255,215,94,0.8)"; g.lineWidth = 7; g.lineCap = "round";
+          g.strokeStyle = "rgba(255,215,94,0.8)"; g.lineWidth = 10; g.lineCap = "round";
           g.beginPath();
           for (var ti2 = 6; ti2 >= 0; ti2--) {
             var tp2 = Math.max(0, prog - ti2 * 0.05);
@@ -12018,28 +12098,60 @@
             if (ti2 === 6) g.moveTo(tx2, ty2); else g.lineTo(tx2, ty2);
           }
           g.stroke();
+          // White core over the gold line.
+          g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 4;
+          g.beginPath();
+          for (var ti2b = 6; ti2b >= 0; ti2b--) {
+            var tp2b = Math.max(0, prog - ti2b * 0.05);
+            var tx2b = 200 + (endX - 200) * tp2b;
+            var ty2b = (groundY - 30) + 30 * tp2b - 4 * arcH * tp2b * (1 - tp2b);
+            if (ti2b === 6) g.moveTo(tx2b, ty2b); else g.lineTo(tx2b, ty2b);
+          }
+          g.stroke();
           for (var ti = 1; ti <= 6; ti++) {
             var tp = Math.max(0, prog - ti * 0.05);
             var tx = 200 + (endX - 200) * tp;
             var ty = (groundY - 30) + 30 * tp - 4 * arcH * tp * (1 - tp);
             g.fillStyle = "rgba(255,215,94," + Math.max(0.15, 0.85 - ti * 0.12) + ")";
-            g.beginPath(); g.arc(tx, ty, 16 - ti * 1.5, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(tx, ty, 20 - ti * 1.5, 0, Math.PI * 2); g.fill();
           }
+          g.restore();
+          // Pulsing landing ring at the target end — every throw
+          // shows exactly where it is going to land.
+          g.save();
+          var ringR = 22 + 6 * Math.sin(nowDraw / 120);
+          g.strokeStyle = "rgba(255,215,94,0.95)"; g.lineWidth = 5;
+          g.beginPath(); g.arc(endX, groundY, ringR, 0, Math.PI * 2); g.stroke();
+          g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 2;
+          g.beginPath(); g.arc(endX, groundY, ringR + 6, 0, Math.PI * 2); g.stroke();
           g.restore();
           if (prog >= 1) {
-            // Landed: a big burst at the ring for the 400ms tail.
-            g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText("💥", px, py);
+            // Landed: a BIG burst at the ring for the 400ms tail —
+            // 150px 💥 plus a white flash, so the landing reads even
+            // on Lava. The burst and the sim hit now coincide
+            // (intercept-time flightMs), so the toast fires with it.
+            var tail = Math.max(0, Math.min(1, ((pj.flightMs || 0) + 400 - (nowDraw - pj.firedAt)) / 400));
+            g.save();
+            g.fillStyle = "rgba(255,255,255," + (0.8 * tail).toFixed(2) + ")";
+            g.beginPath(); g.arc(px, py - 40, 95, 0, Math.PI * 2); g.fill();
+            g.restore();
+            g.font = "150px sans-serif"; g.textAlign = "center"; g.fillText("💥", px, py - 40);
             return;
           }
-          // Bright halo behind the icon — it must read at a glance.
+          // The icon must read at a glance on ANY map: a dark disc
+          // behind it (the gold halo alone read as "one orange ball"
+          // on Lava) with a white ring, then the 130px icon spinning
+          // on top.
           g.save();
+          g.fillStyle = "rgba(0,0,0,0.6)";
+          g.beginPath(); g.arc(px, py, 78, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "rgba(255,255,255,0.95)"; g.lineWidth = 6;
+          g.beginPath(); g.arc(px, py, 76, 0, Math.PI * 2); g.stroke();
           g.fillStyle = "rgba(255,215,94,0.35)";
-          g.beginPath(); g.arc(px, py, 72, 0, Math.PI * 2); g.fill();
-          g.fillStyle = "rgba(255,255,255,0.25)";
-          g.beginPath(); g.arc(px, py, 52, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px, py, 88, 0, Math.PI * 2); g.fill();
           g.restore();
           g.save(); g.translate(px, py); g.rotate((nowDraw - pj.firedAt) / 90);
-          g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", 0, 36);
+          g.font = "130px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", 0, 42);
           g.restore();
         });
         raceWorldRocks = raceWorldRocks.filter(function (rk) { return nowDraw < rk.dropAt + 2500; });
