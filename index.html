@@ -9978,10 +9978,15 @@
           if (prevDist < cg.d && sim.dist >= cg.d) {
             cg.done = true;
             sim.lastFenceBy = cg.by || null;
-            // Fence height is measured in normal-gravity jump px:
-            // with low gravity on (Moon) jumps go higher, so the bar
-            // rises too — otherwise the fence is trivial there.
-            if (sim.y > RACE_FENCE_H / raceGravity(mapId)) {
+            // Round 16: ANY air clears the fence — if you are off
+            // the ground when you cross it, you hopped it. The old
+            // bar (y > 70px) made the window ~2.5-11.5m out while
+            // the FENCE! warning showed at 40m, so real players
+            // jumped on the warning, landed, and tripped (round 15
+            // live: "HOPPED IT!" never fired). A grounded racer
+            // still trips — the fence is a hurdle, not a wall, and
+            // jumping AT it (even late) now clears it.
+            if (sim.y > 0) {
               ev = "fence-clear";
               // Round 14: toast HERE, not only via the raceTick
               // branch — a rank toast ("YOU PASSED ...!") landing
@@ -10894,7 +10899,11 @@
         var dur = ms || 2000;
         if (raceLocal.toastUntil > now && raceLocal.toastPrio && !prio) {
           raceLocal.toastQueue = raceLocal.toastQueue || [];
-          if (raceLocal.toastQueue.length < 3) raceLocal.toastQueue.push({ msg: msg, ms: dur });
+          // Round 16: never silently drop a caption — when the queue
+          // is full, the OLDEST queued caption yields to the newest
+          // (a "YOU PASSED" that never shows is a lost overtake).
+          if (raceLocal.toastQueue.length >= 3) raceLocal.toastQueue.shift();
+          raceLocal.toastQueue.push({ msg: msg, ms: dur });
           return;
         }
         raceLocal.toastMsg = msg;
@@ -10938,7 +10947,14 @@
         return "slowed!";
       }
       function raceHitToast(seat, weapon, effect) {
-        raceShowToast("💥 HIT! " + raceHitName(seat) + " " + raceHitVerb(weapon, effect), true, 4000);
+        // Round 16: eruption fireballs toast per fireball (one race
+        // had 36 of them) and each one is priority, so they clobber
+        // a grenade/flame/banana hit toast before the player can
+        // read it (round 15 live: "Grenade away!" then nothing).
+        // Eruption hits queue instead — still shown, still naming
+        // the victim, just never replacing a real hit toast.
+        var prio = (weapon !== "eruption");
+        raceShowToast("💥 HIT! " + raceHitName(seat) + " " + raceHitVerb(weapon, effect), prio, 4000);
       }
       // Round 12: a hit that lands also SURGES the thrower — a
       // brief 1.6x boost for 1.5s, so the thrower visibly gains
@@ -11170,6 +11186,18 @@
             });
             if (nearestAhead) bestLock = nearestAhead;
           }
+          // Round 16: nobody ahead at all (leading the race) — lock
+          // onto the nearest chaser BEHIND instead of throwing at a
+          // fixed empty spot. Same rule as round 14 for signature
+          // throws: leading must not make your items dead.
+          if (!bestLock) {
+            var nearestBehind = null, nearestBehindD = Infinity;
+            rivalsList.forEach(function (r) {
+              var dd3 = raceLocal.dist - r.dist;
+              if (dd3 > 0 && dd3 < nearestBehindD) { nearestBehindD = dd3; nearestBehind = r.seat; }
+            });
+            if (nearestBehind) bestLock = nearestBehind;
+          }
           if (bestLock) { lockTarget = bestLock; homing = true; }
         }
         var flMs;
@@ -11180,7 +11208,12 @@
         }
         raceLocal.item = null;
         raceShowToast((def ? def.icon : "🎯") + " " + (def ? def.label : item) + (homing ? " — LOCKED ON " + raceHitName(lockTarget).toUpperCase() + "!" : " away!"));
-        var evData = { weapon: item, fromDist: fromD, speed: spd, effect: eff, dir: 1, aimed: true, landD: landD, arcH: arcH, flightMs: flMs };
+        // Round 16: the throw flies TOWARD the lock — backwards
+        // (dir -1) when the lock is a chaser behind you. The flight
+        // draw already handles dir -1 (lands left of the thrower).
+        var lockDir = 1;
+        if (lockTarget && raceLiveDist(lockTarget) < raceLocal.dist) lockDir = -1;
+        var evData = { weapon: item, fromDist: fromD, speed: spd, effect: eff, dir: lockDir, aimed: true, landD: landD, arcH: arcH, flightMs: flMs };
         if (homing) { evData.target = lockTarget; evData.homing = true; }
         raceSendEvent("proj", evData);
         renderRace();
@@ -12244,11 +12277,11 @@
           // Mid bar so it reads as a barrier, not a floating stripe.
           g.fillStyle = justDropped ? "#ff9d5c" : "#c0c0c8";
           g.fillRect(cx - 34, groundY - 38, 68, 6);
-          // Round 12: warn the human a fence is coming — the hop
-          // window is only ~1.5-11m out, and the round-11 tester
-          // never hopped one (they only ever ran into them). The
-          // label shows while the fence is within 40m ahead.
-          if (me && cg.d > myDist && cg.d - myDist <= 40) {
+          // Round 16: warn the human a fence is coming — the label
+          // shows while the fence is within 15m ahead, so it IS the
+          // jump cue: see it, jump, hop it. The old 40m warning
+          // taught the wrong timing (jump at 40m, land, trip).
+          if (me && cg.d > myDist && cg.d - myDist <= 15) {
             g.font = "bold 34px sans-serif"; g.textAlign = "center";
             g.fillStyle = "#ff9d5c"; g.fillText("⚠️ FENCE!", cx, groundY - RACE_FENCE_H - 18);
           }
@@ -12621,17 +12654,26 @@
           g.fillStyle = "#ffd75e"; g.fillText(fellMsg, W / 2, 110);
           g.font = "bold 34px sans-serif"; g.fillStyle = "#fff"; g.fillText("Back in a sec…", W / 2, 162);
         }
-        // No-target toast: an item tap that couldn't fire says so
-        // here, big, instead of the button just sitting there.
+        // Race captions (round 16, Dlow): hit/throw captions are
+        // SUBTLE now — small, not bold, off to the side (top-left),
+        // never big bold center-screen. They still name the victim /
+        // thrower and stay up ~4s so they can be read and verified.
+        // Queued captions stack below, dimmer, so a caption is never
+        // lost when another one replaces it. The fall banner above
+        // stays BIG — that one is not a caption.
         if (me && me.toastMsg && me.toastUntil > raceNow()) {
-          // 36px bold: ~14px on a phone (24px read ~9px). The toast
-          // is now the tap feedback for every item, so it has to
-          // read. Sits below the (bigger) respawn banner, never on
-          // top of it.
-          g.font = "bold " + (me.toastPrio ? 56 : 44) + "px sans-serif"; g.textAlign = "center";
-          var tw = g.measureText(me.toastMsg).width + 40;
-          g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(W / 2 - tw / 2, 196, tw, 72);
-          g.fillStyle = "#ffd75e"; g.fillText(me.toastMsg, W / 2, 246);
+          g.font = "26px sans-serif"; g.textAlign = "left";
+          var tw = g.measureText(me.toastMsg).width + 28;
+          g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(8, 196, tw, 40);
+          g.fillStyle = "rgba(255,255,255,0.92)"; g.fillText(me.toastMsg, 16, 225);
+          // Queued captions, dimmer, stacked below the current one.
+          var tq = me.toastQueue || [];
+          for (var qi = 0; qi < Math.min(2, tq.length); qi++) {
+            g.font = "22px sans-serif";
+            var qw = g.measureText(tq[qi].msg).width + 24;
+            g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(8, 244 + qi * 44, qw, 36);
+            g.fillStyle = "rgba(255,255,255,0.65)"; g.fillText(tq[qi].msg, 16, 269 + qi * 44);
+          }
         }
         // Jungle boulder rolling behind me.
         if (map.twist === "boulder" && me) {
