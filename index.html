@@ -9150,6 +9150,8 @@
       var raceTrack = null;   // seeded obstacle/gap/box layout for this race
       var raceWorldProjs = []; // flying projectiles, drawn from room events
       var raceWorldRocks = []; // falling Moon Rocks, drawn from room events
+      var raceWorldSlime = []; // my own banana/tacks drops, drawn for me (my sim never trips on them)
+      var raceWorldErupt = []; // eruption fireballs, drawn where they rain for 1s
       var raceAppliedEvents = {}; // event ids already applied (idempotent)
       var raceEventSeq = 0;
       var raceClockOffset = 0; // harness fast-forward (0 in the browser)
@@ -9427,7 +9429,7 @@
           eliminated: false, finished: false, finishTs: 0,
           nextObs: 0, nextBox: 0, nextGap: 0, nextBalloon: 0,
           slime: [], cages: [], zoneHits: {}, boulderDist: -30,
-          projs: [], moonrocks: [], pendingErupt: 0, boostHits: {},
+          projs: [], moonrocks: [], pendingErupt: 0, pendingEruptBy: null, boostHits: {},
           place: 0, speedNow: 0
         };
       }
@@ -9532,6 +9534,15 @@
         sim.respawnUntil = now + 1000;
         sim.respawnDist = rd;
         sim.respawning = true;
+        // The fall has to be UNMISSABLE: a 1s freeze + a small banner
+        // was missed in live play (the tester swore no fall happened
+        // at 150m, though the track has a gap there in every race).
+        // The banner is bigger now (see raceDraw) and the human also
+        // gets a 2.5s toast, so the setback reads even if you blinked.
+        if (sim === raceLocal) {
+          sim.toastMsg = (cause === "boulder") ? "💥 THE BOULDER GOT YOU!" : "💥 YOU FELL! Respawning 30m back…";
+          sim.toastUntil = now + 2500;
+        }
         sim.y = 0; sim.vy = 0; sim.jumps = 0; sim.sliding = false;
         sim.stumbleUntil = 0; sim.burnUntil = 0; sim.stuckUntil = 0; sim.slowUntil = 0;
         sim.airSpeed = 0; sim.queuedDouble = false;
@@ -10415,14 +10426,21 @@
           return;
         }
         if (raceRoom.phase !== "rrace") return;
-        // Assign finish places by finish timestamp — the room's
-        // timestamps are the only order, never arrival order.
+        // Assign finish places by FINISH TIME (finishMs — the
+        // duration the podium shows). The old code sorted by
+        // finishTs, but that is a Firebase ServerValue.TIMESTAMP
+        // placeholder until the server resolves it, so a place could
+        // be assigned (and frozen by the rover flip) from an
+        // unresolved timestamp — Dec 8 live play showed a 3:21.88
+        // finisher placed 4th behind a 3:27.90 finisher. finishMs is
+        // a plain local duration, so it always agrees with the
+        // displayed times. finishTs is only a tiebreak.
         var finished = [];
         RACE_SEATS.forEach(function (s) {
           var seat = raceRoom[s];
-          if (seat && seat.finished && seat.finishTs) finished.push({ seat: s, ts: seat.finishTs });
+          if (seat && seat.finished) finished.push({ seat: s, ms: seat.finishMs || 0, ts: seat.finishTs });
         });
-        finished.sort(function (a, b) { return a.ts - b.ts || (RACE_SEATS.indexOf(a.seat) - RACE_SEATS.indexOf(b.seat)); });
+        finished.sort(function (a, b) { return (a.ms - b.ms) || ((typeof a.ts === "number" && typeof b.ts === "number") ? (a.ts - b.ts) : 0) || (RACE_SEATS.indexOf(a.seat) - RACE_SEATS.indexOf(b.seat)); });
         var placeU = {};
         var needPlace = false;
         finished.forEach(function (f, i) {
@@ -10534,7 +10552,7 @@
         }
         // Eruption: fireballs rain on the racers ahead — they land
         // a second after the event.
-        else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(me) >= 0) raceLocal.pendingErupt = now + 1000;
+        else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(me) >= 0) { raceLocal.pendingErupt = now + 1000; raceLocal.pendingEruptBy = ev.by || null; }
       }
       // Host applies events to bots the same way.
       function raceApplyEventToBot(ev, botSim) {
@@ -10550,7 +10568,7 @@
         else if (ev.kind === "cage" && ev.d != null) botSim.cages.push({ d: ev.d, until: now + 30000 });
         else if (ev.kind === "proj" && ev.target === ev.botSeat) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false });
         else if (ev.kind === "moonrock" && ev.d != null && ev.by !== ev.botSeat) botSim.moonrocks.push({ d: ev.d, dropAt: now + (raceLowGrav(raceState.map) ? 2500 : 1500), done: false });
-        else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(ev.botSeat) >= 0) botSim.pendingErupt = now + 1000;
+        else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(ev.botSeat) >= 0) { botSim.pendingErupt = now + 1000; botSim.pendingEruptBy = ev.by || null; }
       }
       function raceSendEvent(kind, data) {
         if (!raceState || !raceRoomRef || !raceState.role || !raceLocal) return;
@@ -10566,6 +10584,13 @@
         if (kind === "banana" || kind === "tacks" || kind === "cage") raceApplyEvent(ev);
         if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow(), dir: ev.dir || 1 });
         if (kind === "moonrock") raceWorldRocks.push({ d: ev.d, dropAt: raceNow() + (raceLowGrav(raceState.map) ? 2500 : 1500) });
+        // Drops and rain ARE visible to the thrower too: a banana /
+        // tacks patch appears on the track where it was dropped (the
+        // thrower's own sim rightly never trips on it, but the patch
+        // still has to be SEEN — a tap that leaves no mark reads as
+        // broken). Eruption fireballs rain at the targets' spots.
+        if (kind === "banana" || kind === "tacks") raceWorldSlime.push({ a: ev.d, b: ev.d + (kind === "banana" ? 8 : 30), until: raceNow() + (kind === "banana" ? 8000 : 6000), banana: kind === "banana" });
+        if (kind === "erupt" && ev.targets) ev.targets.forEach(function (ts) { raceWorldErupt.push({ d: raceLiveDist(ts), until: raceNow() + 1000 }); });
       }
       // Live distance for a seat: the host's own sims are exact, a
       // guest's room value lags up to 500ms — and the bots shadow
@@ -10630,6 +10655,7 @@
       function raceHitVerb(weapon, effect) {
         if (weapon === "grenade" || effect === "grenade") return "stuck!";
         if (weapon === "flame" || effect === "burn") return "burned!";
+        if (weapon === "eruption") return "caught in the eruption!";
         if (effect === "stumble") return "tripped!";
         return "slowed!";
       }
@@ -10664,6 +10690,7 @@
           var t = aheadF || behindF;
           if (!t) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
+          raceShowToast("🔥 Flame Ball!");
           raceSendEvent("proj", { weapon: "flame", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "burn", target: t, dir: aheadF ? 1 : -1 });
         } else if (item === "grenade") {
           // Grenade FLIES: a big visible 💣 that travels down the
@@ -10677,12 +10704,15 @@
           var tgt = ahead || behind;
           if (!tgt) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
+          raceShowToast("💣 Grenade away!");
           raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "grenade", target: tgt, dir: ahead ? 1 : -1 });
         } else if (item === "banana") {
           raceLocal.item = null;
+          raceShowToast("🍌 Banana dropped!");
           raceSendEvent("banana", { d: Math.round(raceLocal.dist) - 2 });
         } else if (item === "tacks") {
           raceLocal.item = null;
+          raceShowToast("📌 Tack Rain!");
           raceSendEvent("tacks", { d: Math.round(raceLocal.dist) + 20 });
         } else if (RACE_ITEMS[item] && RACE_ITEMS[item].proj) {
           // Signature throws: beach ball, sand blast, pigeons, paint,
@@ -10694,6 +10724,7 @@
           // sitting in the slot doing nothing.
           var t2 = raceNearestAhead();
           raceLocal.item = null;
+          raceShowToast((RACE_ITEMS[item].icon || "🎯") + " " + (RACE_ITEMS[item].label || item) + "!");
           var sp = RACE_ITEMS[item].proj;
           if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.6);
           var pd = { weapon: item, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect };
@@ -10701,14 +10732,17 @@
           raceSendEvent("proj", pd);
         } else if (item === "moonrock") {
           raceLocal.item = null;
+          raceShowToast("🪨 Moon Rock!");
           raceSendEvent("moonrock", { d: Math.round(raceLocal.dist) + 30 });
         } else if (item === "eruption") {
           var aheads = raceRivalsFor(raceState.role).map(function (r) { return r.seat; });
           if (!aheads.length) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
+          raceShowToast("🌋 ERUPTION! Fireballs incoming!");
           raceSendEvent("erupt", { targets: aheads });
         } else if (item === "rocket") {
           raceLocal.item = null;
+          raceShowToast("🚀 Rocket Boost!");
           raceLocal.boostUntil = Math.max(raceLocal.boostUntil, raceNow() + 2500);
         }
         renderRace();
@@ -10864,6 +10898,13 @@
         // A box I ran over with full hands owes me one draw — pay it
         // the moment my hands are free (see raceStepRacer's boxOwed).
         if (!raceLocal.item && raceLocal.boxOwed) { raceLocal.item = raceDrawItem(mapId); raceLocal.boxOwed = false; }
+        // Eruption landed on ME: tell the human who threw it, the
+        // same way a projectile hit sends a hitmark — otherwise a
+        // rain item's hit is invisible to its thrower.
+        if (ev === "erupt" && raceLocal.pendingEruptBy && raceLocal.pendingEruptBy !== raceState.role) {
+          raceSendEvent("hitmark", { target: raceLocal.pendingEruptBy, weapon: "eruption", effect: "stumble", victim: raceHitName(raceState.role), victimDist: Math.round(raceLocal.dist) });
+        }
+        if (ev === "erupt") raceLocal.pendingEruptBy = null;
         // I was hit by someone's throw: clear the ghost projectile
         // at my spot, and tell a human thrower it landed.
         if (raceLocal.projHit) {
@@ -10884,7 +10925,13 @@
             var bInput = { jump: bt.jump, slide: bt.slide, holdJump: bt.holdJump };
             if (bt.useItem) raceBotUseItem(s, bot);
             if (bt.useAbility) raceBotUseAbility(s, bot);
-            raceStepRacer(bot, raceTrack, mapId, dtMs, bInput);
+            var bev = raceStepRacer(bot, raceTrack, mapId, dtMs, bInput);
+            // Eruption landed on this bot and *I* threw it: say so
+            // on my screen — a rain hit 200m ahead is invisible
+            // without the toast (same pattern as the projHit toast
+            // just below).
+            if (bev === "erupt" && bot.pendingEruptBy === raceState.role) raceHitToast(s, "eruption", "stumble");
+            if (bev === "erupt") bot.pendingEruptBy = null;
             // Owed box draw for this bot, same as the human.
             if (!bot.item && bot.boxOwed) { bot.item = raceDrawItem(mapId); bot.boxOwed = false; }
             // This bot was hit by a thrown weapon: clear the ghost
@@ -11475,6 +11522,25 @@
           g.fillStyle = p.banana ? "#ffe135" : "#39d353";
           g.beginPath(); g.ellipse((x1 + x2) / 2, groundY + 8, Math.max(6, (x2 - x1) / 2), 7, 0, 0, Math.PI * 2); g.fill();
         });
+        // My own drops (banana/tacks): drawn from the world list so
+        // I can SEE what I just dropped — my sim never trips on
+        // them, but the patch still shows on the track.
+        raceWorldSlime = raceWorldSlime.filter(function (p) { return p.until > raceNow(); });
+        raceWorldSlime.forEach(function (p) {
+          var x1 = toX(p.a), x2 = toX(p.b);
+          if (x2 < -20 || x1 > W + 20) return;
+          g.fillStyle = p.banana ? "#ffe135" : "#39d353";
+          g.beginPath(); g.ellipse((x1 + x2) / 2, groundY + 8, Math.max(6, (x2 - x1) / 2), 7, 0, 0, Math.PI * 2); g.fill();
+        });
+        // Eruption fireballs: rain at the targets' spots for the
+        // second before they land — the thrower sees the sky fall.
+        raceWorldErupt = raceWorldErupt.filter(function (e) { return e.until > raceNow(); });
+        raceWorldErupt.forEach(function (e) {
+          var ex = toX(e.d);
+          if (ex < -30 || ex > W + 30) return;
+          var fallT = 1 - (e.until - raceNow()) / 1000;
+          g.font = "34px sans-serif"; g.fillText("🔥", ex, groundY - 160 + fallT * 140);
+        });
         // Cages.
         raceLocal.cages.forEach(function (cg) {
           if (cg.until <= raceNow()) return;
@@ -11615,12 +11681,18 @@
           // icon) shows big over you for a second — you SEE what
           // happened instead of just slowing down.
           if (sim && sim.hitFlashUntil > raceNow() && sim.hitFlashIcon) { g.font = "30px sans-serif"; g.fillText(sim.hitFlashIcon, x, groundY - y - 122); }
-          // Taunt must be UNMISTAKABLE at phone size: a big 😎 plus a
-          // TAUNT! label above the nameplate — the old 24px emoji read
-          // as a tiny speck. The sprite grows 25% while posing.
+          // Taunt must be UNMISTAKABLE at phone size: the canvas is
+          // 960px wide but displays at ~374-544px, so the old 44px
+          // emoji / 20px label read as ~18px / ~8px on a phone — the
+          // tester called it "small, NOT big and readable". Doubled:
+          // 88px emoji, 44px bold label on a dark pill, stacked with
+          // clearance above the nameplate. The sprite grows 25%.
           if (taunting) {
-            g.font = "44px sans-serif"; g.textAlign = "center"; g.fillText("😎", x, groundY - y - 168);
-            g.font = "bold 20px sans-serif"; g.fillStyle = "#ffd75e"; g.fillText("TAUNT!", x, groundY - y - 212);
+            g.font = "88px sans-serif"; g.textAlign = "center"; g.fillText("😎", x, groundY - y - 170);
+            g.font = "bold 44px sans-serif";
+            var tw2 = g.measureText("TAUNT!").width + 28;
+            g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(x - tw2 / 2, groundY - y - 318, tw2, 54);
+            g.fillStyle = "#ffd75e"; g.fillText("TAUNT!", x, groundY - y - 272);
           }
           // Nameplates: 18px bold on a chip sized to the name.
           // (13px on a 960px canvas scaled to a ~390px phone read
@@ -11639,19 +11711,26 @@
           var fellMsg = "💥 YOU FELL IN A GAP! 💥";
           if (me.respawnCause === "boulder") fellMsg = "💥 THE BOULDER GOT YOU! 💥";
           else if (map.twist === "lava") fellMsg = "💥 YOU FELL IN THE LAVA! 💥";
-          g.font = "bold 30px sans-serif"; g.textAlign = "center";
-          var fw = g.measureText(fellMsg).width + 36;
-          g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(W / 2 - fw / 2, 58, fw, 82);
-          g.fillStyle = "#ffd75e"; g.fillText(fellMsg, W / 2, 92);
-          g.font = "bold 18px sans-serif"; g.fillStyle = "#fff"; g.fillText("Back in a sec…", W / 2, 122);
+          // Same scaling as the taunt: 30px on a 960px canvas is
+          // ~12px on a phone. 52px bold reads ~20px on a phone —
+          // the fall has to be impossible to miss.
+          g.font = "bold 52px sans-serif"; g.textAlign = "center";
+          var fw = g.measureText(fellMsg).width + 40;
+          g.fillStyle = "rgba(0,0,0,0.7)"; g.fillRect(W / 2 - fw / 2, 48, fw, 116);
+          g.fillStyle = "#ffd75e"; g.fillText(fellMsg, W / 2, 100);
+          g.font = "bold 28px sans-serif"; g.fillStyle = "#fff"; g.fillText("Back in a sec…", W / 2, 142);
         }
         // No-target toast: an item tap that couldn't fire says so
         // here, big, instead of the button just sitting there.
         if (me && me.toastMsg && me.toastUntil > raceNow()) {
-          g.font = "bold 24px sans-serif"; g.textAlign = "center";
+          // 36px bold: ~14px on a phone (24px read ~9px). The toast
+          // is now the tap feedback for every item, so it has to
+          // read. Sits below the (bigger) respawn banner, never on
+          // top of it.
+          g.font = "bold 36px sans-serif"; g.textAlign = "center";
           var tw = g.measureText(me.toastMsg).width + 36;
-          g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(W / 2 - tw / 2, 150, tw, 48);
-          g.fillStyle = "#ffd75e"; g.fillText(me.toastMsg, W / 2, 184);
+          g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(W / 2 - tw / 2, 176, tw, 60);
+          g.fillStyle = "#ffd75e"; g.fillText(me.toastMsg, W / 2, 218);
         }
         // Jungle boulder rolling behind me.
         if (map.twist === "boulder" && me) {
@@ -11754,7 +11833,16 @@
           out.push({ seat: s, name: raceSeatName(s), wrestler: seat.wrestler, place: seat.place || 0, finished: !!seat.finished, eliminated: !!seat.eliminated, team: seat.team || null, bot: !!seat.bot, finishMs: seat.finishMs || 0 });
         });
         out.sort(function (a, b) {
-          if (a.finished && b.finished) return (a.place || 99) - (b.place || 99);
+          // Finish order IS the finish-time order: the podium shows
+          // finishMs, so sort by it — a stored `place` can go stale
+          // (it was assigned from finishTs, a Firebase placeholder
+          // until the server resolves it) and then the order
+          // contradicts the times. Place is only the fallback when
+          // a time is missing.
+          if (a.finished && b.finished) {
+            if (a.finishMs > 0 && b.finishMs > 0 && a.finishMs !== b.finishMs) return a.finishMs - b.finishMs;
+            return (a.place || 99) - (b.place || 99);
+          }
           if (a.finished) return -1;
           if (b.finished) return 1;
           return 0;
