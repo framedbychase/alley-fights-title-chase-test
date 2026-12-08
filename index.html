@@ -9237,7 +9237,7 @@
         tacks: { label: "Tack Rain", icon: "📌", sub: "Tacks rain from the sky, then melt into slime" },
         grenade: { label: "Sticky Grenade", icon: "💣", sub: "Sticks to a racer — POOF, then smoke", proj: 40, effect: "grenade" },
         banana: { label: "Banana", icon: "🍌", sub: "They slip and fall flat on their back" },
-        flame: { label: "Flame Ball", icon: "🔥", sub: "Throw it at the person in front of you" },
+        flame: { label: "Flame Ball", icon: "🔥", sub: "Throw it at the person in front of you", proj: 40, effect: "burn" },
         rocket: { label: "Rocket Boost", icon: "🚀", sub: "A rocket burst of speed" },
         // Per-map signatures: every one is a projectile variant —
         // it flies/rolls/bounces down the track and hits the first
@@ -9420,7 +9420,7 @@
           boostUntil: 0, item: null, abilityReadyAt: 0, holdingJump: false,
           climbing: false, climbUntil: 0, stoppedAtCage: 0, airSpeed: 0, queuedDouble: false,
           respawning: false, respawnUntil: 0, respawnDist: 0, respawnCause: "",
-          pace: 1, gapPlan: {}, gapAssistAt: 0, shieldGap: -1, tauntUntil: 0, tauntReadyAt: 0,
+          pace: 1, gapPlan: {}, gapAssistAt: 0, shieldGap: -1, tauntUntil: 0, tauntReadyAt: 0, boxOwed: false,
           hitFlashUntil: 0, hitFlashIcon: "",
           toastMsg: "", toastUntil: 0,
           boulderPushback: 0, deaths: 0,
@@ -9688,11 +9688,21 @@
             raceHitReact(sim, pjDir >= 0 ? +1 : -1);
             sim.hitFlashUntil = now + 1000;
             sim.hitFlashIcon = (pj.effect === "grenade") ? "💥" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥");
+            // The thrower needs to SEE this land (see raceHitToast):
+            // record who threw it and what it was, right here on the
+            // victim — the host reads it off a bot sim, a human victim
+            // sends it back as a hitmark event.
+            sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
             if (pj.effect === "stumble") { sim.stumbleUntil = now + 1000; return "proj"; }
             if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + 1200); return "proj"; }
+            if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2000); return "proj"; }
             sim.slowUntil = now + 2000; return "proj";
           }
-          if (now - pj.firedAt > 6000) pj.done = true;
+          // 12s flight window (was 6s): a grenade thrown at a rival
+          // 200m ahead closes at ~24m/s and needs ~8s to land — the
+          // old 6s expiry killed long-range throws mid-flight, so a
+          // throw at a far rival could never land at all.
+          if (now - pj.firedAt > 12000) pj.done = true;
         }
         // Speed this step (slime patches + wave zones slow you too).
         // Ground effects only: a racer flying OVER a banana, a
@@ -9871,13 +9881,19 @@
             sim.nextBalloon++;
           }
         }
-        // Item boxes: grab one if your hands are empty.
+        // Item boxes: grab one if your hands are empty. If your hands
+        // are full the box is NOT silently eaten any more — it owes
+        // you one draw, paid the moment your hands free up (raceTick
+        // grants it). Dec 8 play-test: only 49% of boxes crossed were
+        // ever picked up, because a held item ate every box after it
+        // — that is what starved grenades (0.9/race) and pigeons.
         while (sim.nextBox < track.boxes.length && track.boxes[sim.nextBox] < sim.dist - 2) sim.nextBox++;
         if (sim.nextBox < track.boxes.length) {
           var bx = track.boxes[sim.nextBox];
           if (prevDist < bx && sim.dist >= bx) {
             sim.nextBox++;
             if (!sim.item) { sim.item = raceDrawItem(mapId); return "box"; }
+            sim.boxOwed = true;
           }
         }
         return ev;
@@ -10479,18 +10495,35 @@
         if (ev.kind === "flame" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.burnUntil = Math.max(raceLocal.burnUntil, now + 2000); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "🔥"; }
         else if (ev.kind === "grenade" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.stuckUntil = Math.max(raceLocal.stuckUntil, now + 1200); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "💥"; }
         else if (ev.kind === "shock") {
-          var myDist = raceLocal.dist;
-          if (Math.abs((ev.byDist || 0) - myDist) <= 30) { raceHitReact(raceLocal, (ev.byDist || 0) <= myDist ? +1 : -1); raceLocal.slowUntil = Math.max(raceLocal.slowUntil, now + 1500); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "⚡"; }
+          // Your own shockwave never hits you — it slows rivals near
+          // you, not you. (The old code had no thrower check, so the
+          // user slowed themselves by 0.55x for 1.5s every time they
+          // fired it. Same for bots — see raceApplyEventToBot.)
+          if (ev.by !== me) {
+            var myDist = raceLocal.dist;
+            if (Math.abs((ev.byDist || 0) - myDist) <= 30) { raceHitReact(raceLocal, (ev.byDist || 0) <= myDist ? +1 : -1); raceLocal.slowUntil = Math.max(raceLocal.slowUntil, now + 1500); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "⚡"; }
+          }
         }
-        else if (ev.kind === "banana" && ev.d != null) raceLocal.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true });
-        else if (ev.kind === "tacks" && ev.d != null) raceLocal.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
+        // Banana / tacks: your own drop never hits you. The patch is
+        // for the rivals behind you — the old code pushed your own
+        // banana into your own slime list, so a grounded thrower
+        // tripped on the banana they had just dropped (and crawled
+        // through their own tacks at 0.6x).
+        else if (ev.kind === "banana" && ev.d != null && ev.by !== me) raceLocal.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true });
+        else if (ev.kind === "tacks" && ev.d != null && ev.by !== me) raceLocal.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
         else if (ev.kind === "cage" && ev.d != null) raceLocal.cages.push({ d: ev.d, until: now + 30000 });
         // Signature projectiles: the thrown weapon travels down the
         // track and hits the first racer it reaches (the target's
         // sim advances it in raceStepRacer).
         else if (ev.kind === "proj") {
           raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, dir: ev.dir || 1 });
-          if (ev.target === me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, done: false });
+          if (ev.target === me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false });
+        }
+        // Hit confirmation: someone else's throw landed on ME — tell
+        // the thrower (ev.target) so their screen can celebrate it.
+        else if (ev.kind === "hitmark" && ev.target === me) {
+          raceShowToast("💥 HIT! " + (ev.victim || "Rival") + " " + raceHitVerb(ev.weapon, ev.effect));
+          if (ev.victimDist != null) raceClearWorldProj(ev.weapon, ev.victimDist);
         }
         // Moon Rock: a slow rock drops at a spot ahead of the
         // thrower. The thrower is never hit by their own rock.
@@ -10510,12 +10543,12 @@
         if (ev.kind === "flame" && ev.target === ev.botSeat) { raceHitReact(botSim, +1); botSim.burnUntil = Math.max(botSim.burnUntil, now + 2000); }
         else if (ev.kind === "grenade" && ev.target === ev.botSeat) { raceHitReact(botSim, +1); botSim.stuckUntil = Math.max(botSim.stuckUntil, now + 1200); }
         else if (ev.kind === "shock") {
-          if (Math.abs((ev.byDist || 0) - botSim.dist) <= 30) { raceHitReact(botSim, (ev.byDist || 0) <= botSim.dist ? +1 : -1); botSim.slowUntil = Math.max(botSim.slowUntil, now + 1500); }
+          if (ev.by !== ev.botSeat && Math.abs((ev.byDist || 0) - botSim.dist) <= 30) { raceHitReact(botSim, (ev.byDist || 0) <= botSim.dist ? +1 : -1); botSim.slowUntil = Math.max(botSim.slowUntil, now + 1500); }
         }
-        else if (ev.kind === "banana" && ev.d != null) botSim.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true });
-        else if (ev.kind === "tacks" && ev.d != null) botSim.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
+        else if (ev.kind === "banana" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true });
+        else if (ev.kind === "tacks" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
         else if (ev.kind === "cage" && ev.d != null) botSim.cages.push({ d: ev.d, until: now + 30000 });
-        else if (ev.kind === "proj" && ev.target === ev.botSeat) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, done: false });
+        else if (ev.kind === "proj" && ev.target === ev.botSeat) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false });
         else if (ev.kind === "moonrock" && ev.d != null && ev.by !== ev.botSeat) botSim.moonrocks.push({ d: ev.d, dropAt: now + (raceLowGrav(raceState.map) ? 2500 : 1500), done: false });
         else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(ev.botSeat) >= 0) botSim.pendingErupt = now + 1000;
       }
@@ -10582,6 +10615,37 @@
         raceLocal.toastUntil = raceNow() + 2000;
         renderRace();
       }
+      // A hit the thrower can actually SEE: when your thrown weapon
+      // lands on a rival — even one 200m ahead, off your screen —
+      // your screen says so, big, right where you are looking. The
+      // victim's sim records the hit (raceStepRacer sets projHit);
+      // the host reads it off a bot sim directly, and a human victim
+      // sends it back as a "hitmark" room event.
+      function raceHitName(seat) {
+        var rm = raceRoom && raceRoom[seat];
+        if (rm && rm.wrestler) return raceBotDisplayName(rm.wrestler).replace(/^Bot /, "");
+        var nm = raceSeatName(seat);
+        return nm ? nm.split(" ")[0] : "Rival";
+      }
+      function raceHitVerb(weapon, effect) {
+        if (weapon === "grenade" || effect === "grenade") return "stuck!";
+        if (weapon === "flame" || effect === "burn") return "burned!";
+        if (effect === "stumble") return "tripped!";
+        return "slowed!";
+      }
+      function raceHitToast(seat, weapon, effect) {
+        raceShowToast("💥 HIT! " + raceHitName(seat) + " " + raceHitVerb(weapon, effect));
+      }
+      // A projectile that landed must stop drawing — otherwise the
+      // 💣/🔥 keeps flying past its victim for the whole 12s flight
+      // window. Remove the world entry sitting at the victim.
+      function raceClearWorldProj(weapon, nearDist) {
+        raceWorldProjs = raceWorldProjs.filter(function (pj) {
+          if (pj.weapon !== weapon) return true;
+          var px = (pj.fromDist || 0) + (pj.dir || 1) * (pj.speed || 24) * (raceNow() - (pj.firedAt || 0)) / 1000;
+          return Math.abs(px - nearDist) > 30;
+        });
+      }
       function raceUseItem() {
         if (!raceState || raceState.phase !== "rrace" || !raceLocal || !raceLocal.item) return;
         var item = raceLocal.item;
@@ -10590,10 +10654,17 @@
         // 1st). The item always fires when there is anyone to hit;
         // it only stays in your hands when the race is empty.
         if (item === "flame") {
-          var t = raceNearestAhead() || raceNearestBehind();
+          // Flame Ball FLIES now — a big visible 🔥 that travels down
+          // the track to the target, like the grenade. The old instant
+          // event worked but nobody could see it: the target just
+          // burned with no projectile and no flash on the thrower's
+          // screen. Nearest ahead first; nearest behind if you are
+          // in 1st (thrown backwards, dir -1).
+          var aheadF = raceNearestAhead(), behindF = raceNearestBehind();
+          var t = aheadF || behindF;
           if (!t) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
-          raceSendEvent(item, { target: t });
+          raceSendEvent("proj", { weapon: "flame", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "burn", target: t, dir: aheadF ? 1 : -1 });
         } else if (item === "grenade") {
           // Grenade FLIES: a big visible 💣 that travels down the
           // track to the target and POOFs on impact. The old instant
@@ -10790,6 +10861,18 @@
         }
         raceState.jumpQueued = false; raceState.slideQueued = false;
         var ev = raceStepRacer(raceLocal, raceTrack, mapId, dtMs, input);
+        // A box I ran over with full hands owes me one draw — pay it
+        // the moment my hands are free (see raceStepRacer's boxOwed).
+        if (!raceLocal.item && raceLocal.boxOwed) { raceLocal.item = raceDrawItem(mapId); raceLocal.boxOwed = false; }
+        // I was hit by someone's throw: clear the ghost projectile
+        // at my spot, and tell a human thrower it landed.
+        if (raceLocal.projHit) {
+          var lph = raceLocal.projHit; raceLocal.projHit = null;
+          raceClearWorldProj(lph.weapon, raceLocal.dist);
+          if (lph.by && lph.by !== raceState.role && raceRoom[lph.by] && !raceRoom[lph.by].bot) {
+            raceSendEvent("hitmark", { target: lph.by, weapon: lph.weapon, effect: lph.effect, victim: raceHitName(raceState.role), victimDist: Math.round(raceLocal.dist) });
+          }
+        }
         // Host simulates every bot the same way.
         if (raceState.role === "host") {
           RACE_SEATS.forEach(function (s) {
@@ -10802,6 +10885,17 @@
             if (bt.useItem) raceBotUseItem(s, bot);
             if (bt.useAbility) raceBotUseAbility(s, bot);
             raceStepRacer(bot, raceTrack, mapId, dtMs, bInput);
+            // Owed box draw for this bot, same as the human.
+            if (!bot.item && bot.boxOwed) { bot.item = raceDrawItem(mapId); bot.boxOwed = false; }
+            // This bot was hit by a thrown weapon: clear the ghost
+            // projectile at the bot, and if *I* threw it, say so on
+            // my screen — a hit on a rival 200m ahead is invisible
+            // without the toast.
+            if (bot.projHit) {
+              var bph = bot.projHit; bot.projHit = null;
+              raceClearWorldProj(bph.weapon, bot.dist);
+              if (bph.by === raceState.role) raceHitToast(s, bph.weapon, bph.effect);
+            }
             // Bots finish and get eliminated too: sync it to the room
             // once, like the local runner below. Without this a bot
             // can cross 2000m (or fall in a gap) and the room never
@@ -10909,6 +11003,12 @@
             ev.kind = "proj"; ev.weapon = "grenade";
             ev.fromDist = Math.round(bot.dist); ev.speed = 40;
             ev.effect = "grenade"; ev.dir = aheadT ? 1 : -1;
+          } else if (item === "flame") {
+            // Bots throw a visible flame ball too — the same flying
+            // 🔥 as the human's, not an invisible instant burn.
+            ev.kind = "proj"; ev.weapon = "flame";
+            ev.fromDist = Math.round(bot.dist); ev.speed = 40;
+            ev.effect = "burn"; ev.dir = aheadT ? 1 : -1;
           }
         } else if (item === "banana") {
           bot.item = null;
@@ -11387,13 +11487,15 @@
         // Flying projectiles + falling Moon Rocks (world objects
         // from room events — every phone draws them from the data).
         var nowDraw = raceNow();
-        raceWorldProjs = raceWorldProjs.filter(function (pj) { return nowDraw - pj.firedAt < 6000; });
+        // 12s flight window, matching the sim expiry (was 6s).
+        raceWorldProjs = raceWorldProjs.filter(function (pj) { return nowDraw - pj.firedAt < 12000; });
         raceWorldProjs.forEach(function (pj) {
           var px = toX(pj.fromDist + (pj.dir || 1) * pj.speed * (nowDraw - pj.firedAt) / 1000);
           if (px < -30 || px > W + 30) return;
           var it2 = RACE_ITEMS[pj.weapon];
-          // The grenade is the one you must never miss: draw it big.
-          g.font = (pj.weapon === "grenade" ? "38px" : "26px") + " sans-serif"; g.fillText(it2 ? it2.icon : "🎯", px, groundY - 60);
+          // Thrown weapons must be impossible to miss while they fly:
+          // every projectile draws big (38px), not just the grenade.
+          g.font = "38px sans-serif"; g.fillText(it2 ? it2.icon : "🎯", px, groundY - 60);
         });
         raceWorldRocks = raceWorldRocks.filter(function (rk) { return nowDraw < rk.dropAt + 2500; });
         raceWorldRocks.forEach(function (rk) {
@@ -11465,7 +11567,7 @@
           // on another phone). The sprite grows ~12% and a 😎
           // floats above — purely visual, you keep running.
           var taunting = (sim && sim.tauntUntil > raceNow()) || (seat.tauntAt && raceNow() - seat.tauntAt < 1000);
-          if (taunting) { rh = 124; rw = 88; }
+          if (taunting) { rh = 138; rw = 98; }
           // Boost trail: a fire trail behind a boosting racer, so
           // a power-up firing is VISIBLE, not just a number.
           if (sim && ((sim.boostUntil || 0) > raceNow() || (sim.speedBoostUntil || 0) > raceNow())) {
@@ -11506,14 +11608,20 @@
             g.fillStyle = "#ffd75e"; g.fillText("TAP ↑ TO CLIMB!", x, groundY - y - 158);
           }
           if (sim && sim.stumbleUntil > raceNow()) { g.font = "22px sans-serif"; g.fillText("💫", x, groundY - y - 118); }
-          if (sim && sim.stuckUntil > raceNow()) { g.font = "bold 20px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText("💥 STUCK!", x, groundY - y - 118); }
+          if (sim && sim.stuckUntil > raceNow()) { g.font = "bold 28px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText("💥 STUCK!", x, groundY - y - 118); }
           if (sim && sim.respawning) { g.font = "26px sans-serif"; g.fillText("💥", x, groundY - y - 118); }
           // Hit flash: the icon of the thing that just hit you
           // (🔥 flame, 💥 grenade, ⚡ shock, the projectile's
           // icon) shows big over you for a second — you SEE what
           // happened instead of just slowing down.
           if (sim && sim.hitFlashUntil > raceNow() && sim.hitFlashIcon) { g.font = "30px sans-serif"; g.fillText(sim.hitFlashIcon, x, groundY - y - 122); }
-          if (taunting) { g.font = "24px sans-serif"; g.fillText("😎", x, groundY - y - 122); }
+          // Taunt must be UNMISTAKABLE at phone size: a big 😎 plus a
+          // TAUNT! label above the nameplate — the old 24px emoji read
+          // as a tiny speck. The sprite grows 25% while posing.
+          if (taunting) {
+            g.font = "44px sans-serif"; g.textAlign = "center"; g.fillText("😎", x, groundY - y - 168);
+            g.font = "bold 20px sans-serif"; g.fillStyle = "#ffd75e"; g.fillText("TAUNT!", x, groundY - y - 212);
+          }
           // Nameplates: 18px bold on a chip sized to the name.
           // (13px on a 960px canvas scaled to a ~390px phone read
           // as ~5px — barely legible.)
