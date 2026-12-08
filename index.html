@@ -949,6 +949,19 @@
          Rematch needs you both — Change wrestlers needs just one. */
       .on-vote-note { margin: 0.5rem 0 0; color: var(--ink); font-weight: 700; font-size: 0.95rem; line-height: 1.4; min-height: 1.3em; max-width: 28rem; }
       .on-voted { outline: 3px solid var(--gold); outline-offset: 2px; }
+      /* MORE screen: display name + friends list. Same dark/red/silver
+         family as the online screens; friend rows wrap on narrow phones.
+         No live "online now" dots in v1 — with no accounts there is no
+         presence to show, so names only. */
+      .on-name-field {
+        width: 12rem; max-width: 80vw; margin-top: 0.5rem; padding: 0.6rem 0.7rem;
+        text-align: center; font-size: 1.3rem; font-weight: 800; color: var(--ink);
+        background: #17171d; border: 2px solid var(--gold); border-radius: 14px;
+      }
+      .on-name-field:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 2px rgba(224, 35, 28, 0.5); }
+      .on-friend-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem auto 0; max-width: 24rem; padding: 0.45rem 0.6rem; border: 1px solid var(--panel-edge); border-radius: 12px; background: #17171d; }
+      .on-friend-name { flex: 1 1 auto; min-width: 0; text-align: left; font-weight: 800; font-size: 1rem; overflow-wrap: break-word; }
+      .on-friend-x { border-color: var(--panel-edge); color: var(--muted); }
       /* Both parts of the name, every time — nickname on its own gold
          line above the name. The block reserves the same fixed height on
          both halves, so a long nickname can never push the layout or
@@ -1197,6 +1210,69 @@
         .sd-card.beat-vs .sd-vs { opacity: 1; }
         .sd-card.beat-foe .sd-side-right { opacity: 1; }
       }
+      /* ---------- Chaos in the Alley ---------- */
+      #race-root {
+        display: flex; flex-direction: column; align-items: center;
+        width: min(96vw, 34rem); height: 100%;
+        gap: 0.5rem; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+        text-align: center; padding-bottom: 1.5rem;
+      }
+      #race-root > * { flex-shrink: 0; }
+      /* ---------- MORE screen: same scrollable shell as RPS/race.
+         Without this the friends list can never scroll — with a full
+         20-friend list the bottom friends and the Menu button are
+         unreachable. ---------- */
+      #more-screen {
+        align-items: center;
+        height: 100dvh; max-height: 100dvh; overflow: hidden;
+        padding: calc(0.5rem + env(safe-area-inset-top)) calc(0.7rem + env(safe-area-inset-right)) calc(0.6rem + env(safe-area-inset-bottom)) calc(0.7rem + env(safe-area-inset-left));
+      }
+      #more-root {
+        display: flex; flex-direction: column; align-items: center;
+        width: min(96vw, 34rem); height: 100%;
+        gap: 0.5rem; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+        text-align: center; padding-bottom: 1.5rem;
+      }
+      #more-root > * { flex-shrink: 0; }
+      .race-map-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px; width: 100%; }
+      .race-map-btn { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; background: #1b1b22; border: 2px solid #33333c; border-radius: 10px; padding: 9px 10px; color: #fff; font-family: inherit; cursor: pointer; min-height: 52px; }
+      .race-map-btn:active { background: #26262d; }
+      .race-map-btn.on-voted { border-color: var(--gold); }
+      .race-map-name { font-weight: 800; font-size: 0.92rem; line-height: 1.2; }
+      .race-map-sub { color: var(--muted); font-size: 0.72rem; font-weight: 600; line-height: 1.25; }
+      .race-count { font-size: 4.5rem; font-weight: 900; text-align: center; margin: 8px 0; line-height: 1; }
+      .race-bar { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 2px; width: 100%; }
+      .race-bar-row { display: flex; align-items: center; gap: 6px; }
+      .race-bar-name { flex: 0 0 auto; width: 34%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; font-weight: 700; text-align: left; }
+      .race-bar-track { flex: 1 1 auto; position: relative; height: 8px; background: rgba(255,255,255,0.12); border-radius: 4px; }
+      .race-bar-dot { position: absolute; top: 50%; left: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--gold); border: 2px solid #fff; }
+      .race-me-line { font-size: 0.8rem; font-weight: 700; text-align: center; margin: 2px 0 6px; color: var(--muted); }
+      #race-canvas { width: 100%; height: auto; display: block; border-radius: 8px; background: #000; touch-action: none; }
+      .race-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; width: 100%; }
+      .race-btn { min-height: 48px; border-radius: 10px; border: 2px solid #33333c; background: #1b1b22; color: #fff; font-family: inherit; font-size: 0.95rem; font-weight: 800; cursor: pointer; }
+      .race-btn:active { background: #26262d; }
+      .race-btn:disabled { opacity: 0.45; }
+      .race-lobby-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; width: 100%; }
+      .race-lobby-row { position: relative; display: flex; align-items: center; gap: 8px; background: #1b1b22; border: 2px solid #33333c; border-radius: 10px; padding: 6px 8px; min-height: 56px; text-align: left; }
+      .race-lobby-img { width: 40px; height: 56px; object-fit: contain; object-position: bottom center; flex: 0 0 auto; }
+      .race-lobby-noimg { width: 40px; text-align: center; font-size: 1.4rem; color: var(--muted); }
+      .race-lobby-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+      .race-lobby-name { font-weight: 800; font-size: 0.9rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .race-lobby-sub { color: var(--muted); font-size: 0.72rem; font-weight: 600; line-height: 1.25; }
+      .race-ready { flex: 0 0 auto; font-size: 0.75rem; font-weight: 800; color: #39d353; }
+      .race-emo-row { display: flex; gap: 6px; justify-content: center; margin: 4px 0 10px; }
+      .race-emo-btn { width: 44px; height: 44px; font-size: 1.5rem; line-height: 1; background: #1b1b22; border: 2px solid #33333c; border-radius: 10px; cursor: pointer; }
+      .race-emo-btn:active { background: #26262d; }
+      .race-emo-big { position: absolute; top: -14px; right: 6px; font-size: 1.9rem; line-height: 1; pointer-events: none; z-index: 2; }
+      .race-podium { border-radius: 12px; padding: 12px 10px 20px; width: 100%; }
+      .race-podium-tiers { display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin: 10px 0; }
+      .race-tier { flex: 1 1 0; max-width: 31%; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(0,0,0,0.35); border-radius: 10px 10px 0 0; padding: 8px 4px; position: relative; }
+      .race-tier.first { padding-top: 14px; }
+      .race-tier-place { font-weight: 900; font-size: 0.95rem; color: var(--gold); }
+      .race-tier-img { width: 64px; height: 92px; object-fit: contain; object-position: bottom center; }
+      .race-tier-img.small { width: 52px; height: 76px; }
+      .race-tier-name { font-size: 0.75rem; font-weight: 800; line-height: 1.2; text-align: center; word-break: break-word; }
+      .race-podium-bg { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0 10px; opacity: 0.85; }
     </style>
   </head>
   <body>
@@ -1234,6 +1310,7 @@
         <button id="btn-gauntlet" class="mode-btn mode-gauntlet" type="button"><span class="mode-main">⚔️ Gauntlet Mode</span><span class="mode-sub" id="gauntlet-sub">Showdowns only — how many can you beat?</span></button>
         <button id="btn-rps2p" class="mode-btn mode-rps" type="button"><span class="mode-main">👥 2-Player RPS</span><span class="mode-sub">Two players, one phone — hidden picks, revealed at SHOOT!</span></button>
         <button id="btn-rps-online" class="mode-btn mode-rps" type="button"><span class="mode-main">🌐 Play Online</span><span class="mode-sub">RPS vs a friend on another phone — share a room code!</span></button>
+        <button id="btn-more" class="mode-btn mode-rps" type="button"><span class="mode-main">➕ MORE</span><span class="mode-sub">Online games, Chaos in the Alley &amp; Friends</span></button>
         <button id="btn-tagteam" class="mode-btn mode-tag" type="button"><span class="mode-main">👯 Tag Team</span><span class="mode-sub" id="tag-sub">🔒 Beat Level 5 to unlock</span></button>
         <button id="btn-rivals" class="mode-btn mode-rivals" type="button"><span class="mode-main">🔥 Rivals</span><span class="mode-sub" id="rivals-sub">Your grudge, records &amp; rematches</span></button>
         <button id="btn-defense" class="mode-btn mode-defense" type="button"><span class="mode-main">🏆 Defend the Title</span><span class="mode-sub" id="defense-sub">🔒 Win the belt on Level 20 to unlock</span></button>
@@ -1435,6 +1512,22 @@
       <div id="rps-root"></div>
     </main>
 
+    <!-- ================= MORE SCREEN =================
+         The home for online games: Online RPS, Chaos in the Alley
+         and the Friends list. Everything inside #more-root is rendered
+         by the MORE code in the script. -->
+    <main id="more-screen" class="screen">
+      <div id="more-root"></div>
+    </main>
+
+    <!-- ================= CHAOS IN THE ALLEY SCREEN =================
+         Race mode: 2000m races vs friends and bots on 14 maps, with
+         items and abilities. Everything inside #race-root is rendered
+         by the race code in the script. -->
+    <main id="race-screen" class="screen">
+      <div id="race-root"></div>
+    </main>
+
     <!-- ================= SHOP SCREEN ================= -->
     <main id="shop-screen" class="screen">
       <img class="screen-logo" data-embed="logo" alt="Alley Fights logo" />
@@ -1518,6 +1611,8 @@
         win: document.getElementById("win-screen"),
         shop: document.getElementById("shop-screen"),
         rps: document.getElementById("rps-screen"),
+        more: document.getElementById("more-screen"),
+        race: document.getElementById("race-screen"),
         rivals: document.getElementById("rivals-screen"),
         poster: document.getElementById("poster-screen")
       };
@@ -7104,6 +7199,7 @@
       });
       document.getElementById("btn-rps2p").addEventListener("click", function () { openRps(); });
       document.getElementById("btn-rps-online").addEventListener("click", function () { openOnlineRps(); });
+      document.getElementById("btn-more").addEventListener("click", function () { openMore(); });
       // The title-screen face of the two run modes: lock state for
       // Endless, and each mode's saved best under its name. Refreshed
       // with every renderLevelSelect (title load + every return home).
@@ -7884,6 +7980,18 @@
          Rematch keeps the format; Change Wrestlers goes back through
          the format menu. The host is the round manager: only the host
          flips the chant flag, advances rounds and closes the match, so
+         two phones can never double-advance a round.
+         Names + friends (no accounts): each phone saves one display
+         name in localStorage ("Dlow" prefilled) and it travels with
+         the player's seat, so the other phone sees a real name instead
+         of "friend" — lobby, gone messages, vote lines, winner screen.
+         The MORE screen (main-menu button) is the home for online
+         games: Online RPS, Chaos in the Alley and the
+         friends list. After a match, Add Friend on the winner screen
+         saves the other player's name; tapping a friend in MORE makes
+         a fresh room and shows the invite row. No live "online now"
+         presence in v1 — with no accounts there is none to show.
+         flips the chant flag, advances rounds and closes the match, so
          two phones can never double-advance a round. Every other write
          is idempotent (the same value from either phone), so a tap
          landing twice is harmless.
@@ -7934,6 +8042,11 @@
       var onConnRef = null;
       var onConnCb = null;
       var onConnected = false;
+      // MORE screen state (local only, no server): whether the name
+      // form is open, and the typed name draft / error, so a re-render
+      // never wipes what was typed.
+      var moreRoot = document.getElementById("more-root");
+      var moreState = { editingName: false, nameDraft: "", nameErr: "" };
       function onClearTimers() { for (var i = 0; i < onTimers.length; i++) clearTimeout(onTimers[i]); onTimers = []; }
       function onLater(ms, fn) { onTimers.push(setTimeout(fn, ms)); }
       function onReady() {
@@ -8011,6 +8124,7 @@
         onrps.myWrestler = null; onrps.myWins = 0;
         onrps.revealed = false; onrps.decided = false; onrps.overScheduled = false;
         onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = "";
+        onrps.oppName = ""; onrps.friendAdded = false; onrps.friendNote = "";
       }
       // Re-assert my seat as alive + re-arm the disconnect handler.
       // Runs on attach and every time the socket comes back, so a phone
@@ -8021,7 +8135,11 @@
         if (!onDb || !onrps || !onrps.code || !onrps.role) return;
         var p = onMySeatPath();
         try {
-          onDb.ref(p).update({ alive: true, lastSeen: onServerTs() });
+          // Stamp my display name too when I have one — only when set,
+          // so a reconnect can never blank a name the other phone sees.
+          var au = { alive: true, lastSeen: onServerTs() };
+          var anm = onMyName(); if (anm) au.name = anm;
+          onDb.ref(p).update(au);
           onDb.ref(p).onDisconnect().update({ alive: false });
         } catch (e) {}
       }
@@ -8062,7 +8180,7 @@
         if (!onRoom || onRoom[onrps.role]) return;
         if (onrps.phase !== "lobby" && onrps.phase !== "format" && onrps.phase !== "pick" && onrps.phase !== "battle") return;
         onrps.reclaiming = true;
-        var seat = { wrestler: onrps.myWrestler || null, pick: null, wins: onrps.myWins || 0, next: false, vote: null, alive: true, lastSeen: onServerTs() };
+        var seat = { wrestler: onrps.myWrestler || null, pick: null, wins: onrps.myWins || 0, next: false, vote: null, alive: true, lastSeen: onServerTs(), name: onMyName() || null };
         if (onrps.role === "guest") {
           onDb.ref(onRoomPath(onrps.code) + "/guest").transaction(function (cur) {
             return cur ? undefined : seat;
@@ -8115,7 +8233,8 @@
       function onInviteFriend() {
         var link = onRoomLink();
         if (navigator.share) {
-          navigator.share({ title: "Alley Fights Title Chase", text: "Join my online RPS match!", url: link }).catch(function (err) {
+          var myName = onMyName();
+          navigator.share({ title: "Alley Fights Title Chase", text: myName ? myName + " invited you to an online RPS match!" : "Join my online RPS match!", url: link }).catch(function (err) {
             if (err && err.name === "AbortError") return;
             onCopyText(link, "Link copied — send it to your friend!");
           });
@@ -8157,10 +8276,70 @@
         }
         return '<span class="on-name' + (big ? " big" : "") + '"><span class="on-nick">' + nick + '</span><span class="on-main">' + main + "</span></span>";
       }
+      // Display names travel from the other phone through Firebase, so
+      // they are NOT trusted text: escape before any of it lands in
+      // HTML, or a name with < or & could break the screen.
+      function onEsc(s) {
+        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+      // My display name, saved on this phone only (no accounts). Empty
+      // until the player sets one — the MORE screen asks once, prefilled
+      // with "Dlow", and the online home screen asks the same way.
+      function onMyName() {
+        try { var n = window.localStorage.getItem("onMyName"); return n ? String(n).trim().slice(0, 16) : ""; } catch (e) { return ""; }
+      }
+      // Save a display name (trimmed, single spaces, 16 chars max).
+      // If I'm in a room, stamp it onto my seat right away so the other
+      // phone sees it without waiting for a reconnect. False = empty.
+      function onSetMyName(name) {
+        name = (name || "").replace(/\s+/g, " ").trim().slice(0, 16);
+        if (!name) return false;
+        try { window.localStorage.setItem("onMyName", name); } catch (e) {}
+        if (onDb && onrps && onrps.code && onrps.role) {
+          try { var u = {}; u.name = name; onDb.ref(onMySeatPath()).update(u); } catch (e) {}
+        }
+        return true;
+      }
+      // The other player's name, raw: "" when unknown (their seat has
+      // no name yet, or the room is already gone). onOppName() is the
+      // display version — "Friend" when there is no name to show.
+      // onrps.oppName caches the last name seen, so the gone/left
+      // message still names them after the room itself is removed.
+      function onOppNameRaw() {
+        var o = onOpp();
+        if (o && o.name) return String(o.name).trim().slice(0, 16);
+        if (onrps && onrps.oppName) return String(onrps.oppName).trim().slice(0, 16);
+        return "";
+      }
+      function onOppName() { return onOppNameRaw() || "Friend"; }
+      // Friends list: plain names, saved on this phone only (no
+      // accounts, no presence). Capped at 20, deduped case-insensitively.
+      function onFriends() {
+        try {
+          var arr = JSON.parse(window.localStorage.getItem("onFriends") || "[]");
+          if (!Array.isArray(arr)) return [];
+          return arr.filter(function (n) { return typeof n === "string" && n.trim(); }).map(function (n) { return String(n).trim().slice(0, 16); }).slice(0, 20);
+        } catch (e) { return []; }
+      }
+      function onSaveFriends(list) {
+        try { window.localStorage.setItem("onFriends", JSON.stringify((list || []).slice(0, 20))); } catch (e) {}
+      }
+      function onAddFriendName(name) {
+        name = (name || "").trim().slice(0, 16);
+        if (!name) return false;
+        var list = onFriends();
+        for (var i = 0; i < list.length; i++) if (list[i].toLowerCase() === name.toLowerCase()) return false;
+        list.push(name);
+        onSaveFriends(list);
+        return true;
+      }
+      function onRemoveFriendName(name) {
+        onSaveFriends(onFriends().filter(function (n) { return n !== name; }));
+      }
       function openOnlineRps() {
         onClearTimers();
         onDetachRoom();
-        onrps = { phase: "home", role: null, code: "", error: "", goneReason: "", sawFriend: false, revealed: false, decided: false, overScheduled: false, chanting: false, chantKey: "", wroteKey: "", note: "", joinCode: "", copyNote: "", oppMissingSince: null, reclaiming: false, myWrestler: null, myWins: 0 };
+        onrps = { phase: "home", role: null, code: "", error: "", goneReason: "", sawFriend: false, revealed: false, decided: false, overScheduled: false, chanting: false, chantKey: "", wroteKey: "", note: "", joinCode: "", copyNote: "", oppMissingSince: null, reclaiming: false, myWrestler: null, myWins: 0, oppName: "", friendAdded: false, friendNote: "" };
         onRoom = null;
         if (!onReady()) onrps.phase = "noconfig";
         renderOnline();
@@ -8191,7 +8370,7 @@
               onResetMatchFlags();
               db.ref(onRoomPath(code)).set({
                 created: Date.now(), phase: "lobby", target: null, round: 1, chant: false, scored: null, voteDone: null,
-                host: { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true },
+                host: { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true, name: onMyName() || null },
                 guest: null
               }).then(function () {
                 try { db.ref(onRoomPath(code) + "/host").onDisconnect().update({ alive: false }); } catch (e) {}
@@ -8226,7 +8405,7 @@
             // Claim the guest seat in one transaction, so two friends
             // typing the same code at the same moment can't both get in.
             db.ref(onRoomPath(code) + "/guest").transaction(function (cur) {
-              return cur ? undefined : { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true };
+              return cur ? undefined : { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true, name: onMyName() || null };
             }, function (err, committed) {
               if (err || !committed) { onrps.phase = "join"; onrps.error = "That room is already full — ask your friend for a new code."; renderOnline(); return; }
               try { db.ref(onRoomPath(code) + "/guest").onDisconnect().update({ alive: false }); } catch (e) {}
@@ -8290,6 +8469,10 @@
         }
         var opp = onOpp();
         if (opp) onrps.sawFriend = true;
+        // Cache the other player's display name while the room is
+        // alive — the gone/left message still names them after the
+        // room itself is removed.
+        if (opp && opp.name) onrps.oppName = String(opp.name).trim().slice(0, 16);
         // Remember what I'm playing as, so a reconnect can take my seat
         // back with the same wrestler and wins instead of a blank one.
         var meNow = onMe();
@@ -8358,6 +8541,9 @@
         // Keep my screen on the room's phase (the host writes it).
         if (onRoom.phase && onrps.phase !== onRoom.phase && (onRoom.phase === "format" || onRoom.phase === "pick" || onRoom.phase === "battle" || onRoom.phase === "over")) {
           onrps.phase = onRoom.phase;
+          // A fresh winner screen starts with no Add Friend state —
+          // the last match's "added" must never carry into the next one.
+          if (onRoom.phase === "over") { onrps.friendAdded = false; onrps.friendNote = ""; }
           // Reset the winner-screen guard on a new match setup, too.
           // After change-wrestlers the other phone's `revealed` was
           // already cleared by this same sync, so the fresh-round block
@@ -8441,11 +8627,11 @@
           note = "Tie — " + RPS[hp].label + " meets " + RPS[gp].label + ". Shoot again!";
         } else if (RPS[hp].beats === gp) {
           // Host took the round — scored by the host only, below.
-          note = RPS[hp].label + " " + RPS[hp].verb + " " + RPS[gp].label + " — round to " + (onrps.role === "host" ? "YOU!" : "your friend!");
+          note = RPS[hp].label + " " + RPS[hp].verb + " " + RPS[gp].label + " — round to " + (onrps.role === "host" ? "YOU!" : onEsc(onOppName()) + "!");
           if (onrps.role === "host" && onRoom.scored !== round) hw++;
         } else {
           // Guest took the round — scored by the host only, below.
-          note = RPS[gp].label + " " + RPS[gp].verb + " " + RPS[hp].label + " — round to " + (onrps.role === "guest" ? "YOU!" : "your friend!");
+          note = RPS[gp].label + " " + RPS[gp].verb + " " + RPS[hp].label + " — round to " + (onrps.role === "guest" ? "YOU!" : onEsc(onOppName()) + "!");
           if (onrps.role === "host" && onRoom.scored !== round) gw++;
         }
         onrps.note = note;
@@ -8530,7 +8716,7 @@
         var wins = side ? (side.wins || 0) : 0;
         var stars = "";
         for (var s = 0; s < wins; s++) stars += "★";
-        var inner = '<p class="rps-pname">' + (isMe ? "YOU" : "FRIEND") + "</p>";
+        var inner = '<p class="rps-pname">' + (isMe ? "YOU" : onEsc(onOppName().toUpperCase())) + "</p>";
         if (!w) {
           inner += '<p class="rps-note">Waiting…</p>';
           return '<div class="rps-half">' + inner + "</div>";
@@ -8581,6 +8767,12 @@
             '<p class="rps-kicker">🌐 Play Online</p>' +
             '<h2 class="rps-title">RPS vs a friend</h2>' +
             '<p class="rps-note">One of you creates a room and sends the 4-letter code. The other joins with it — then pick wrestlers and throw, each on your own phone.</p>' +
+            (onMyName()
+              ? '<p class="rps-note">Playing as <b>' + onEsc(onMyName()) + '</b> — change it in MORE.</p>'
+              : '<p class="rps-note">What should friends call you?</p>' +
+                '<input id="on-name-input-rps" class="on-name-field" type="text" maxlength="16" autocomplete="off" placeholder="Dlow" value="' + onEsc(moreState.nameDraft || "Dlow") + '" />' +
+                '<p class="on-err">' + (moreState.nameErr || "") + '</p>' +
+                '<button type="button" class="big-btn" data-on-save-name="1">Save name</button>') +
             '<div class="rps-format-list">' +
               '<button type="button" class="mode-btn mode-rps" data-on-create="1"><span class="mode-main">➕ Create Room</span><span class="mode-sub">Get a code to send your friend</span></button>' +
               '<button type="button" class="mode-btn mode-rps" data-on-join="1"><span class="mode-main">🔑 Join Room</span><span class="mode-sub">Type in your friend\'s code</span></button>' +
@@ -8628,7 +8820,7 @@
             html =
               '<p class="rps-kicker">🌐 Play Online</p>' +
               '<h2 class="rps-title">You\'re in!</h2>' +
-              '<p class="rps-note">Room <b>' + onrps.code + '</b> — waiting for your friend to start the match…</p>' +
+              '<p class="rps-note">Room <b>' + onrps.code + '</b> — waiting for ' + onEsc(onOppName()) + ' to start the match…</p>' +
               '<p class="on-wait">⏳ One moment…</p>' +
               '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
           }
@@ -8647,7 +8839,7 @@
             html =
               '<p class="rps-kicker">🌐 Play Online</p>' +
               '<h2 class="rps-title">Pick the match format</h2>' +
-              '<p class="rps-note">Your friend is picking the format…</p>' +
+              '<p class="rps-note">' + onEsc(onOppName()) + ' is picking the format…</p>' +
               '<p class="on-wait">⏳ Waiting…</p>' +
               '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
           }
@@ -8662,12 +8854,12 @@
               '<img class="rps-winner-img" src="' + mw.src + '" alt="' + mw.name + '" />' +
               onNameLines(mw.name, true) +
               '<p class="rps-note">You\'re playing as ' + mw.name + "." + fmtNote + "</p>" +
-              '<p class="on-wait">⏳ Waiting for your friend to pick…</p>' +
+              '<p class="on-wait">⏳ Waiting for ' + onEsc(onOppName()) + ' to pick…</p>' +
               '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
           } else {
             html = '<p class="rps-kicker">🌐 Play Online</p>' +
               '<h2 class="rps-title">Pick your wrestler</h2>' +
-              '<p class="rps-note">Every wrestler is open in RPS — owned or not.' + (opp && opp.wrestler ? " Your friend already picked." : " Your friend is picking too.") + fmtNote + "</p>" +
+              '<p class="rps-note">Every wrestler is open in RPS — owned or not.' + (opp && opp.wrestler ? " " + onEsc(onOppName()) + " already picked." : " " + onEsc(onOppName()) + " is picking too.") + fmtNote + "</p>" +
               '<div class="rps-grid">';
             rpsRoster().forEach(function (w) {
               var nick = "", main = w.name;
@@ -8686,7 +8878,7 @@
           html =
             onBattleHalf(false) +
             '<div class="rps-center">' +
-              '<p class="rps-score">YOU <b>' + onMyWins() + "</b> — <b>" + onOppWins() + "</b> FRIEND · FIRST TO " + onTarget() + "</p>" +
+              '<p class="rps-score">YOU <b>' + onMyWins() + "</b> — <b>" + onOppWins() + "</b> " + onEsc(onOppName().toUpperCase()) + " · FIRST TO " + onTarget() + "</p>" +
               '<p class="rps-chant" id="on-chant"></p>' +
               '<p class="rps-round-note">' + (onrps.note || "") + "</p>" +
               (onrps.revealed && !onrps.decided ? '<button type="button" class="sd-next rps-next" data-on-next="1">NEXT ROUND ▶</button>' : "") +
@@ -8705,31 +8897,33 @@
           var voteLabel = function (v) { return v === "rematch" ? "Rematch" : v === "change" ? "Change wrestlers" : ""; };
           var voteNote = "";
           if (myVote && oppVote && myVote !== oppVote) {
-            voteNote = "You want " + voteLabel(myVote) + " — your friend wants " + voteLabel(oppVote) + ".";
+            voteNote = "You want " + voteLabel(myVote) + " — " + onEsc(onOppName()) + " wants " + voteLabel(oppVote) + ".";
           } else if (myVote === "rematch" && !oppVote) {
-            voteNote = "You voted Rematch. ⏳ Waiting for your friend…";
+            voteNote = "You voted Rematch. ⏳ Waiting for " + onEsc(onOppName()) + "…";
           } else if (myVote === "change" && !oppVote) {
             voteNote = "You voted Change wrestlers — that only needs you.";
           } else if (!myVote && oppVote) {
-            voteNote = "Your friend wants " + voteLabel(oppVote) + ". Tap a button to vote.";
+            voteNote = onEsc(onOppName()) + " wants " + voteLabel(oppVote) + ". Tap a button to vote.";
           } else {
             voteNote = "What happens next? Rematch needs you both — Change wrestlers needs just one of you.";
           }
           html =
             '<p class="rps-kicker">🌐 Play Online</p>' +
             (ww ? '<img class="rps-winner-img" src="' + ww.src + '" alt="' + ww.name + '" />' + onNameLines(ww.name, true) : "") +
-            '<h2 class="rps-winner-title' + (iWon ? "" : " lost") + '">' + (iWon ? "🏆 YOU WIN!" : "😤 FRIEND WINS") + "</h2>" +
-            '<p class="rps-note">Final score — You: ' + onMyWins() + " · Friend: " + onOppWins() + "</p>" +
+            '<h2 class="rps-winner-title' + (iWon ? "" : " lost") + '">' + (iWon ? "🏆 YOU WIN!" : "😤 " + onEsc(onOppName().toUpperCase()) + " WINS") + "</h2>" +
+            '<p class="rps-note">Final score — You: ' + onMyWins() + " · " + onEsc(onOppName()) + ": " + onOppWins() + "</p>" +
             '<p class="on-vote-note">' + voteNote + "</p>" +
             '<button type="button" class="big-btn' + (myVote === "rematch" ? " on-voted" : "") + '" data-on-vote="rematch">' + (myVote === "rematch" ? "✓ " : "") + "↻ Rematch</button>" +
             '<button type="button" class="ghost-btn' + (myVote === "change" ? " on-voted" : "") + '" data-on-vote="change">' + (myVote === "change" ? "✓ " : "") + "🎭 Change Wrestlers</button>" +
+            '<button type="button" class="ghost-btn" data-on-add-friend="1">' + (onrps.friendAdded ? "✓ Friend added" : "➕ Add Friend") + "</button>" +
+            '<p class="on-copy-note">' + (onrps.friendNote || "") + "</p>" +
             '<button type="button" class="ghost-btn" data-on-menu="1">← Menu</button>';
         } else if (onrps.phase === "gone") {
           var goneMsg = onrps.goneReason === "closed"
-            ? "That room closed — your friend left."
+            ? "That room closed — " + onEsc(onOppName()) + " left."
             : onrps.goneReason === "full"
             ? "That room is already full — ask your friend for a new code."
-            : "Your friend left the match.";
+            : onEsc(onOppName()) + " left the match.";
           html =
             '<p class="rps-kicker">🌐 Play Online</p>' +
             '<h2 class="rps-title">Match over</h2>' +
@@ -8761,6 +8955,10 @@
         var onx = rpsRoot.querySelector("[data-on-next]");
         if (onx) onx.addEventListener("click", onNextRound);
         rpsRoot.querySelectorAll("[data-on-vote]").forEach(function (b) { b.addEventListener("click", function () { onVote(b.getAttribute("data-on-vote")); }); });
+        rpsRoot.querySelectorAll("[data-on-add-friend]").forEach(function (b) { b.addEventListener("click", onAddFriend); });
+        rpsRoot.querySelectorAll("[data-on-save-name]").forEach(function (b) { b.addEventListener("click", function () { onSaveMyName(function () { renderOnline(); }, rpsRoot.querySelector("#on-name-input-rps")); }); });
+        var nameInp = rpsRoot.querySelector("#on-name-input-rps");
+        if (nameInp) nameInp.addEventListener("input", function () { moreState.nameDraft = nameInp.value; });
         rpsRoot.querySelectorAll("[data-on-cancel-create]").forEach(function (b) { b.addEventListener("click", function () { if (!onrps) return; onrps.phase = "home"; onrps.error = ""; renderOnline(); }); });
         rpsRoot.querySelectorAll("[data-on-cancel-join]").forEach(function (b) { b.addEventListener("click", function () { if (!onrps) return; onrps.phase = "join"; onrps.error = ""; renderOnline(); }); });
         rpsRoot.querySelectorAll("[data-on-invite]").forEach(function (b) { b.addEventListener("click", onInviteFriend); });
@@ -8781,6 +8979,2426 @@
             newOnGrid.style.scrollBehavior = "";
           }
         }
+      }
+
+      /* ================= MORE screen (online games home) ================
+         Main-menu MORE button -> this screen. It lists the online games
+         (Online RPS opens the existing flow; Chaos in the Alley opens
+         the race flow) and the friends list, plus the
+         display-name prompt. Renders into #more-root, same pattern as
+         renderOnline: build the HTML string, wire the buttons, done. */
+      function openMore() {
+        renderMore();
+        showScreen("more");
+      }
+      function onSaveMyName(done, inp) {
+        // `inp` is the caller's own name field. Without it, fall back
+        // to the visible screen's field — never a global
+        // getElementById("on-name-input"): RPS, MORE and race each
+        // render their own field (unique ids) and all three roots stay
+        // in the DOM, so a global lookup returns the wrong screen's.
+        if (!inp) inp = document.querySelector(".screen.active #on-name-input-rps, .screen.active #on-name-input-more, .screen.active #on-name-input-race");
+        var v = inp ? inp.value : (moreState.nameDraft || "");
+        if (!onSetMyName(v)) {
+          moreState.nameErr = "Type a name first — 16 letters max.";
+          if (done) done();
+          return;
+        }
+        moreState.editingName = false; moreState.nameErr = ""; moreState.nameDraft = "";
+        if (done) done();
+      }
+      function onEditMyName() {
+        moreState.editingName = true; moreState.nameDraft = onMyName(); moreState.nameErr = "";
+        renderMore();
+        var inp = moreRoot.querySelector("#on-name-input-more");
+        if (inp) inp.focus();
+      }
+      // Invite a saved friend: make a fresh room — the lobby's invite
+      // row (Invite / Copy link / Copy code) is the one-tap invite.
+      function onFriendInvite() {
+        openOnlineRps();
+        onCreateRoom();
+      }
+      function onRemoveFriendByName(name) {
+        onRemoveFriendName(name);
+        renderMore();
+      }
+      // Winner-screen Add Friend: saves the other player's display
+      // name. If they never set one, say so plainly instead of saving
+      // a useless "Friend".
+      function onAddFriend() {
+        if (!onrps || onrps.phase !== "over" || onrps.friendAdded) return;
+        var name = onOppNameRaw();
+        if (!name) {
+          onrps.friendNote = "Your friend hasn't set a name yet — they can set one in MORE.";
+          renderOnline();
+          return;
+        }
+        if (onAddFriendName(name)) {
+          onrps.friendAdded = true;
+          onrps.friendNote = "✓ " + onEsc(name) + " added to your friends!";
+        } else {
+          onrps.friendAdded = true;
+          onrps.friendNote = onEsc(name) + " is already on your friends list.";
+        }
+        renderOnline();
+      }
+      function renderMore() {
+        if (!moreRoot) return;
+        var savedMoreTop = moreRoot.scrollTop || 0;
+        var myName = onMyName();
+        var friends = onFriends();
+        var html = "";
+        html +=
+          '<p class="rps-kicker">🌐 Online Games</p>' +
+          '<h2 class="rps-title">MORE</h2>' +
+          '<p class="rps-note">Online games — play RPS or race friends, and keep your friends list here.</p>';
+        // Display name: ask once (prefilled "Dlow"); after that show
+        // the name with an Edit button. Saved on this phone only.
+        if (moreState.editingName || !myName) {
+          html +=
+            '<p class="rps-note">What should friends call you?</p>' +
+            '<input id="on-name-input-more" class="on-name-field" type="text" maxlength="16" autocomplete="off" placeholder="Dlow" value="' + onEsc(moreState.nameDraft || myName || "Dlow") + '" />' +
+            '<p class="on-err">' + (moreState.nameErr || "") + '</p>' +
+            '<button type="button" class="big-btn" data-more-save-name="1">Save name</button>';
+        } else {
+          html +=
+            '<p class="rps-note">Playing as <b>' + onEsc(myName) + '</b></p>' +
+            '<button type="button" class="ghost-btn" data-more-edit-name="1">✏️ Edit name</button>';
+        }
+        html +=
+          '<div class="rps-format-list">' +
+            '<button type="button" class="mode-btn mode-rps" data-more-rps="1"><span class="mode-main">🌐 Online RPS</span><span class="mode-sub">RPS vs a friend on another phone</span></button>' +
+            '<button type="button" class="mode-btn mode-rps" data-more-race="1"><span class="mode-main">🏁 Chaos in the Alley</span><span class="mode-sub">2000m races, up to 4 racers — throw stuff, pick an ability</span></button>' +
+          "</div>" +
+          '<h2 class="rps-title">Friends</h2>';
+        if (!friends.length) {
+          html += '<p class="rps-note">No friends yet — play an online match and tap Add Friend on the winner screen.</p>';
+        } else {
+          friends.forEach(function (n) {
+            html += '<div class="on-friend-row"><span class="on-friend-name">' + onEsc(n) + '</span>' +
+              '<button type="button" class="on-invite-btn" data-more-invite="1">📤 Invite</button>' +
+              '<button type="button" class="on-invite-btn on-friend-x" data-more-remove="' + onEsc(n) + '" aria-label="Remove ' + onEsc(n) + '">✕</button></div>';
+          });
+        }
+        html += '<button type="button" class="ghost-btn" data-more-back="1">← Menu</button>';
+        moreRoot.innerHTML = html;
+        moreRoot.querySelectorAll("[data-more-rps]").forEach(function (b) { b.addEventListener("click", openOnlineRps); });
+        moreRoot.querySelectorAll("[data-more-race]").forEach(function (b) { b.addEventListener("click", openRace); });
+        moreRoot.querySelectorAll("[data-more-save-name]").forEach(function (b) { b.addEventListener("click", function () { onSaveMyName(function () { renderMore(); }, moreRoot.querySelector("#on-name-input-more")); }); });
+        moreRoot.querySelectorAll("[data-more-edit-name]").forEach(function (b) { b.addEventListener("click", onEditMyName); });
+        moreRoot.querySelectorAll("[data-more-invite]").forEach(function (b) { b.addEventListener("click", onFriendInvite); });
+        moreRoot.querySelectorAll("[data-more-remove]").forEach(function (b) { b.addEventListener("click", function () { onRemoveFriendByName(b.getAttribute("data-more-remove")); }); });
+        moreRoot.querySelectorAll("[data-more-back]").forEach(function (b) { b.addEventListener("click", goToTitle); });
+        var moreNameInp = moreRoot.querySelector("#on-name-input-more");
+        if (moreNameInp) {
+          moreNameInp.addEventListener("input", function () { moreState.nameDraft = moreNameInp.value; });
+          moreNameInp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); onSaveMyName(function () { renderMore(); }, moreNameInp); } });
+          if (moreState.editingName || !myName) moreNameInp.focus();
+        }
+        // Put the scroll back where the player left it — instantly,
+        // never smooth, so it can't fight the finger.
+        try { moreRoot.style.scrollBehavior = "auto"; moreRoot.scrollTop = savedMoreTop; moreRoot.style.scrollBehavior = ""; } catch (e) {}
+      }
+
+      /* ================= Chaos in the Alley ==================
+         Online race: 2000m, up to 4 racers, first across wins. Same
+         auto-runner controls (jump / double jump / slide), but no
+         coins and no HP — a weapon hit just stumbles you and costs
+         time. Item boxes give cartoonish throw/drop items, every
+         player picks one of 4 special abilities (reusable, with a
+         reload), bots fill empty slots, and there are 14 maps to
+         choose from. Lives in its own section next to Online RPS and
+         reuses the same Firebase room pattern (rooms/<CODE>, host as
+         referee, idempotent writes, 15s grace + seat reclaim) — the
+         main run screen is never touched. */
+      var raceRoot = document.getElementById("race-root");
+      var raceState = null;   // my screen state (phase, role, local flags)
+      var raceRoom = null;    // latest room snapshot from Firebase
+      var raceRoomRef = null; // the room's database ref while listening
+      var raceRoomCb = null;  // the listener, so it can be detached
+      var raceTimers = [];
+      var raceHeartbeatTimer = null;
+      var raceWatchdogTimer = null;
+      var raceLoopOn = false;
+      var raceLoopLast = 0;
+      var raceConnRef = null;
+      var raceConnCb = null;
+      var raceConnected = false;
+      var raceLocal = null;   // my runner sim state
+      var raceBots = {};      // seat -> bot sim state (host only)
+      var raceTrack = null;   // seeded obstacle/gap/box layout for this race
+      var raceWorldProjs = []; // flying projectiles, drawn from room events
+      var raceWorldRocks = []; // falling Moon Rocks, drawn from room events
+      var raceAppliedEvents = {}; // event ids already applied (idempotent)
+      var raceEventSeq = 0;
+      var raceClockOffset = 0; // harness fast-forward (0 in the browser)
+      var raceImages = {};    // wrestler sprite Image cache
+      var raceEmojiTimer = null;
+      // Race tuning.
+      var RACE_DIST = 2000;
+      var RACE_BASE_SPEED = 16;      // m/s
+      var RACE_START_BOOST_MS = 3000;
+      var RACE_DIST_WRITE_MS = 500;
+      var RACE_ABILITY_CD_MS = 8000;
+      var RACE_FINISH_WINDOW_MS = 45000;
+      var RACE_EMOJI_MS = 4000;
+      var RACE_COUNTDOWN_MS = 3000;
+      var RACE_GRACE_MS = 15000;     // same 15s grace as Online RPS
+      var RACE_GRAVITY_RISE = 1900, RACE_GRAVITY_FALL = 2600;
+      var RACE_JUMP_VEL = 680, RACE_DOUBLE_JUMP_VEL = 580, RACE_SUPER_JUMP_VEL = 1150;
+      var RACE_CAGE_H = 260;         // cage height: normal + double jump can't clear it
+      var RACE_SEATS = ["host", "p2", "p3", "p4"];
+      var RACE_MODES = {
+        "1v1": { label: "1v1", sub: "You vs one friend — or one bot", max: 2 },
+        "ffa": { label: "Free-for-all", sub: "Up to 4 racers, every racer for themself", max: 4 },
+        "team": { label: "Team 2v2", sub: "First player across wins it for their team", max: 4 }
+      };
+      // 13 maps: the 4 arenas from the main game, plus 9 new ones.
+      // Each has its own look and its own twist. `twist` drives the
+      // sim; `sky`/`ground` drive the canvas + podium background.
+      // Per-map identity: every map has its own signature weapon
+      // (item boxes give it first / most often) and its own
+      // interactive element. Each one is a variant of a mechanic the
+      // race already has — slow, stumble, boost, gap, projectile —
+      // except the low-gravity toggle, which only changes jump
+      // gravity and projectile fall speed. Arena maps keep the
+      // wrestling weapons as their identity — no signature needed.
+      var RACE_MAPS = [
+        { id: "arena-red", name: "Red Mat Arena", sub: "The Alley Fights ring", sky: "#1a0b0e", ground: "#a31d18", twist: "none", sigs: [], interact: null },
+        { id: "arena-purple", name: "Purple Mat Arena", sub: "The Alley Fights ring", sky: "#120a1a", ground: "#6d28a8", twist: "none", sigs: [], interact: null },
+        { id: "arena-green", name: "Green Mat Arena", sub: "The Alley Fights ring", sky: "#08130c", ground: "#1e7a34", twist: "none", sigs: [], interact: null },
+        { id: "street", name: "Street Fight", sub: "Asphalt, skyline, chain-link", sky: "#0b0e1a", ground: "#23262e", twist: "none", sigs: [], interact: null },
+        { id: "rooftops", name: "Rooftops", sub: "Jump building to building — miss and you fall", sky: "#0d1526", ground: "#2a2f3a", twist: "gaps", sigs: ["pigeons"], interact: "vent" },
+        { id: "beach", name: "Beach Boardwalk", sub: "Waves wash the track and slow you", sky: "#7ec8e3", ground: "#e8c88a", twist: "waves", sigs: ["beachball", "sandblast"], interact: null },
+        { id: "construction", name: "Construction Site", sub: "Swinging wrecking ball, falling debris", sky: "#3a3f4a", ground: "#8a7a5a", twist: "wrecking", sigs: ["paint"], interact: "hook" },
+        { id: "subway", name: "Subway", sub: "Dark tunnel — time the oncoming trains", sky: "#0a0a0c", ground: "#3a3a40", twist: "trains", sigs: [], interact: "train" },
+        { id: "lava", name: "Lava Volcano", sub: "Lava pools are gaps — fall in and you respawn behind", sky: "#2a0a06", ground: "#4a1a08", twist: "lava", sigs: ["eruption"], interact: "geyser" },
+        { id: "ice", name: "Ice World", sub: "Slippery — you slide further, stumbles last longer", sky: "#bfe6f5", ground: "#dceef7", twist: "ice", sigs: ["snowball"], interact: "pond" },
+        { id: "moon", name: "Space Moon", sub: "Low gravity — float higher and longer", sky: "#050510", ground: "#8a8a96", twist: "moon", sigs: ["moonrock"], interact: null },
+        { id: "jungle", name: "Jungle Temple", sub: "A boulder rolls behind you the whole race", sky: "#0d1f0d", ground: "#3d5a2a", twist: "boulder", sigs: ["coconut"], interact: "vine" },
+        { id: "carnival", name: "Carnival", sub: "Ferris wheel, dunk tanks, balloon animals", sky: "#1a0b2e", ground: "#5a2a6e", twist: "balloons", sigs: ["waterballoon"], interact: "bumper" },
+        // CPW — Chaos Pursuit Wrestling. Purple #7B2CF5, silver
+        // #C0C0C0, black #0D0D0D. CPW branding lives ONLY in this
+        // race map — never in the base game's arenas.
+        { id: "cpw", name: "CPW Arena", sub: "Chase Chaos. Pursue Greatness.", sky: "#0D0D0D", ground: "#1a1026", twist: "cpw", sigs: [], interact: null }
+      ];
+      // Interactive elements: boost zones you run over (vent, hook,
+      // train, geyser, vine), a slick stretch you slide across fast
+      // (pond), and slow stretches (third rail, quicksand) — all
+      // variants of boost / slow zones the race already has.
+      var RACE_INTERACTS = {
+        vent: { label: "Steam Vent", icon: "💨", sub: "Blasts you up and forward for a boost" },
+        hook: { label: "Crane Hook", icon: "🪝", sub: "Grabs you and carries you forward" },
+        train: { label: "Train Ride", icon: "🚆", sub: "Hop on for a short speed boost" },
+        geyser: { label: "Lava Geyser", icon: "🌋", sub: "Launches you up when you run over it" },
+        pond: { label: "Frozen Pond", icon: "⛸️", sub: "A slick stretch you slide across fast" },
+        vine: { label: "Vine Swing", icon: "🌿", sub: "Grab a vine for a forward boost" },
+        rail: { label: "Third Rail", icon: "⚡", sub: "Electrified track — slows you if you run over it" },
+        quicksand: { label: "Quicksand", icon: "🕳️", sub: "Pits that slow you down" },
+        bumper: { label: "Bumper Cars", icon: "🚗", sub: "Bumper cars sit on the track as obstacles" }
+      };
+      function raceMapById(id) {
+        for (var i = 0; i < RACE_MAPS.length; i++) if (RACE_MAPS[i].id === id) return RACE_MAPS[i];
+        return RACE_MAPS[0];
+      }
+      // The 4 special abilities. Pick ONE before the race; it reloads
+      // after every use, so it can be hit over and over.
+      var RACE_ABILITIES = {
+        superjump: { label: "Super Jump", icon: "🦘", sub: "A huge leap — clears gaps, weapons, and cages" },
+        dash: { label: "Turbo Dash", icon: "💨", sub: "A burst of speed for 3 seconds" },
+        shock: { label: "Shockwave", icon: "💥", sub: "Slows every racer near you" },
+        cage: { label: "Steel Caged", icon: "⛓️", sub: "A cage drops behind you — nobody can jump it" }
+      };
+      // Item boxes on the track. One held at a time; throw forward or
+      // drop behind. The four named ones are the locked set; Rocket
+      // Boost is a plain speed item that fits the same pattern.
+      var RACE_ITEMS = {
+        tacks: { label: "Tack Rain", icon: "📌", sub: "Tacks rain from the sky, then melt into slime" },
+        grenade: { label: "Sticky Grenade", icon: "💣", sub: "Sticks to a racer — POOF, then smoke" },
+        banana: { label: "Banana", icon: "🍌", sub: "They slip and fall flat on their back" },
+        flame: { label: "Flame Ball", icon: "🔥", sub: "Throw it at the person in front of you" },
+        rocket: { label: "Rocket Boost", icon: "🚀", sub: "A rocket burst of speed" },
+        // Per-map signatures: every one is a projectile variant —
+        // it flies/rolls/bounces down the track and hits the first
+        // racer it reaches — except Moon Rock (a sky-drop trap) and
+        // Eruption (fireballs rain on the racers ahead).
+        beachball: { label: "Beach Ball", icon: "🏖️", sub: "Bounces down the track and hits whoever it reaches", proj: 22, effect: "stumble" },
+        sandblast: { label: "Sand Blast", icon: "⏳", sub: "Throw sand at the racer ahead — slows them", proj: 30, effect: "slow" },
+        pigeons: { label: "Pigeon Swarm", icon: "🐦", sub: "Release pigeons that slow the racer ahead", proj: 26, effect: "slow" },
+        paint: { label: "Paint Bucket", icon: "🎨", sub: "Splats and slows whoever it hits", proj: 24, effect: "slow" },
+        snowball: { label: "Snowball", icon: "⛄", sub: "Splats and slows whoever it hits", proj: 28, effect: "slow" },
+        coconut: { label: "Coconut Roll", icon: "🥥", sub: "Rolls down the track and knocks whoever it hits", proj: 24, effect: "stumble" },
+        waterballoon: { label: "Water Balloon", icon: "🎈", sub: "Splash + slow on whoever it hits", proj: 26, effect: "slow" },
+        moonrock: { label: "Moon Rock", icon: "🪨", sub: "A slow floating rock that drops on whoever it reaches", trap: true },
+        eruption: { label: "Eruption", icon: "🌋", sub: "Fireballs rain down on the racers ahead", rain: true }
+      };
+      var RACE_CORE_ITEMS = ["tacks", "grenade", "banana", "flame"];
+      var RACE_EMOJIS = ["😊", "😢", "😡", "😂", "🔥", "❌"];
+      // Wrestling weapons as race obstacles (same 11 as the main
+      // game). Hitting one stumbles you — no HP here, it just costs
+      // time. `slide` kinds can be slid under instead of jumped.
+      var RACE_WEAPONS = [
+        { kind: "chair", label: "Chair", icon: "🪑", h: 60, slide: false },
+        { kind: "trashcan", label: "Trash Can", icon: "🗑️", h: 55, slide: false },
+        { kind: "table", label: "Table", icon: "🍽️", h: 70, slide: true },
+        { kind: "tacks", label: "Thumbtacks", icon: "📌", h: 20, slide: false },
+        { kind: "kendo", label: "Kendo Stick", icon: "🥢", h: 70, slide: false },
+        { kind: "lighttube", label: "Light Tube", icon: "💡", h: 50, slide: true },
+        { kind: "steps", label: "Steel Steps", icon: "🧱", h: 90, slide: false },
+        { kind: "ladder", label: "Ladder", icon: "🪜", h: 132, slide: true },
+        { kind: "guitar", label: "Guitar", icon: "🎸", h: 80, slide: true },
+        { kind: "sledge", label: "Sledgehammer", icon: "🔨", h: 100, slide: true },
+        { kind: "wire", label: "Barbed Wire", icon: "✖️", h: 48, slide: false }
+      ];
+      function raceWeaponByKind(k) {
+        for (var i = 0; i < RACE_WEAPONS.length; i++) if (RACE_WEAPONS[i].kind === k) return RACE_WEAPONS[i];
+        return RACE_WEAPONS[0];
+      }
+      function raceNow() { return Date.now() + raceClockOffset; }
+      function raceLater(ms, fn) { raceTimers.push(setTimeout(fn, ms)); }
+      function raceClearTimers() { for (var i = 0; i < raceTimers.length; i++) clearTimeout(raceTimers[i]); raceTimers = []; if (raceEmojiTimer) { clearTimeout(raceEmojiTimer); raceEmojiTimer = null; } }
+      function raceHash(str) {
+        var h = 2166136261;
+        for (var i = 0; i < str.length; i++) { h = (h ^ str.charCodeAt(i)) * 16777619 >>> 0; }
+        return h >>> 0;
+      }
+      function raceRng(seed) {
+        var a = seed >>> 0;
+        return function () {
+          a |= 0; a = a + 0x6D2B79F5 | 0;
+          var t = Math.imul(a ^ a >>> 15, 1 | a);
+          t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+          return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+      }
+      function raceSeatName(seat) {
+        if (!raceRoom || !raceRoom[seat]) return "—";
+        var s = raceRoom[seat];
+        if (s.bot && s.name) return s.name;
+        return (s.name && String(s.name).trim()) || "Friend";
+      }
+      function raceMySeat() { return raceState ? raceState.role : null; }
+      function raceRoomLink() {
+        var base = window.location.href.split("#")[0].split("?")[0];
+        return base + "?race=" + (raceState ? raceState.code : "");
+      }
+      function raceWrestlerName(id) {
+        var w = rpsWrestler(id);
+        return w ? w.name : id;
+      }
+      function raceBotDisplayName(wrestlerId) {
+        var w = rpsWrestler(wrestlerId);
+        var main = w ? w.name : wrestlerId;
+        if (main.charAt(0) === '"') {
+          var close = main.indexOf('"', 1);
+          if (close > 0) main = main.slice(close + 1).trim();
+        }
+        var first = (main || "Bot").split(" ")[0] || "Bot";
+        return "Bot " + first;
+      }
+      // ---- Track: one seeded layout per (room code, map), so every
+      // phone simulates the SAME obstacles, gaps, and boxes without
+      // syncing the layout itself. ----
+      function raceBuildTrack(mapId, code) {
+        var rnd = raceRng(raceHash(code + ":" + mapId));
+        var map = raceMapById(mapId);
+        var obstacles = [], gaps = [], boxes = [], zones = [], waves = [], balloons = [];
+        var boosts = [], slows = [];
+        // Gaps first: an obstacle right before a gap is an
+        // un-clearable trap — the jump over the weapon carries you
+        // into the hole (or the double jump you need for the gap
+        // lands you in it). So no weapon sits within 25m before a
+        // gap's edge, or inside a gap at all.
+        if (map.twist === "gaps" || map.twist === "lava" || map.twist === "moon") {
+          var gd = 150;
+          while (gd < 1900) {
+            var gw = 6 + rnd() * 6;
+            gaps.push({ a: Math.round(gd), b: Math.round(gd + gw) });
+            gd += 180 + rnd() * 80;
+          }
+        }
+        function raceNearGap(d) {
+          for (var gi = 0; gi < gaps.length; gi++) {
+            if (d >= gaps[gi].a - 25 && d <= gaps[gi].b) return true;
+          }
+          return false;
+        }
+        var d = 60;
+        while (d < 1920) {
+          if (!raceNearGap(d)) {
+            var w = RACE_WEAPONS[Math.floor(rnd() * RACE_WEAPONS.length)];
+            // Carnival: a quarter of the track obstacles are bumper
+            // cars — same jump/slide rules as the wrestling weapons.
+            if (map.twist === "balloons" && rnd() < 0.25) obstacles.push({ d: Math.round(d), kind: "bumper", h: 70, slide: false });
+            else obstacles.push({ d: Math.round(d), kind: w.kind, h: w.h, slide: w.slide });
+          }
+          d += 45 + rnd() * 35;
+        }
+        // Per-map interactives: boost zones you run over (vent, hook,
+        // train, geyser, vine), a slick stretch you slide across
+        // fast (pond), and slow stretches (third rail, quicksand).
+        // All variants of boost / slow zones the race already has.
+        function raceAddBoost(kind, start, step, len) {
+          // Launchers (vent, geyser) throw you up — never place one
+          // where its arc lands you in a gap. A geyser 10m before a
+          // gap launched every racer straight into the hole.
+          var launcher = (kind === "vent" || kind === "geyser");
+          var d0 = start;
+          while (d0 < 1900) {
+            var ok = true;
+            if (launcher) {
+              for (var gi = 0; gi < gaps.length; gi++) {
+                if (d0 + len >= gaps[gi].a - 30 && d0 <= gaps[gi].b) { ok = false; break; }
+              }
+            }
+            if (ok) boosts.push({ a: Math.round(d0), b: Math.round(d0 + len), kind: kind, stretch: kind === "pond" });
+            d0 += step;
+          }
+        }
+        function raceAddSlow(kind, start, step, len) {
+          var d0 = start;
+          while (d0 < 1900) { slows.push({ a: Math.round(d0), b: Math.round(d0 + len), kind: kind }); d0 += step; }
+        }
+        if (map.twist === "gaps") raceAddBoost("vent", 120, 200, 10);
+        if (map.twist === "wrecking") raceAddBoost("hook", 150, 220, 10);
+        if (map.twist === "trains") { raceAddBoost("train", 180, 300, 12); raceAddSlow("rail", 200, 250, 40); }
+        if (map.twist === "lava") raceAddBoost("geyser", 130, 200, 10);
+        if (map.twist === "ice") raceAddBoost("pond", 140, 200, 60);
+        if (map.twist === "boulder") { raceAddBoost("vine", 140, 220, 10); raceAddSlow("quicksand", 220, 260, 35); }
+        for (var b = 140; b < 1950; b += 120) boxes.push(Math.round(b + rnd() * 20));
+        if (map.twist === "waves") {
+          var wd = 160;
+          while (wd < 1900) { waves.push({ a: Math.round(wd), b: Math.round(wd + 20) }); wd += 160 + rnd() * 60; }
+        }
+        if (map.twist === "wrecking" || map.twist === "trains" || map.twist === "lava") {
+          var zd = map.twist === "trains" ? 300 : 220;
+          while (zd < 1900) {
+            zones.push({ d: Math.round(zd), period: map.twist === "trains" ? 9000 : 4000, onMs: map.twist === "trains" ? 2000 : 1500, phase: rnd() * 4000 });
+            zd += map.twist === "trains" ? 300 : 220;
+          }
+        }
+        if (map.twist === "balloons") {
+          var bd = 200;
+          while (bd < 1900) { balloons.push({ d: Math.round(bd), y: 100 + rnd() * 60 }); bd += 180 + rnd() * 80; }
+        }
+        return { mapId: mapId, obstacles: obstacles, gaps: gaps, boxes: boxes, zones: zones, waves: waves, balloons: balloons, boosts: boosts, slows: slows };
+      }
+      // ---- Runner sim: one per racer. Pure numbers — no DOM, no
+      // canvas — so the harness can run full races in Node. `y` is
+      // height above the ground in px; `dist` is metres along the
+      // track. All effect timestamps use raceNow(). ----
+      function raceNewSim() {
+        return {
+          dist: 0, y: 0, vy: 0, jumps: 0, sliding: false, slideUntil: 0,
+          stumbleUntil: 0, burnUntil: 0, stuckUntil: 0, slowUntil: 0,
+          boostUntil: 0, item: null, abilityReadyAt: 0, holdingJump: false,
+          climbing: false, climbUntil: 0, stoppedAtCage: 0, airSpeed: 0,
+          respawning: false, respawnUntil: 0, respawnDist: 0,
+          boulderPushback: 0, deaths: 0,
+          eliminated: false, finished: false, finishTs: 0,
+          nextObs: 0, nextBox: 0, nextGap: 0, nextBalloon: 0,
+          slime: [], cages: [], zoneHits: {}, boulderDist: -30,
+          projs: [], moonrocks: [], pendingErupt: 0, boostHits: {},
+          place: 0, speedNow: 0
+        };
+      }
+      // Item boxes give the map's signature weapon first / most
+      // often (weight 5), plus the 4 core items and the Rocket Boost
+      // (weight 1 each). Arena maps have no signature, so they draw
+      // from the core pool.
+      function raceDrawItem(mapId) {
+        var map = raceMapById(mapId);
+        var pool = [];
+        (map.sigs || []).forEach(function (sg) { for (var i = 0; i < 5; i++) pool.push(sg); });
+        RACE_CORE_ITEMS.forEach(function (c) { pool.push(c); });
+        pool.push("rocket");
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+      // Low gravity is a toggle, not a permanent moon rule: OFF and
+      // the moon plays like a regular map; ON and jumps float (and
+      // thrown weapons drift — see raceUseItem). The host's pick
+      // lives in the room as lowGrav.
+      function raceLowGrav(mapId) {
+        if (mapId !== "moon") return false;
+        if (raceRoom && typeof raceRoom.lowGrav !== "undefined") return !!raceRoom.lowGrav;
+        if (raceState) return !!raceState.lowGrav;
+        return true;
+      }
+      function raceGravity(mapId) { return (raceMapById(mapId).twist === "moon" && raceLowGrav(mapId)) ? 0.55 : 1; }
+      function raceSpeedOf(sim, mapId, now) {
+        if (sim.stuckUntil > now || sim.climbing) return 0;
+        var s = RACE_BASE_SPEED;
+        if (sim.boostUntil > now) s *= 1.6;
+        if (sim.stumbleUntil > now) s *= 0.35;
+        if (sim.burnUntil > now) s *= 0.5;
+        if (sim.slowUntil > now) s *= 0.55;
+        return s;
+      }
+      function raceDoJump(sim, mapId, superJump) {
+        var now = raceNow();
+        if (sim.y === 0) {
+          sim.vy = superJump ? RACE_SUPER_JUMP_VEL : RACE_JUMP_VEL;
+          sim.jumps = 1;
+          // Takeoff speed is locked in (see the airborne rule in
+          // raceStepRacer) — a jump's landing spot is set at takeoff.
+          sim.airSpeed = sim.speedNow || RACE_BASE_SPEED;
+          return true;
+        }
+        if (!superJump && sim.jumps < 2) {
+          sim.vy = RACE_DOUBLE_JUMP_VEL;
+          sim.jumps = 2;
+          return true;
+        }
+        if (superJump) { sim.vy = RACE_SUPER_JUMP_VEL; sim.jumps = 2; return true; }
+        return false;
+      }
+      function raceDoSlide(sim, mapId) {
+        var now = raceNow();
+        if (sim.y !== 0) return false;
+        sim.sliding = true;
+        sim.slideUntil = now + (raceMapById(mapId).twist === "ice" ? 1100 : 620);
+        return true;
+      }
+      // A direct hit: fall out of the air right away (no floating
+      // after a hit), and fall in the direction the hit came from.
+      // dir +1 = hit from behind, fall forward (towards); dir -1 =
+      // hit from the front, fall back; dir 0 = from above, no push.
+      function raceHitReact(sim, dir) {
+        if (sim.y > 0) { sim.vy = -1000; sim.airSpeed = 0; }
+        if (dir) sim.dist = Math.max(0, sim.dist + dir * 3);
+      }
+      // Death is NEVER elimination — you respawn fast, Fun Run
+      // style, a little behind where you died, and the race keeps
+      // going for everyone. Gap falls, lava falls, the boulder —
+      // all the same: lose time and position, never your race.
+      function raceStartRespawn(sim, track, cause) {
+        var now = raceNow();
+        var deathDist = sim.dist;
+        var rd = Math.max(0, deathDist - 15);
+        // Land on safe ground: never respawn inside a gap.
+        for (var i = 0; i < track.gaps.length; i++) {
+          if (rd >= track.gaps[i].a - 2 && rd <= track.gaps[i].b) rd = Math.max(0, track.gaps[i].a - 2);
+        }
+        // The boulder keeps rolling while you respawn — push it back
+        // when it catches you, or you would respawn behind it and
+        // die again on the spot. A big pushback (100m) so one catch
+        // does not spiral into five.
+        if (cause === "boulder") sim.boulderPushback = (sim.boulderPushback || 0) + 100;
+        sim.respawnUntil = now + 1000;
+        sim.respawnDist = rd;
+        sim.respawning = true;
+        sim.y = 0; sim.vy = 0; sim.jumps = 0; sim.sliding = false;
+        sim.stumbleUntil = 0; sim.burnUntil = 0; sim.stuckUntil = 0; sim.slowUntil = 0;
+        sim.airSpeed = 0;
+        sim.deaths = (sim.deaths || 0) + 1;
+      }
+      // One physics step for one racer. `input` is {jump, slide,
+      // holdJump} for this step; `track` is the seeded layout; `mapId`
+      // the map. Returns an event string ("stumble", "fall",
+      // "boulder", "box", "zone", "balloon", "cage-stop",
+      // "cage-climb", "cage-clear") or "".
+      function raceStepRacer(sim, track, mapId, dtMs, input) {
+        var now = raceNow();
+        if (sim.eliminated || sim.finished) return "";
+        // Respawning: frozen for 1s after a death, then back on the
+        // track behind where you died. The race never stops for you.
+        if (sim.respawning) {
+          if (now >= sim.respawnUntil) {
+            sim.respawning = false;
+            sim.dist = sim.respawnDist;
+            return "respawn";
+          }
+          return "";
+        }
+        var dt = dtMs / 1000;
+        var map = raceMapById(mapId);
+        var ev = "";
+        // Climbing a cage: hold jump to climb over (1.2s), then pass.
+        if (sim.climbing) {
+          if (now >= sim.climbUntil) { sim.climbing = false; sim.dist += 2; ev = "cage-climb"; }
+          return ev;
+        }
+        // Stopped at a cage without holding jump: stay pinned until
+        // jump is held (humans) — bots hold it themselves.
+        if (sim.stoppedAtCage > 0 && !input.holdJump) return ev;
+        if (sim.stoppedAtCage > 0 && input.holdJump) {
+          sim.stoppedAtCage = 0; sim.climbing = true; sim.climbUntil = now + 1200; return ev;
+        }
+        if (input.jump) raceDoJump(sim, mapId, false);
+        if (input.slide) raceDoSlide(sim, mapId);
+        if (sim.sliding && now >= sim.slideUntil) sim.sliding = false;
+        // Vertical physics (same gravity/jump feel as the main game).
+        var g = raceGravity(mapId);
+        if (sim.y > 0 || sim.vy !== 0) {
+          sim.vy -= (sim.vy > 0 ? RACE_GRAVITY_RISE : RACE_GRAVITY_FALL) * g * dt;
+          sim.y += sim.vy * dt;
+          if (sim.y <= 0) { sim.y = 0; sim.vy = 0; sim.jumps = 0; }
+        }
+        // Eruption: fireballs rain on you a second after the
+        // event — stumble when they land, and fall out of the air.
+        if (sim.pendingErupt && now >= sim.pendingErupt) { sim.pendingErupt = 0; sim.stumbleUntil = now + 1000; raceHitReact(sim, 0); return "erupt"; }
+        // Incoming projectiles: a thrown weapon travels down the
+        // track — when it reaches you, it hits.
+        for (var pi = 0; pi < sim.projs.length; pi++) {
+          var pj = sim.projs[pi];
+          if (pj.done) continue;
+          var pjDist = pj.fromDist + pj.speed * (now - pj.firedAt) / 1000;
+          if (pjDist >= sim.dist) {
+            pj.done = true;
+            // Thrown from behind at you: fall forward (towards).
+            raceHitReact(sim, +1);
+            if (pj.effect === "stumble") { sim.stumbleUntil = now + 1000; return "proj"; }
+            sim.slowUntil = now + 2000; return "proj";
+          }
+          if (now - pj.firedAt > 6000) pj.done = true;
+        }
+        // Speed this step (slime patches + wave zones slow you too).
+        // Ground effects only: a racer flying OVER a banana, a
+        // wave, a third rail, or quicksand is not touched by it —
+        // tripping an airborne racer mid-jump kills gap jumps.
+        var slowMul = 1;
+        for (var s = 0; s < sim.slime.length; s++) {
+          if (sim.y === 0 && sim.dist >= sim.slime[s].a && sim.dist <= sim.slime[s].b && sim.slime[s].until > now) {
+            slowMul = Math.min(slowMul, 0.6);
+            // Banana: slip and fall flat on your back (once per patch),
+            // like tripping on a kendo stick — not just a slow patch.
+            // You ran into it, so you fall back.
+            if (sim.slime[s].banana && !sim.slime[s].tripped) { sim.slime[s].tripped = true; sim.stumbleUntil = Math.max(sim.stumbleUntil, now + 1000); raceHitReact(sim, -1); }
+            break;
+          }
+        }
+        if (sim.y === 0 && map.twist === "waves") {
+          for (var w = 0; w < track.waves.length; w++) {
+            if (sim.dist >= track.waves[w].a && sim.dist <= track.waves[w].b) { slowMul = Math.min(slowMul, 0.65); break; }
+          }
+        }
+        // Third rail / quicksand stretches slow you, like waves.
+        if (sim.y === 0 && track.slows) {
+          for (var sl = 0; sl < track.slows.length; sl++) {
+            if (sim.dist >= track.slows[sl].a && sim.dist <= track.slows[sl].b) { slowMul = Math.min(slowMul, 0.6); break; }
+          }
+        }
+        // Frozen Pond: a slick stretch you slide across fast.
+        var pondBoost = false;
+        if (sim.y === 0 && track.boosts) {
+          for (var pb = 0; pb < track.boosts.length; pb++) {
+            var pbz = track.boosts[pb];
+            if (pbz.stretch && sim.dist >= pbz.a && sim.dist <= pbz.b) { pondBoost = true; break; }
+          }
+        }
+        var speed = raceSpeedOf(sim, mapId, now) * slowMul * (pondBoost ? 1.4 : 1);
+        // Airborne momentum: a jump's landing spot is set at
+        // takeoff. A slow that lands mid-air (shockwave, flame, a
+        // projectile) still bites after you land — but it must not
+        // shorten the jump itself and drop you into a gap you had
+        // already cleared on paper.
+        if (sim.y > 0) {
+          if (!sim.airSpeed) sim.airSpeed = speed;
+          speed = sim.airSpeed;
+        } else {
+          sim.airSpeed = 0;
+        }
+        sim.speedNow = speed;
+        var prevDist = sim.dist;
+        sim.dist += speed * dt;
+        // Jungle boulder: rolls behind you at 85% of base speed from
+        // the start. Stumble and it catches you — under 8m and you
+        // die (and respawn: the boulder falls back when it catches
+        // you, so you are never caught twice in a row). (Only on
+        // the jungle map.)
+        if (map.twist === "boulder" && raceState && raceState.startedAt) {
+          var elapsed = Math.max(0, (now - raceState.startedAt) / 1000);
+          sim.boulderDist = -30 + elapsed * RACE_BASE_SPEED * 0.85 - (sim.boulderPushback || 0);
+          if (sim.dist - sim.boulderDist < 8) { raceStartRespawn(sim, track, "boulder"); return "boulder"; }
+        }
+        // Gaps: grounded over a gap = fall in and die (then respawn
+        // behind where you fell). Airborne across = safe. Landing
+        // inside a gap = fall in and die (then respawn).
+        while (sim.nextGap < track.gaps.length && track.gaps[sim.nextGap].b < sim.dist) sim.nextGap++;
+        if (sim.nextGap < track.gaps.length) {
+          var gp = track.gaps[sim.nextGap];
+          if (sim.dist >= gp.a && sim.dist <= gp.b && sim.y === 0) { raceStartRespawn(sim, track, "fall"); return "fall"; }
+          if (prevDist < gp.a && sim.dist >= gp.a && sim.y === 0) { raceStartRespawn(sim, track, "fall"); return "fall"; }
+        }
+        // Interactive boosts: run over a vent / hook / train /
+        // geyser / vine and you get a burst (once per zone). Geysers
+        // and vents also launch you up.
+        if (track.boosts) {
+          for (var bi = 0; bi < track.boosts.length; bi++) {
+            var bz2 = track.boosts[bi];
+            if (bz2.stretch || sim.boostHits[bi]) continue;
+            if (prevDist < bz2.a && sim.dist >= bz2.a) {
+              sim.boostHits[bi] = true;
+              if (bz2.kind === "geyser") { sim.vy = Math.max(sim.vy, 900); sim.boostUntil = Math.max(sim.boostUntil, now + 2000); }
+              else if (bz2.kind === "hook") { sim.boostUntil = Math.max(sim.boostUntil, now + 2500); }
+              else if (bz2.kind === "train") { sim.boostUntil = Math.max(sim.boostUntil, now + 3000); }
+              else if (bz2.kind === "vent") { sim.vy = Math.max(sim.vy, 400); sim.boostUntil = Math.max(sim.boostUntil, now + 2000); }
+              else { sim.boostUntil = Math.max(sim.boostUntil, now + 2000); }
+              ev = "boost";
+            }
+          }
+        }
+        // Moon Rock traps: a slow rock drops at a spot ahead of the
+        // thrower — cross the spot after it lands and it hits you.
+        // (The thrower's own sim never gets their own trap.)
+        for (var mr = 0; mr < sim.moonrocks.length; mr++) {
+          var rk = sim.moonrocks[mr];
+          if (rk.done) continue;
+          if (prevDist < rk.d && sim.dist >= rk.d) {
+            if (now >= rk.dropAt && now < rk.dropAt + 2500) { rk.done = true; raceHitReact(sim, 0); sim.stumbleUntil = now + 1000; return "moonrock"; }
+            if (now >= rk.dropAt + 2500) rk.done = true;
+          }
+        }
+        // Cages (from Steel Caged events): even a double jump can't
+        // clear one — only a Super Jump (y above the cage) or holding
+        // jump to climb it. Reaching one grounded or too low stops you.
+        for (var c = 0; c < sim.cages.length; c++) {
+          var cg = sim.cages[c];
+          if (cg.until <= now) continue;
+          if (prevDist < cg.d && sim.dist >= cg.d) {
+            // Cage height is measured in normal-gravity jump px: with
+            // low gravity on (Moon) jumps go higher, so the bar rises
+            // too — otherwise a plain double jump clears it there.
+            if (sim.y > RACE_CAGE_H / raceGravity(mapId)) { ev = "cage-clear"; }
+            else if (input.holdJump) { sim.climbing = true; sim.climbUntil = now + 1200; ev = "cage-climb"; }
+            else { sim.dist = cg.d - 0.5; sim.stoppedAtCage = now; ev = "cage-stop"; }
+            break;
+          }
+        }
+        if (ev === "cage-stop" || ev === "cage-climb") return ev;
+        // Weapon obstacles: jumped over (y above the weapon), slid
+        // under (slide kinds), or you stumble.
+        while (sim.nextObs < track.obstacles.length && track.obstacles[sim.nextObs].d < sim.dist - 2) sim.nextObs++;
+        if (sim.nextObs < track.obstacles.length) {
+          var ob = track.obstacles[sim.nextObs];
+          if (prevDist < ob.d && sim.dist >= ob.d) {
+            var cleared = false;
+            if (sim.y > ob.h) cleared = true;
+            else if (sim.sliding && ob.slide) cleared = true;
+            else if (sim.y > 0 && ob.h <= 20) cleared = true; // thumbtacks: any hop clears them
+            if (!cleared) {
+              // You ran into it: fall back, out of the air if you
+              // were hopping it.
+              raceHitReact(sim, -1);
+              sim.stumbleUntil = now + (map.twist === "ice" ? 1400 : 1000);
+              sim.nextObs++;
+              return "stumble";
+            }
+            sim.nextObs++;
+          }
+        }
+        // Timed zones (wrecking ball / trains / fireballs): crossing
+        // while the hazard is "on" stumbles you. Once per zone.
+        for (var z = 0; z < track.zones.length; z++) {
+          var zn = track.zones[z];
+          // Per-racer: the zone lives on the shared track, but each
+          // racer faces it once on their own timing. (A shared `hit`
+          // flag here let only the leader ever meet the wrecking
+          // ball / train / fireball.)
+          if (sim.zoneHits[z]) continue;
+          if (prevDist < zn.d && sim.dist >= zn.d) {
+            var phase = ((now + zn.phase) % zn.period);
+            sim.zoneHits[z] = true;
+            if (phase < zn.onMs) { raceHitReact(sim, -1); sim.stumbleUntil = now + 1000; return "zone"; }
+          }
+        }
+        // Carnival balloons: floating at jump height — pop one while
+        // you're airborne and it slows you. Grounded runners pass
+        // underneath, untouched.
+        while (sim.nextBalloon < track.balloons.length && track.balloons[sim.nextBalloon].d < sim.dist - 2) sim.nextBalloon++;
+        if (sim.nextBalloon < track.balloons.length) {
+          var bl = track.balloons[sim.nextBalloon];
+          if (prevDist < bl.d && sim.dist >= bl.d) {
+            if (sim.y > 60) { raceHitReact(sim, -1); sim.slowUntil = now + 1000; sim.nextBalloon++; return "balloon"; }
+            sim.nextBalloon++;
+          }
+        }
+        // Item boxes: grab one if your hands are empty.
+        while (sim.nextBox < track.boxes.length && track.boxes[sim.nextBox] < sim.dist - 2) sim.nextBox++;
+        if (sim.nextBox < track.boxes.length) {
+          var bx = track.boxes[sim.nextBox];
+          if (prevDist < bx && sim.dist >= bx) {
+            sim.nextBox++;
+            if (!sim.item) { sim.item = raceDrawItem(mapId); return "box"; }
+          }
+        }
+        return ev;
+      }
+      // Bot brain (also the harness autopilot for human phones):
+      // look ahead, jump what must be jumped, slide what can be slid
+      // under, hold jump at cages, use items and abilities when a
+      // rival is in range. `skill` is the reaction success rate —
+      // bots are beatable on purpose (0.85), the harness autopilot
+      // runs a touch sharper (0.9).
+      function raceBotThink(sim, track, mapId, rivals, skill, ability) {
+        var now = raceNow();
+        var out = { jump: false, slide: false, holdJump: false, useItem: false, useAbility: false };
+        if (sim.eliminated || sim.finished) return out;
+        if (sim.stoppedAtCage > 0) {
+          if (now - sim.stoppedAtCage > 300) out.holdJump = true;
+          return out;
+        }
+        var speed = Math.max(6, sim.speedNow || RACE_BASE_SPEED);
+        var look = speed * 1.0 + 5;
+        // Jump reach from the real physics: how far one jump (and a
+        // double jump) actually carries at the current speed and
+        // gravity. Jumping too early lands you IN the gap or ON the
+        // weapon — so jumps are timed to land past the hazard.
+        var gg = raceGravity(mapId);
+        var tUp1 = RACE_JUMP_VEL / (RACE_GRAVITY_RISE * gg);
+        var h1 = RACE_JUMP_VEL * RACE_JUMP_VEL / (2 * RACE_GRAVITY_RISE * gg);
+        var tDown1 = Math.sqrt(2 * h1 / (RACE_GRAVITY_FALL * gg));
+        var tUp2 = RACE_DOUBLE_JUMP_VEL / (RACE_GRAVITY_RISE * gg);
+        var h2 = h1 + RACE_DOUBLE_JUMP_VEL * RACE_DOUBLE_JUMP_VEL / (2 * RACE_GRAVITY_RISE * gg);
+        var tDown2 = Math.sqrt(2 * h2 / (RACE_GRAVITY_FALL * gg));
+        var singleDist = speed * (tUp1 + tDown1) * 0.92;
+        var doubleDist = speed * (tUp1 + tUp2 + tDown2) * 0.92;
+        // Next gap: only jump when the jump will carry past the far
+        // edge. Wide gaps get a double jump at the apex; a gap that
+        // is too far to jump yet is left alone until we are close.
+        var gp = null;
+        for (var i = sim.nextGap; i < track.gaps.length; i++) { if (track.gaps[i].a > sim.dist) { gp = track.gaps[i]; break; } }
+        // Already over a gap? The next-gap scan goes blind the
+        // moment we cross the near edge — but that is exactly when
+        // the double jump at the apex has to fire, or we land in it.
+        var gpOver = null;
+        for (var gi = 0; gi < track.gaps.length; gi++) { if (sim.dist >= track.gaps[gi].a && sim.dist <= track.gaps[gi].b) { gpOver = track.gaps[gi]; break; } }
+        if (gpOver && sim.y > 0 && sim.jumps === 1 && sim.vy <= 0) {
+          out.jump = true;
+          return out;
+        }
+        if (gp) {
+          var gapW = gp.b - gp.a;
+          var toEdge = gp.a - sim.dist;
+          if (sim.y === 0) {
+            if (toEdge < look) {
+              if (toEdge + gapW <= singleDist) {
+                if (Math.random() < skill) out.jump = true;
+                return out;
+              }
+              if (toEdge + gapW <= doubleDist) {
+                if (ability === "superjump" && sim.abilityReadyAt <= now) out.useAbility = true;
+                else if (Math.random() < skill) out.jump = true;
+                return out;
+              }
+              // Desperation jump at the very edge — better than
+              // running straight in while slow.
+              if (toEdge < 2) { out.jump = true; return out; }
+            }
+          } else if (sim.jumps === 1 && sim.vy <= 0) {
+            // Airborne at/after the apex: double jump if a gap is
+            // still ahead within double-jump reach.
+            if (toEdge + gapW <= doubleDist + 2) { out.jump = true; return out; }
+          }
+        }
+        // Next cage: Super Jump over it if that's my ability and it's
+        // ready, else jump-hold to climb when I get there. (Only
+        // returns early when actually using the ability — a cage
+        // ahead must not blind us to a weapon right in front of us.)
+        var cg = null;
+        for (var j = 0; j < sim.cages.length; j++) { if (sim.cages[j].d > sim.dist && sim.cages[j].until > now) { cg = sim.cages[j]; break; } }
+        if (cg && cg.d - sim.dist < look && ability === "superjump" && sim.abilityReadyAt <= now) {
+          out.useAbility = true;
+          return out;
+        }
+        // Next weapon: slide under slide kinds, jump the rest — timed
+        // so the crossing happens while we are still high (a jump
+        // started too early lands us ON the weapon).
+        var ob = null;
+        for (var k = sim.nextObs; k < track.obstacles.length; k++) { if (track.obstacles[k].d > sim.dist) { ob = track.obstacles[k]; break; } }
+        if (ob && sim.y === 0) {
+          var toOb = ob.d - sim.dist;
+          if (toOb < look) {
+            if (ob.slide) {
+              if (toOb <= 8 && Math.random() < skill) out.slide = true;
+              return out;
+            }
+            if (toOb <= singleDist * 0.9 && toOb >= 1.5) {
+              if (Math.random() < skill) out.jump = true;
+              return out;
+            }
+            if (toOb < 1.5) { if (Math.random() < skill) out.jump = true; return out; }
+          }
+        }
+        // Rivals in range (computed once, used by items and abilities).
+        var ahead = null, behind = null;
+        for (var r = 0; r < rivals.length; r++) {
+          var rd = rivals[r].dist - sim.dist;
+          if (rd > 0 && rd < 45 && !ahead) ahead = rivals[r];
+          if (rd < 0 && rd > -60 && !behind) behind = rivals[r];
+        }
+        // Items: use them when a rival is actually in range.
+        if (sim.item) {
+          if ((sim.item === "flame" || sim.item === "grenade") && ahead) out.useItem = true;
+          else if ((sim.item === "banana" || sim.item === "tacks") && behind) out.useItem = true;
+          else if (sim.item === "rocket" && !ahead) out.useItem = true;
+          else if (RACE_ITEMS[sim.item] && RACE_ITEMS[sim.item].proj && ahead) out.useItem = true;
+          else if (sim.item === "moonrock" && behind) out.useItem = true;
+          else if (sim.item === "eruption" && ahead) out.useItem = true;
+        }
+        // Abilities on cooldown, when they're actually useful.
+        if (sim.abilityReadyAt <= now) {
+          var near = null;
+          for (var q = 0; q < rivals.length; q++) {
+            if (Math.abs(rivals[q].dist - sim.dist) < 30) { near = rivals[q]; break; }
+          }
+          var ab = ability || null;
+          if (ab === "dash" && !ob && !gp) out.useAbility = true;
+          else if (ab === "shock" && near) out.useAbility = true;
+          else if (ab === "cage" && behind) out.useAbility = true;
+        }
+        return out;
+      }
+      // ---- Room flow: create / join / lobby / countdown / race / over.
+      // Same shape as Online RPS (rooms/<CODE>, host as referee,
+      // idempotent writes), but with up to 4 seats (host, p2, p3, p4)
+      // and bots as seats the host simulates. ----
+      function openRace() {
+        raceClearTimers();
+        raceDetachRoom();
+        raceState = {
+          phase: "rhome", role: null, code: "", error: "", goneReason: "",
+          mode: "ffa", map: "rooftops", lowGrav: true, myAbility: null, myWrestler: null,
+          pickOpen: false, auto: false, autoSkill: 0.9, startedAt: 0,
+          seatMissing: {}, myCache: { wrestler: null, ability: null, dist: 0, ready: false },
+          copyNote: "", lastDistWrite: 0, overDone: false, reclaiming: false
+        };
+        raceRoom = null;
+        raceLocal = null; raceBots = {}; raceTrack = null; raceAppliedEvents = {}; raceEventSeq = 0;
+        if (!onReady()) raceState.phase = "rnoconfig";
+        renderRace();
+        showScreen("race");
+        raceAttachKeys();
+      }
+      function raceSeatBase() {
+        return { name: onMyName() || null, wrestler: null, ability: null, ready: false, dist: 0, eliminated: false, finished: false, finishTs: 0, place: 0, team: null, bot: false, alive: true, lastSeen: onServerTs(), emo: null, emoAt: 0 };
+      }
+      function raceCreateRoom() {
+        if (!onReady()) { raceState.phase = "rnoconfig"; renderRace(); return; }
+        raceState.phase = "rcreating"; raceState.error = ""; renderRace();
+        raceLater(ON_CREATE_TIMEOUT_MS, function () {
+          if (!raceState || raceState.phase !== "rcreating") return;
+          raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace();
+        });
+        onEnsureFirebase(function (db) {
+          if (!raceState || raceState.phase !== "rcreating") return;
+          if (!db) { raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace(); return; }
+          var tries = 0;
+          (function tryCode() {
+            var code = onMakeCode();
+            db.ref(onRoomPath(code)).get().then(function (snap) {
+              if (snap.exists()) {
+                if (++tries < 5) { tryCode(); return; }
+                raceState.phase = "rhome"; raceState.error = "Couldn't make a room — try again."; renderRace(); return;
+              }
+              raceState.role = "host"; raceState.code = code;
+              onRememberRoom(code);
+              db.ref(onRoomPath(code)).set({
+                kind: "race", created: Date.now(), phase: "rlobby",
+                mode: raceState.mode, map: raceState.map, lowGrav: !!raceState.lowGrav, maxRacers: RACE_MODES[raceState.mode].max,
+                countdownAt: 0, startedAt: 0, finishWindowUntil: 0, winnerTeam: null,
+                events: {},
+                host: raceSeatBase(), p2: null, p3: null, p4: null
+              }).then(function () {
+                try { db.ref(onRoomPath(code) + "/host").onDisconnect().update({ alive: false }); } catch (e) {}
+                raceState.phase = "rlobby";
+                raceAttachRoom(code);
+                renderRace();
+              }).catch(function () {
+                raceState.phase = "rhome"; raceState.error = "Couldn't make a room — check your connection and try again."; renderRace();
+              });
+            }).catch(function () {
+              raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace();
+            });
+          })();
+        });
+      }
+      function raceJoinRoom(code) {
+        code = (code || "").toUpperCase().replace(/[^A-Z]/g, "");
+        if (code.length !== 4) { raceState.error = "That code needs 4 letters — check it and try again."; renderRace(); return; }
+        if (!onReady()) { raceState.phase = "rnoconfig"; renderRace(); return; }
+        raceState.phase = "rjoining"; raceState.error = ""; renderRace();
+        raceLater(ON_CREATE_TIMEOUT_MS, function () {
+          if (!raceState || raceState.phase !== "rjoining") return;
+          raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace();
+        });
+        onEnsureFirebase(function (db) {
+          if (!raceState || raceState.phase !== "rjoining") return;
+          if (!db) { raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace(); return; }
+          db.ref(onRoomPath(code)).get().then(function (snap) {
+            if (!snap.exists() || !snap.val() || snap.val().kind !== "race") { raceState.phase = "rjoin"; raceState.error = "Race room not found — check the code and try again."; renderRace(); return; }
+            var room = snap.val();
+            if (room.phase === "rcount" || room.phase === "rrace" || room.phase === "rover") { raceState.phase = "rjoin"; raceState.error = "That race already started — ask your friend for a new code."; renderRace(); return; }
+            // Claim the first free seat (p2, then p3, then p4), one
+            // transaction at a time, so two joiners can't take the
+            // same seat.
+            var seats = ["p2", "p3", "p4"];
+            var i = 0;
+            (function trySeat() {
+              if (i >= seats.length) { raceState.phase = "rjoin"; raceState.error = "That race is already full — ask your friend for a new code."; renderRace(); return; }
+              var seat = seats[i++];
+              db.ref(onRoomPath(code) + "/" + seat).transaction(function (cur) {
+                return cur ? undefined : raceSeatBase();
+              }, function (err, committed) {
+                if (err || !committed) { trySeat(); return; }
+                try { db.ref(onRoomPath(code) + "/" + seat).onDisconnect().update({ alive: false }); } catch (e) {}
+                raceState.role = seat; raceState.code = code; raceState.phase = "rlobby";
+                raceState.mode = room.mode; raceState.map = room.map; raceState.lowGrav = !!room.lowGrav;
+                onRememberRoom(code);
+                raceAttachRoom(code);
+                renderRace();
+              });
+            })();
+          }).catch(function () {
+            raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace();
+          });
+        });
+      }
+      function raceAttachRoom(code) {
+        raceDetachRoom();
+        raceRoomRef = onDb.ref(onRoomPath(code));
+        raceRoomCb = function (snap) { raceRoom = snap.val(); raceRoomChanged(); };
+        raceRoomRef.on("value", raceRoomCb);
+        raceWatchConn();
+        raceAssertAlive();
+        raceStartHeartbeat();
+        raceStartWatchdog();
+      }
+      function raceDetachRoom() {
+        raceStopHeartbeat();
+        raceStopWatchdog();
+        raceUnwatchConn();
+        if (raceRoomRef && raceRoomCb) { try { raceRoomRef.off("value", raceRoomCb); } catch (e) {} }
+        raceRoomRef = null; raceRoomCb = null;
+      }
+      function raceCleanup() {
+        raceClearTimers();
+        raceStopLoop();
+        raceDetachRoom();
+        var code = raceState && raceState.code, role = raceState && raceState.role;
+        if (onDb && code) {
+          try {
+            if (role === "host") onDb.ref(onRoomPath(code)).remove();
+            else if (role) onDb.ref(onRoomPath(code) + "/" + role).remove();
+          } catch (e) {}
+        }
+        raceState = null; raceRoom = null; raceLocal = null; raceBots = {}; raceTrack = null;
+      }
+      function raceLeave() { raceCleanup(); goToTitle(); }
+            function raceInviteFriend() {
+        var link = raceRoomLink();
+        if (navigator.share) {
+          var myName = onMyName();
+          navigator.share({ title: "Alley Fights Title Chase", text: myName ? myName + " invited you to a race!" : "Join my race!", url: link }).catch(function (err) {
+            if (err && err.name === "AbortError") return;
+            raceCopyText(link, "Link copied — send it to your friend!");
+          });
+        } else {
+          raceCopyText(link, "Link copied — send it to your friend!");
+        }
+      }
+      function raceCopyText(text, note) {
+        function done(ok) {
+          if (!raceState) return;
+          raceState.copyNote = ok ? note : "Couldn't copy — long-press the code to copy it.";
+          renderRace();
+        }
+        if (!text) { done(false); return; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { done(true); }).catch(function () { onCopyFallback(text, done); });
+        } else {
+          onCopyFallback(text, done);
+        }
+      }
+      // Host only: add a bot to the first free seat. Bots are seats
+      // the host simulates — they pick a wrestler nobody has, get a
+      // random ability, and count as ready from the start.
+      function raceAddBot() {
+        if (!raceState || raceState.role !== "host" || !raceRoomRef || !raceRoom) return;
+        if (raceRoom.phase !== "rlobby") return;
+        var taken = {};
+        RACE_SEATS.forEach(function (s) { var seat = raceRoom[s]; if (seat && seat.wrestler) taken[seat.wrestler] = true; });
+        var free = null;
+        for (var i = 1; i < RACE_SEATS.length; i++) {
+          var s = RACE_SEATS[i];
+          if (!raceRoom[s]) { free = s; break; }
+        }
+        if (!free) return;
+        var humans = 0;
+        RACE_SEATS.forEach(function (s) { if (raceRoom[s] && !raceRoom[s].bot) humans++; });
+        var total = 0;
+        RACE_SEATS.forEach(function (s) { if (raceRoom[s]) total++; });
+        if (total >= (raceRoom.maxRacers || 4)) return;
+        var roster = rpsRoster();
+        var pick = null;
+        for (var j = 0; j < roster.length; j++) { if (!taken[roster[j].id]) { pick = roster[j]; break; } }
+        if (!pick) pick = roster[Math.floor(Math.random() * roster.length)];
+        var abs = Object.keys(RACE_ABILITIES);
+        var ab = abs[Math.floor(Math.random() * abs.length)];
+        var seat = raceSeatBase();
+        seat.bot = true;
+        seat.name = raceBotDisplayName(pick.id);
+        seat.wrestler = pick.id;
+        seat.ability = ab;
+        seat.ready = true;
+        var u = {}; u[free] = seat;
+        raceRoomRef.update(u);
+      }
+      function raceRemoveBot(seat) {
+        if (!raceState || raceState.role !== "host" || !raceRoomRef || !raceRoom) return;
+        if (raceRoom.phase !== "rlobby") return;
+        var s = raceRoom[seat];
+        if (!s || !s.bot) return;
+        var u = {}; u[seat] = null;
+        raceRoomRef.update(u);
+      }
+      function racePickAbility(ab) {
+        if (!raceState || !raceRoomRef || !raceState.role) return;
+        if (!RACE_ABILITIES[ab]) return;
+        raceState.myAbility = ab;
+        raceState.myCache.ability = ab;
+        var u = {}; u[raceState.role + "/ability"] = ab;
+        raceRoomRef.update(u);
+        renderRace();
+      }
+      function racePickWrestler(id) {
+        if (!raceState || !raceRoomRef || !raceState.role) return;
+        raceState.myWrestler = id;
+        raceState.myCache.wrestler = id;
+        raceState.pickOpen = false;
+        var u = {}; u[raceState.role + "/wrestler"] = id;
+        raceRoomRef.update(u);
+        renderRace();
+      }
+      function raceToggleReady() {
+        if (!raceState || !raceRoomRef || !raceRoom || !raceState.role) return;
+        var me = raceRoom[raceState.role];
+        if (!me) return;
+        var u = {}; u[raceState.role + "/ready"] = !me.ready;
+        raceRoomRef.update(u);
+      }
+      function raceSendEmoji(e) {
+        if (!raceState || !raceRoomRef || !raceState.role) return;
+        if (RACE_EMOJIS.indexOf(e) < 0) return;
+        var u = {};
+        u[raceState.role + "/emo"] = e;
+        u[raceState.role + "/emoAt"] = raceNow();
+        raceRoomRef.update(u);
+      }
+      // Can the host start? Every HUMAN in the room must be ready,
+      // with a wrestler and an ability picked, and the racer count
+      // must fit the mode (1v1: exactly 2, free-for-all: 2-4, team:
+      // exactly 4). Bots count as ready automatically. Un-readying
+      // disables Start again.
+      function raceCanStart() {
+        if (!raceRoom || !raceState || raceState.role !== "host") return { ok: false, why: "" };
+        var racers = [];
+        RACE_SEATS.forEach(function (s) { if (raceRoom[s]) racers.push(raceRoom[s]); });
+        var mode = raceRoom.mode || "ffa";
+        if (mode === "1v1" && racers.length !== 2) return { ok: false, why: "1v1 needs exactly 2 racers." };
+        if (mode === "ffa" && racers.length < 2) return { ok: false, why: "Need at least 2 racers — add a bot or wait for a friend." };
+        if (mode === "team" && racers.length !== 4) return { ok: false, why: "Team 2v2 needs 4 racers — add bots or wait for friends." };
+        for (var i = 0; i < racers.length; i++) {
+          var r = racers[i];
+          if (r.bot) continue;
+          if (!r.ready) return { ok: false, why: "Waiting for everyone to tap Ready." };
+          if (!r.wrestler) return { ok: false, why: "Everyone needs to pick a wrestler first." };
+          if (!r.ability) return { ok: false, why: "Everyone needs to pick an ability first." };
+        }
+        return { ok: true, why: "" };
+      }
+      function raceStartRace() {
+        if (!raceState || raceState.role !== "host" || !raceRoomRef || !raceRoom) return;
+        if (raceRoom.phase !== "rlobby") return;
+        if (!raceCanStart().ok) return;
+        // Team mode: alternate seats red/blue so each team is two
+        // racers (host + p3 red, p2 + p4 blue).
+        var u = { phase: "rcount", countdownAt: raceNow() + RACE_COUNTDOWN_MS, startedAt: 0, finishWindowUntil: 0, winnerTeam: null };
+        if ((raceRoom.mode || "ffa") === "team") {
+          u["host/team"] = "red"; u["p2/team"] = "blue"; u["p3/team"] = "red"; u["p4/team"] = "blue";
+        }
+        raceRoomRef.update(u);
+      }
+      // Race Again (host, from the podium): back to the same lobby
+      // with the same players and bots — race fields cleared, mode
+      // and map kept. Anyone can still leave from the lobby.
+      function raceAgain() {
+        if (!raceState || raceState.role !== "host" || !raceRoomRef || !raceRoom) return;
+        if (raceRoom.phase !== "rover") return;
+        var u = { phase: "rlobby", countdownAt: 0, startedAt: 0, finishWindowUntil: 0, winnerTeam: null, events: {} };
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom[s];
+          if (!seat) return;
+          u[s + "/dist"] = 0; u[s + "/eliminated"] = false; u[s + "/finished"] = false;
+          u[s + "/finishTs"] = 0; u[s + "/place"] = 0; u[s + "/team"] = null;
+          u[s + "/ready"] = !!seat.bot;
+        });
+        raceState.overDone = false;
+        raceRoomRef.update(u);
+      }
+      // ---- The room brain: runs on every snapshot. The host is the
+      // referee — it flips phases, assigns finish places, applies
+      // events to bots, frees lobby seats after the 15s grace, and
+      // ends the race. Guests just follow the room's phase. ----
+      function raceRoomChanged() {
+        if (!raceState || !raceRoomRef) return;
+        if (!raceRoom) {
+          if (raceState.phase === "rlobby" || raceState.phase === "rcount" || raceState.phase === "rrace" || raceState.phase === "rover") {
+            raceState.phase = "rgone"; raceState.goneReason = "closed";
+          }
+          renderRace(); return;
+        }
+        // Cache my own picks so a reconnect can take my seat back
+        // with the same wrestler, ability, and distance.
+        var meNow = raceRoom[raceState.role];
+        if (meNow) {
+          if (meNow.wrestler) { raceState.myWrestler = meNow.wrestler; raceState.myCache.wrestler = meNow.wrestler; }
+          if (meNow.ability) { raceState.myAbility = meNow.ability; raceState.myCache.ability = meNow.ability; }
+          raceState.myCache.dist = meNow.dist || 0;
+          raceState.myCache.ready = !!meNow.ready;
+        }
+        // My seat vanished while I was away — take it back.
+        if (raceState.role && (raceRoom[raceState.role] === null || raceRoom[raceState.role] === undefined)) raceReclaimSeat();
+        // Apply item/ability events I haven't seen yet. Events are
+        // idempotent (raceAppliedEvents) — a re-delivered snapshot
+        // never applies the same banana twice.
+        if (raceRoom.events) {
+          var now = raceNow();
+          var sawFreshEmo = false;
+          Object.keys(raceRoom.events).forEach(function (id) {
+            if (raceAppliedEvents[id]) return;
+            raceAppliedEvents[id] = true;
+            raceApplyEvent(raceRoom.events[id]);
+          });
+          // Emoji fade: a fresh emoji shows for ~4s, then the screen
+          // re-renders without it.
+          RACE_SEATS.forEach(function (s) {
+            var seat = raceRoom[s];
+            if (seat && seat.emo && seat.emoAt && now - seat.emoAt < RACE_EMOJI_MS) sawFreshEmo = true;
+          });
+          if (sawFreshEmo && !raceEmojiTimer) {
+            raceEmojiTimer = setTimeout(function () { raceEmojiTimer = null; renderRace(); }, RACE_EMOJI_MS + 300);
+          }
+        }
+        if (raceState.role === "host") raceHostBrain();
+        // Keep my screen on the room's phase.
+        if (raceRoom.phase && raceState.phase !== raceRoom.phase &&
+            (raceRoom.phase === "rlobby" || raceRoom.phase === "rcount" || raceRoom.phase === "rrace" || raceRoom.phase === "rover")) {
+          raceState.phase = raceRoom.phase;
+          if (raceRoom.phase === "rrace" && !raceLocal) raceInitSims();
+          if (raceRoom.phase === "rlobby") { raceLocal = null; raceBots = {}; raceTrack = null; raceState.overDone = false; }
+        }
+        renderRace();
+      }
+      function raceHostBrain() {
+        if (!raceRoom || !raceRoomRef) return;
+        var now = raceNow();
+        // Countdown expired: the race starts. startedAt is the shared
+        // clock every phone times its run from.
+        if (raceRoom.phase === "rcount" && raceRoom.countdownAt && now >= raceRoom.countdownAt) {
+          raceRoomRef.update({ phase: "rrace", startedAt: raceRoom.countdownAt });
+          return;
+        }
+        // Lobby grace: a seat whose phone went quiet (app switch,
+        // dead zone) is NOT freed on one snapshot. Only after 15s of
+        // continuous absence does the host free it — and a returning
+        // phone reclaims the seat first (raceReclaimSeat).
+        if (raceRoom.phase === "rlobby") {
+          RACE_SEATS.forEach(function (s) {
+            if (s === "host") return;
+            var seat = raceRoom[s];
+            if (!seat) { raceState.seatMissing[s] = null; return; }
+            if (seat.bot) return;
+            if (seat.alive !== false) { raceState.seatMissing[s] = null; return; }
+            if (!raceState.seatMissing[s]) raceState.seatMissing[s] = now;
+            if (now - raceState.seatMissing[s] > RACE_GRACE_MS) {
+              var u = {}; u[s] = null;
+              raceRoomRef.update(u);
+              raceState.seatMissing[s] = null;
+            }
+          });
+          return;
+        }
+        if (raceRoom.phase !== "rrace") return;
+        // Assign finish places by finish timestamp — the room's
+        // timestamps are the only order, never arrival order.
+        var finished = [];
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom[s];
+          if (seat && seat.finished && seat.finishTs) finished.push({ seat: s, ts: seat.finishTs });
+        });
+        finished.sort(function (a, b) { return a.ts - b.ts || (RACE_SEATS.indexOf(a.seat) - RACE_SEATS.indexOf(b.seat)); });
+        var placeU = {};
+        var needPlace = false;
+        finished.forEach(function (f, i) {
+          if ((raceRoom[f.seat].place || 0) !== i + 1) { placeU[f.seat + "/place"] = i + 1; needPlace = true; }
+        });
+        if (needPlace) raceRoomRef.update(placeU);
+        // First finisher: team mode is decided right there (their
+        // team wins), and the 45s finish window opens for everyone
+        // else to cross for 2nd/3rd/4th.
+        if (finished.length > 0 && !raceRoom.finishWindowUntil) {
+          var wu = { finishWindowUntil: now + RACE_FINISH_WINDOW_MS };
+          if ((raceRoom.mode || "ffa") === "team" && !raceRoom.winnerTeam) {
+            var firstSeat = raceRoom[finished[0].seat];
+            if (firstSeat && firstSeat.team) wu.winnerTeam = firstSeat.team;
+          }
+          raceRoomRef.update(wu);
+        }
+        // End the race: everyone finished or eliminated, or the
+        // finish window ran out. A disconnected racer who stayed
+        // quiet past the grace counts as eliminated (DNF) so the
+        // race can never hang on a phone that never comes back.
+        var active = 0, done = 0;
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom[s];
+          if (!seat) return;
+          if (seat.alive === false) {
+            if (!raceState.seatMissing[s]) raceState.seatMissing[s] = now;
+            if (now - raceState.seatMissing[s] > RACE_GRACE_MS && !seat.eliminated && !seat.finished) {
+              var u = {}; u[s + "/eliminated"] = true;
+              raceRoomRef.update(u);
+            }
+            return;
+          }
+          raceState.seatMissing[s] = null;
+          active++;
+          if (seat.finished || seat.eliminated) done++;
+        });
+        if (active > 0 && done >= active) {
+          raceRoomRef.update({ phase: "rover" });
+          return;
+        }
+        if (raceRoom.finishWindowUntil && now > raceRoom.finishWindowUntil) {
+          raceRoomRef.update({ phase: "rover" });
+        }
+        // Hard cap: a race can never run forever. With respawn, a
+        // racer could in theory die and die again and never finish —
+        // after 5 minutes the race ends and places fall where the
+        // racers are. (A clean 2000m race takes about 2–3 minutes.)
+        if (raceRoom.startedAt && now - raceRoom.startedAt > 300000) {
+          raceRoomRef.update({ phase: "rover" });
+        }
+        // Prune stale events so the room never grows without bound.
+        if (raceRoom.events) {
+          var prune = {};
+          var anyPrune = false;
+          Object.keys(raceRoom.events).forEach(function (id) {
+            var ev = raceRoom.events[id];
+            if (ev && ev.at && now - ev.at > 15000) { prune["events/" + id] = null; anyPrune = true; }
+          });
+          if (anyPrune) raceRoomRef.update(prune);
+        }
+      }
+      // Apply one room event to MY runner. World patches (banana,
+      // tacks, cages) land in everyone's sim; targeted effects
+      // (flame, grenade, shock) only land if I'm the target.
+      function raceApplyEvent(ev) {
+        if (!ev || !raceLocal || !raceState) return;
+        var now = raceNow();
+        var me = raceState.role;
+        if (ev.kind === "flame" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.burnUntil = Math.max(raceLocal.burnUntil, now + 2000); }
+        else if (ev.kind === "grenade" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.stuckUntil = Math.max(raceLocal.stuckUntil, now + 1200); }
+        else if (ev.kind === "shock") {
+          var myDist = raceLocal.dist;
+          if (Math.abs((ev.byDist || 0) - myDist) <= 30) { raceHitReact(raceLocal, (ev.byDist || 0) <= myDist ? +1 : -1); raceLocal.slowUntil = Math.max(raceLocal.slowUntil, now + 1500); }
+        }
+        else if (ev.kind === "banana" && ev.d != null) raceLocal.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true });
+        else if (ev.kind === "tacks" && ev.d != null) raceLocal.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
+        else if (ev.kind === "cage" && ev.d != null) raceLocal.cages.push({ d: ev.d, until: now + 30000 });
+        // Signature projectiles: the thrown weapon travels down the
+        // track and hits the first racer it reaches (the target's
+        // sim advances it in raceStepRacer).
+        else if (ev.kind === "proj") {
+          raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now });
+          if (ev.target === me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", done: false });
+        }
+        // Moon Rock: a slow rock drops at a spot ahead of the
+        // thrower. The thrower is never hit by their own rock.
+        else if (ev.kind === "moonrock" && ev.d != null) {
+          var dropAt = now + (raceLowGrav(raceState.map) ? 2500 : 1500);
+          raceWorldRocks.push({ d: ev.d, dropAt: dropAt });
+          if (ev.by !== me) raceLocal.moonrocks.push({ d: ev.d, dropAt: dropAt, done: false });
+        }
+        // Eruption: fireballs rain on the racers ahead — they land
+        // a second after the event.
+        else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(me) >= 0) raceLocal.pendingErupt = now + 1000;
+      }
+      // Host applies events to bots the same way.
+      function raceApplyEventToBot(ev, botSim) {
+        if (!ev || !botSim) return;
+        var now = raceNow();
+        if (ev.kind === "flame" && ev.target === ev.botSeat) { raceHitReact(botSim, +1); botSim.burnUntil = Math.max(botSim.burnUntil, now + 2000); }
+        else if (ev.kind === "grenade" && ev.target === ev.botSeat) { raceHitReact(botSim, +1); botSim.stuckUntil = Math.max(botSim.stuckUntil, now + 1200); }
+        else if (ev.kind === "shock") {
+          if (Math.abs((ev.byDist || 0) - botSim.dist) <= 30) { raceHitReact(botSim, (ev.byDist || 0) <= botSim.dist ? +1 : -1); botSim.slowUntil = Math.max(botSim.slowUntil, now + 1500); }
+        }
+        else if (ev.kind === "banana" && ev.d != null) botSim.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true });
+        else if (ev.kind === "tacks" && ev.d != null) botSim.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
+        else if (ev.kind === "cage" && ev.d != null) botSim.cages.push({ d: ev.d, until: now + 30000 });
+        else if (ev.kind === "proj" && ev.target === ev.botSeat) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", done: false });
+        else if (ev.kind === "moonrock" && ev.d != null && ev.by !== ev.botSeat) botSim.moonrocks.push({ d: ev.d, dropAt: now + (raceLowGrav(raceState.map) ? 2500 : 1500), done: false });
+        else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(ev.botSeat) >= 0) botSim.pendingErupt = now + 1000;
+      }
+      function raceSendEvent(kind, data) {
+        if (!raceState || !raceRoomRef || !raceState.role || !raceLocal) return;
+        var id = raceState.role + "-" + (++raceEventSeq) + "-" + Math.floor(Math.random() * 1000000);
+        var ev = { id: id, by: raceState.role, kind: kind, at: raceNow(), byDist: Math.round(raceLocal.dist) };
+        if (data) for (var k in data) ev[k] = data[k];
+        var u = {}; u["events/" + id] = ev;
+        raceRoomRef.update(u);
+        // I sent it, so I've already "seen" it — but the effect
+        // never lands on me (items hit others), except world patches
+        // which I still need in my own sim.
+        raceAppliedEvents[id] = true;
+        if (kind === "banana" || kind === "tacks" || kind === "cage") raceApplyEvent(ev);
+        if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow() });
+        if (kind === "moonrock") raceWorldRocks.push({ d: ev.d, dropAt: raceNow() + (raceLowGrav(raceState.map) ? 2500 : 1500) });
+      }
+      // Nearest rival ahead of me (for flame / grenade targeting),
+      // from the room's live distances.
+      function raceNearestAhead() {
+        if (!raceRoom || !raceState || !raceLocal) return null;
+        var best = null, bestD = Infinity;
+        RACE_SEATS.forEach(function (s) {
+          if (s === raceState.role) return;
+          var seat = raceRoom[s];
+          if (!seat || seat.finished || seat.eliminated) return;
+          var dd = (seat.dist || 0) - raceLocal.dist;
+          if (dd > 0 && dd < bestD) { bestD = dd; best = s; }
+        });
+        return bestD <= 45 ? best : null;
+      }
+      function raceNearestBehind() {
+        if (!raceRoom || !raceState || !raceLocal) return null;
+        var best = null, bestD = Infinity;
+        RACE_SEATS.forEach(function (s) {
+          if (s === raceState.role) return;
+          var seat = raceRoom[s];
+          if (!seat || seat.finished || seat.eliminated) return;
+          var dd = raceLocal.dist - (seat.dist || 0);
+          if (dd > 0 && dd < bestD) { bestD = dd; best = s; }
+        });
+        return bestD <= 60 ? best : null;
+      }
+      function raceUseItem() {
+        if (!raceState || raceState.phase !== "rrace" || !raceLocal || !raceLocal.item) return;
+        var item = raceLocal.item;
+        // Flame and grenade need a racer ahead — with nobody in
+        // range the item stays in your hands instead of vanishing.
+        if (item === "flame" || item === "grenade") {
+          var t = raceNearestAhead();
+          if (!t) return;
+          raceLocal.item = null;
+          raceSendEvent(item, { target: t });
+        } else if (item === "banana") {
+          raceLocal.item = null;
+          raceSendEvent("banana", { d: Math.round(raceLocal.dist) - 2 });
+        } else if (item === "tacks") {
+          raceLocal.item = null;
+          raceSendEvent("tacks", { d: Math.round(raceLocal.dist) + 20 });
+        } else if (RACE_ITEMS[item] && RACE_ITEMS[item].proj) {
+          // Signature throws: beach ball, sand blast, pigeons, paint,
+          // snowball, coconut, water balloon — a projectile that
+          // travels down the track and hits the racer ahead. On the
+          // moon with low gravity ON, throws drift (slower).
+          var t2 = raceNearestAhead();
+          if (!t2) return;
+          raceLocal.item = null;
+          var sp = RACE_ITEMS[item].proj;
+          if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.6);
+          raceSendEvent("proj", { weapon: item, target: t2, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect });
+        } else if (item === "moonrock") {
+          raceLocal.item = null;
+          raceSendEvent("moonrock", { d: Math.round(raceLocal.dist) + 30 });
+        } else if (item === "eruption") {
+          var aheads = raceRivalsFor(raceState.role).map(function (r) { return r.seat; });
+          if (!aheads.length) return;
+          raceLocal.item = null;
+          raceSendEvent("erupt", { targets: aheads });
+        } else if (item === "rocket") {
+          raceLocal.item = null;
+          raceLocal.boostUntil = Math.max(raceLocal.boostUntil, raceNow() + 2500);
+        }
+        renderRace();
+      }
+      function raceUseAbility() {
+        if (!raceState || raceState.phase !== "rrace" || !raceLocal || !raceState.myAbility) return;
+        var now = raceNow();
+        if (raceLocal.abilityReadyAt > now) return;
+        var ab = raceState.myAbility;
+        raceLocal.abilityReadyAt = now + RACE_ABILITY_CD_MS;
+        if (ab === "dash") {
+          raceLocal.boostUntil = Math.max(raceLocal.boostUntil, now + 3000);
+        } else if (ab === "superjump") {
+          raceDoJump(raceLocal, raceState.map, true);
+        } else if (ab === "shock") {
+          raceSendEvent("shock", {});
+        } else if (ab === "cage") {
+          raceSendEvent("cage", { d: Math.round(raceLocal.dist) - 5 });
+        }
+        renderRace();
+      }
+      // ---- Presence: same 15s grace + seat reclaim as Online RPS,
+      // scoped to race seats. ----
+      function raceAssertAlive() {
+        if (!onDb || !raceState || !raceState.code || !raceState.role) return;
+        try {
+          var au = { alive: true, lastSeen: onServerTs() };
+          var nm = onMyName(); if (nm) au.name = nm;
+          onDb.ref(onRoomPath(raceState.code) + "/" + raceState.role).update(au);
+          onDb.ref(onRoomPath(raceState.code) + "/" + raceState.role).onDisconnect().update({ alive: false });
+        } catch (e) {}
+      }
+      function raceStartHeartbeat() {
+        raceStopHeartbeat();
+        raceHeartbeatTimer = setInterval(function () {
+          if (!raceState || !raceState.code || !raceState.role || !onDb || !raceConnected) return;
+          try { onDb.ref(onRoomPath(raceState.code) + "/" + raceState.role).update({ lastSeen: onServerTs() }); } catch (e) {}
+        }, ON_HEARTBEAT_MS);
+      }
+      function raceStopHeartbeat() { if (raceHeartbeatTimer) { clearInterval(raceHeartbeatTimer); raceHeartbeatTimer = null; } }
+      function raceWatchConn() {
+        raceUnwatchConn();
+        if (!onDb) return;
+        raceConnRef = onDb.ref(".info/connected");
+        raceConnCb = function (snap) {
+          raceConnected = !!snap.val();
+          if (!raceState || !raceState.code || !raceState.role) return;
+          if (raceConnected) { raceAssertAlive(); raceReclaimSeat(); }
+        };
+        try { raceConnRef.on("value", raceConnCb); } catch (e) {}
+      }
+      function raceUnwatchConn() {
+        if (raceConnRef && raceConnCb) { try { raceConnRef.off("value", raceConnCb); } catch (e) {} }
+        raceConnRef = null; raceConnCb = null; raceConnected = false;
+      }
+      function raceReclaimSeat() {
+        if (!raceState || !onDb || !raceState.code || !raceState.role || raceState.reclaiming) return;
+        if (!raceRoom || raceRoom[raceState.role]) return;
+        if (raceState.phase !== "rlobby" && raceState.phase !== "rcount" && raceState.phase !== "rrace") return;
+        raceState.reclaiming = true;
+        var c = raceState.myCache;
+        var seat = raceSeatBase();
+        seat.wrestler = c.wrestler || null;
+        seat.ability = c.ability || null;
+        seat.dist = c.dist || 0;
+        seat.ready = !!c.ready;
+        var done = function () { if (raceState) raceState.reclaiming = false; raceAssertAlive(); renderRace(); };
+        if (raceState.role === "host") {
+          onDb.ref(onRoomPath(raceState.code) + "/host").set(seat).then(done).catch(function () { if (raceState) raceState.reclaiming = false; });
+        } else {
+          onDb.ref(onRoomPath(raceState.code) + "/" + raceState.role).transaction(function (cur) {
+            return cur ? undefined : seat;
+          }, function (err, committed) {
+            if (raceState) raceState.reclaiming = false;
+            if (!err && committed) done();
+            else if (raceState && !err) { raceState.phase = "rgone"; raceState.goneReason = "full"; renderRace(); }
+          });
+        }
+      }
+      function raceStartWatchdog() {
+        raceStopWatchdog();
+        raceWatchdogTimer = setInterval(function () { if (raceState && raceRoomRef) raceRoomChanged(); }, ON_GONE_CHECK_MS);
+      }
+      function raceStopWatchdog() { if (raceWatchdogTimer) { clearInterval(raceWatchdogTimer); raceWatchdogTimer = null; } }
+      // ---- Sim setup + the race tick. The tick is pure numbers:
+      // it advances my runner and (host only) the bots, writes my
+      // distance, and lets the host referee. The harness calls it
+      // directly with a fixed dt; the browser drives it from
+      // requestAnimationFrame. ----
+      function raceInitSims() {
+        if (!raceRoom || !raceState) return;
+        raceTrack = raceBuildTrack(raceState.map, raceState.code);
+        raceLocal = raceNewSim();
+        raceLocal.boostUntil = (raceRoom.startedAt || raceNow()) + RACE_START_BOOST_MS;
+        raceBots = {};
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom[s];
+          if (seat && seat.bot) {
+            var b = raceNewSim();
+            b.boostUntil = (raceRoom.startedAt || raceNow()) + RACE_START_BOOST_MS;
+            raceBots[s] = b;
+          }
+        });
+        raceState.startedAt = raceRoom.startedAt || raceNow();
+      }
+      function raceInput() {
+        return { jump: !!raceState.jumpQueued, slide: !!raceState.slideQueued, holdJump: !!raceState.holdingJump };
+      }
+      function raceTick(dtMs) {
+        if (!raceState || !raceRoom || !raceTrack || !raceLocal) return;
+        if (raceState.phase !== "rrace") return;
+        var now = raceNow();
+        var mapId = raceState.map;
+        // My runner: autopilot in the harness, real inputs on a phone.
+        var input = { jump: false, slide: false, holdJump: !!raceState.holdingJump };
+        if (raceState.auto) {
+          var rivals = raceRivalsFor(raceState.role);
+          var think = raceBotThink(raceLocal, raceTrack, mapId, rivals, raceState.autoSkill || 0.9, raceState.myAbility);
+          input.jump = think.jump; input.slide = think.slide; input.holdJump = think.holdJump;
+          if (think.useItem) raceUseItem();
+          if (think.useAbility) raceUseAbility();
+        } else {
+          input.jump = !!raceState.jumpQueued;
+          input.slide = !!raceState.slideQueued;
+        }
+        raceState.jumpQueued = false; raceState.slideQueued = false;
+        var ev = raceStepRacer(raceLocal, raceTrack, mapId, dtMs, input);
+        // Host simulates every bot the same way.
+        if (raceState.role === "host") {
+          RACE_SEATS.forEach(function (s) {
+            var seat = raceRoom[s];
+            var bot = raceBots[s];
+            if (!seat || !seat.bot || !bot) return;
+            var rivals = raceRivalsFor(s);
+            var bt = raceBotThink(bot, raceTrack, mapId, rivals, 0.85, seat.ability);
+            var bInput = { jump: bt.jump, slide: bt.slide, holdJump: bt.holdJump };
+            if (bt.useItem) raceBotUseItem(s, bot);
+            if (bt.useAbility) raceBotUseAbility(s, bot);
+            raceStepRacer(bot, raceTrack, mapId, dtMs, bInput);
+            // Bots finish and get eliminated too: sync it to the room
+            // once, like the local runner below. Without this a bot
+            // can cross 2000m (or fall in a gap) and the room never
+            // knows — no finisher, no finish window, no places, and a
+            // race whose human is out can never end.
+            if (bot.dist >= RACE_DIST && !bot.finished) {
+              bot.finished = true;
+              bot.finishTs = onServerTs();
+              if (raceRoomRef) { var ub = {}; ub[s + "/finished"] = true; ub[s + "/finishTs"] = bot.finishTs; ub[s + "/dist"] = RACE_DIST; raceRoomRef.update(ub); }
+            } else if (bot.eliminated && raceRoom[s] && !raceRoom[s].eliminated) {
+              if (raceRoomRef) { var ue2 = {}; ue2[s + "/eliminated"] = true; ue2[s + "/dist"] = Math.round(bot.dist); raceRoomRef.update(ue2); }
+            }
+            // Apply room events to this bot (items aimed at it, world
+            // patches it runs into). Host is the only writer for bots.
+            if (raceRoom.events) {
+              Object.keys(raceRoom.events).forEach(function (id) {
+                if (!raceBots[s] || raceBots[s]["ev_" + id]) return;
+                raceBots[s]["ev_" + id] = true;
+                var e = raceRoom.events[id];
+                var fake = { kind: e.kind, target: e.target, by: e.by, targets: e.targets, byDist: e.byDist, d: e.d, botSeat: s };
+                raceApplyEventToBot(fake, bot);
+              });
+            }
+          });
+        }
+        // Finish / elimination: write my seat once, the host assigns
+        // places from the room's timestamps.
+        if (raceLocal.dist >= RACE_DIST && !raceLocal.finished) {
+          raceLocal.finished = true;
+          raceLocal.finishTs = onServerTs();
+          if (raceRoomRef) {
+            var u = { finished: true, finishTs: raceLocal.finishTs, dist: RACE_DIST };
+            var up = {}; up[raceState.role + "/finished"] = true; up[raceState.role + "/finishTs"] = raceLocal.finishTs; up[raceState.role + "/dist"] = RACE_DIST;
+            raceRoomRef.update(up);
+          }
+        } else if (raceLocal.eliminated) {
+          if (raceRoomRef && raceRoom[raceState.role] && !raceRoom[raceState.role].eliminated) {
+            var ue = {}; ue[raceState.role + "/eliminated"] = true; ue[raceState.role + "/dist"] = Math.round(raceLocal.dist);
+            raceRoomRef.update(ue);
+          }
+        }
+        // Throttled distance writes (500ms) — the progress bar reads
+        // these; nobody needs 60Hz positions.
+        if (now - raceState.lastDistWrite >= RACE_DIST_WRITE_MS && raceRoomRef) {
+          raceState.lastDistWrite = now;
+          var ud = {};
+          ud[raceState.role + "/dist"] = Math.round(raceLocal.dist);
+          if (raceState.role === "host") {
+            RACE_SEATS.forEach(function (s) {
+              var seat = raceRoom[s];
+              var bot = raceBots[s];
+              if (seat && seat.bot && bot) ud[s + "/dist"] = Math.round(bot.dist);
+            });
+          }
+          raceRoomRef.update(ud);
+        }
+        raceDraw();
+        raceUpdateHud();
+      }
+      // Rival list for targeting / bot brains: live seats with their
+      // distances (bots read from their sims on the host, humans from
+      // the room).
+      function raceRivalsFor(seat) {
+        var out = [];
+        RACE_SEATS.forEach(function (s) {
+          if (s === seat) return;
+          var rm = raceRoom[s];
+          if (!rm || rm.finished || rm.eliminated) return;
+          var d = rm.dist || 0;
+          if (raceState.role === "host" && raceBots[s]) d = raceBots[s].dist;
+          out.push({ seat: s, dist: d });
+        });
+        return out;
+      }
+      function raceBotUseItem(seat, bot) {
+        if (!bot.item) return;
+        var item = bot.item;
+        var now = raceNow();
+        if (item === "rocket") { bot.item = null; bot.boostUntil = Math.max(bot.boostUntil, now + 2500); return; }
+        // Bots write the same room events humans do — the host
+        // applies them to the target (raceApplyEventToBot) and every
+        // phone applies world patches to itself.
+        var id = seat + "-" + (++raceEventSeq) + "-" + Math.floor(Math.random() * 1000000);
+        var ev = { id: id, by: seat, kind: item, at: now, byDist: Math.round(bot.dist) };
+        if (item === "flame" || item === "grenade") {
+          var best = null, bestD = Infinity;
+          RACE_SEATS.forEach(function (s) {
+            if (s === seat) return;
+            var rm = raceRoom[s];
+            if (!rm || rm.finished || rm.eliminated) return;
+            var dd = (rm.dist || 0) - bot.dist;
+            if (dd > 0 && dd < bestD) { bestD = dd; best = s; }
+          });
+          if (!best || bestD > 45) return;
+          bot.item = null;
+          ev.target = best;
+        } else if (item === "banana") {
+          bot.item = null;
+          ev.d = Math.round(bot.dist) - 2;
+        } else if (item === "tacks") {
+          bot.item = null;
+          ev.d = Math.round(bot.dist) + 20;
+        } else if (RACE_ITEMS[item] && RACE_ITEMS[item].proj) {
+          var best2 = null, bestD2 = Infinity;
+          RACE_SEATS.forEach(function (s) {
+            if (s === seat) return;
+            var rm = raceRoom[s];
+            if (!rm || rm.finished || rm.eliminated) return;
+            var dd = (rm.dist || 0) - bot.dist;
+            if (dd > 0 && dd < bestD2) { bestD2 = dd; best2 = s; }
+          });
+          if (!best2 || bestD2 > 45) return;
+          bot.item = null;
+          ev.kind = "proj"; ev.weapon = item; ev.target = best2;
+          ev.fromDist = Math.round(bot.dist);
+          ev.speed = raceLowGrav(raceState.map) ? Math.round(RACE_ITEMS[item].proj * 0.6) : RACE_ITEMS[item].proj;
+          ev.effect = RACE_ITEMS[item].effect;
+        } else if (item === "moonrock") {
+          bot.item = null;
+          ev.kind = "moonrock"; ev.d = Math.round(bot.dist) + 30;
+        } else if (item === "eruption") {
+          var aheadSeats = [];
+          RACE_SEATS.forEach(function (s) {
+            if (s === seat) return;
+            var rm = raceRoom[s];
+            if (!rm || rm.finished || rm.eliminated) return;
+            if ((rm.dist || 0) > bot.dist) aheadSeats.push(s);
+          });
+          if (!aheadSeats.length) return;
+          bot.item = null;
+          ev.kind = "erupt"; ev.targets = aheadSeats;
+        }
+        var u = {}; u["events/" + id] = ev;
+        raceRoomRef.update(u);
+        raceAppliedEvents[id] = true;
+        if (item === "banana" || item === "tacks") raceApplyEvent(ev);
+      }
+      function raceBotUseAbility(seat, bot) {
+        var now = raceNow();
+        var seatData = raceRoom[seat];
+        if (!seatData || !seatData.ability) return;
+        if (bot.abilityReadyAt > now) return;
+        var ab = seatData.ability;
+        bot.abilityReadyAt = now + RACE_ABILITY_CD_MS;
+        if (ab === "dash") {
+          bot.boostUntil = Math.max(bot.boostUntil, now + 3000);
+        } else if (ab === "superjump") {
+          raceDoJump(bot, raceState.map, true);
+        } else if (ab === "shock") {
+          var id = seat + "-" + (++raceEventSeq) + "-" + Math.floor(Math.random() * 1000000);
+          var ev = { id: id, by: seat, kind: "shock", at: now, byDist: Math.round(bot.dist) };
+          var u = {}; u["events/" + id] = ev;
+          raceRoomRef.update(u);
+          raceAppliedEvents[id] = true;
+        } else if (ab === "cage") {
+          var id2 = seat + "-" + (++raceEventSeq) + "-" + Math.floor(Math.random() * 1000000);
+          var ev2 = { id: id2, by: seat, kind: "cage", at: now, byDist: Math.round(bot.dist), d: Math.round(bot.dist) - 5 };
+          var u2 = {}; u2["events/" + id2] = ev2;
+          raceRoomRef.update(u2);
+          raceAppliedEvents[id2] = true;
+          raceApplyEvent(ev2);
+        }
+      }
+      function raceStartLoop() {
+        if (raceLoopOn) return;
+        raceLoopOn = true;
+        raceLoopLast = 0;
+        var step = function (ts) {
+          if (!raceLoopOn) return;
+          var now = (typeof ts === "number") ? ts : raceNow();
+          var dt = raceLoopLast ? Math.min(50, Math.max(0, now - raceLoopLast)) : 16;
+          raceLoopLast = now;
+          if (raceState && (raceState.phase === "rcount" || raceState.phase === "rrace")) {
+            if (raceState.phase === "rcount") {
+              // Countdown number, updated every frame (no rebuild).
+              var cn = null;
+              try { cn = document.getElementById("race-count-num"); } catch (e) {}
+              if (cn && raceRoom && raceRoom.countdownAt) {
+                var left = raceRoom.countdownAt - raceNow();
+                cn.textContent = left > 2000 ? "3" : left > 1000 ? "2" : left > 0 ? "1" : "GO!";
+              }
+              if (raceRoom && raceRoom.countdownAt && raceNow() >= raceRoom.countdownAt) {
+                if (!raceLocal) raceInitSims();
+                // Host flips the room to racing the moment the
+                // countdown ends (the watchdog would catch it within
+                // 2s, but the loop does it right away).
+                if (raceState.role === "host" && raceRoomRef && raceRoom.phase === "rcount") {
+                  raceRoomRef.update({ phase: "rrace", startedAt: raceRoom.countdownAt });
+                }
+              }
+            }
+            if (raceState.phase === "rrace") raceTick(dt);
+            else raceDraw();
+            raceUpdateHud();
+          }
+          if (typeof requestAnimationFrame === "function") requestAnimationFrame(step);
+        };
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(step);
+        else raceLoopOn = false;
+      }
+      function raceStopLoop() { raceLoopOn = false; }
+      // ---- Canvas: the side view of the race. Simple shapes + the
+      // wrestlers' own sprites, drawn from the room's live distances.
+      // Skipped entirely when there is no canvas (Node harness). ----
+      function raceImg(id) {
+        if (typeof Image === "undefined") return null;
+        if (raceImages[id]) return raceImages[id];
+        var w = rpsWrestler(id);
+        if (!w || !w.src) return null;
+        var im = new Image();
+        im.src = w.src;
+        raceImages[id] = im;
+        return im;
+      }
+      function raceDraw() {
+        if (!raceState || !raceRoom) return;
+        var cv = null;
+        try { cv = document.getElementById("race-canvas"); } catch (e) {}
+        if (!cv || !cv.getContext) return;
+        var g = cv.getContext("2d");
+        if (!g) return;
+        var W = cv.width || 960, H = cv.height || 540;
+        var map = raceMapById(raceState.map);
+        var groundY = 470;
+        var me = raceLocal;
+        var myDist = me ? me.dist : 0;
+        var PX = 12; // px per metre
+        // Sky + ground.
+        g.fillStyle = map.sky; g.fillRect(0, 0, W, H);
+        g.fillStyle = map.ground; g.fillRect(0, groundY, W, H - groundY);
+        g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(0, groundY, W, 4);
+        // CPW Arena: purple ropes, the CPW monogram on the mat, the
+        // apron line, and a purple lightning flash every few seconds.
+        if (map.twist === "cpw") {
+          g.strokeStyle = "#7B2CF5"; g.lineWidth = 3;
+          [300, 340, 380].forEach(function (ry) { g.beginPath(); g.moveTo(0, ry); g.lineTo(W, ry); g.stroke(); });
+          g.textAlign = "center";
+          g.font = "bold 44px sans-serif"; g.fillStyle = "rgba(123,44,245,0.35)";
+          g.fillText("CPW", W / 2, groundY + 52);
+          g.font = "bold 12px sans-serif"; g.fillStyle = "rgba(192,192,192,0.9)";
+          g.fillText("CHAOS PURSUIT WRESTLING", W / 2, groundY + 14);
+          var flash = raceNow() % 5000;
+          if (flash < 300) {
+            g.strokeStyle = "rgba(180,120,255,0.9)"; g.lineWidth = 4;
+            g.beginPath(); g.moveTo(W * 0.7, 0); g.lineTo(W * 0.66, 90); g.lineTo(W * 0.74, 110); g.lineTo(W * 0.68, 200); g.stroke();
+          }
+        }
+        // Finish line.
+        var fx = 200 + (RACE_DIST - myDist) * PX;
+        if (fx > -40 && fx < W + 40) {
+          g.fillStyle = "#fff";
+          for (var f = 0; f < 8; f++) { g.fillStyle = (f % 2 === 0) ? "#111" : "#fff"; g.fillRect(fx - 6, 380 + f * 11, 12, 11); }
+          g.fillStyle = "#ffd75e"; g.font = "bold 20px sans-serif"; g.textAlign = "center";
+          g.fillText("🏁 FINISH", fx, 360);
+        }
+        if (!raceTrack || !me) return;
+        function toX(d) { return 200 + (d - myDist) * PX; }
+        // Gaps: black pits in the ground.
+        g.fillStyle = "#000";
+        raceTrack.gaps.forEach(function (gp) {
+          var x1 = toX(gp.a), x2 = toX(gp.b);
+          if (x2 < -20 || x1 > W + 20) return;
+          g.fillRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
+        });
+        // Interactive zones: boost pads (green) and slow stretches
+        // (red) drawn on the ground where they sit.
+        if (raceTrack.boosts) raceTrack.boosts.forEach(function (bz) {
+          var x1 = toX(bz.a), x2 = toX(bz.b);
+          if (x2 < -20 || x1 > W + 20) return;
+          g.fillStyle = bz.stretch ? "rgba(120,200,255,0.4)" : "rgba(57,211,83,0.45)";
+          g.fillRect(x1, groundY - 4, Math.max(4, x2 - x1), 8);
+          var bi = RACE_INTERACTS[bz.kind];
+          g.font = "18px sans-serif"; g.fillText(bi ? bi.icon : "⚡", (x1 + x2) / 2, groundY - 10);
+        });
+        if (raceTrack.slows) raceTrack.slows.forEach(function (sz) {
+          var x1 = toX(sz.a), x2 = toX(sz.b);
+          if (x2 < -20 || x1 > W + 20) return;
+          g.fillStyle = "rgba(224,35,28,0.4)";
+          g.fillRect(x1, groundY - 4, Math.max(4, x2 - x1), 8);
+          var si = RACE_INTERACTS[sz.kind];
+          g.font = "18px sans-serif"; g.fillText(si ? si.icon : "⚡", (x1 + x2) / 2, groundY - 10);
+        });
+        // Slime patches (tacks) + banana slips.
+        raceLocal.slime.forEach(function (p) {
+          if (p.until <= raceNow()) return;
+          var x1 = toX(p.a), x2 = toX(p.b);
+          if (x2 < -20 || x1 > W + 20) return;
+          g.fillStyle = p.banana ? "#ffe135" : "#39d353";
+          g.beginPath(); g.ellipse((x1 + x2) / 2, groundY + 8, Math.max(6, (x2 - x1) / 2), 7, 0, 0, Math.PI * 2); g.fill();
+        });
+        // Cages.
+        raceLocal.cages.forEach(function (cg) {
+          if (cg.until <= raceNow()) return;
+          var cx = toX(cg.d);
+          if (cx < -20 || cx > W + 20) return;
+          g.strokeStyle = "#c0c0c8"; g.lineWidth = 4;
+          for (var i = 0; i < 5; i++) { g.beginPath(); g.moveTo(cx - 16 + i * 8, groundY - RACE_CAGE_H); g.lineTo(cx - 16 + i * 8, groundY); g.stroke(); }
+          g.beginPath(); g.moveTo(cx - 20, groundY - RACE_CAGE_H); g.lineTo(cx + 20, groundY - RACE_CAGE_H); g.stroke();
+        });
+        // Flying projectiles + falling Moon Rocks (world objects
+        // from room events — every phone draws them from the data).
+        var nowDraw = raceNow();
+        raceWorldProjs = raceWorldProjs.filter(function (pj) { return nowDraw - pj.firedAt < 6000; });
+        raceWorldProjs.forEach(function (pj) {
+          var px = toX(pj.fromDist + pj.speed * (nowDraw - pj.firedAt) / 1000);
+          if (px < -30 || px > W + 30) return;
+          var it2 = RACE_ITEMS[pj.weapon];
+          g.font = "26px sans-serif"; g.fillText(it2 ? it2.icon : "🎯", px, groundY - 60);
+        });
+        raceWorldRocks = raceWorldRocks.filter(function (rk) { return nowDraw < rk.dropAt + 2500; });
+        raceWorldRocks.forEach(function (rk) {
+          var rx = toX(rk.d);
+          if (rx < -30 || rx > W + 30) return;
+          var dropT = Math.min(1, Math.max(0, (nowDraw - (rk.dropAt - 1500)) / 1500));
+          g.font = "26px sans-serif"; g.fillText("🪨", rx, groundY - 120 + dropT * 100);
+        });
+        // Item boxes.
+        g.textAlign = "center";
+        raceTrack.boxes.forEach(function (bx) {
+          var x = toX(bx);
+          if (x < -20 || x > W + 20) return;
+          var bob = Math.sin(raceNow() / 300 + bx) * 4;
+          g.fillStyle = "#ffd75e"; g.fillRect(x - 14, groundY - 52 + bob, 28, 28);
+          g.fillStyle = "#7a4d00"; g.font = "bold 20px sans-serif"; g.fillText("?", x, groundY - 30 + bob);
+        });
+        // Obstacles: a base + the weapon's emoji.
+        raceTrack.obstacles.forEach(function (ob) {
+          var x = toX(ob.d);
+          if (x < -30 || x > W + 30) return;
+          if (ob.kind === "bumper") {
+            g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 22, groundY - 70, 44, 70);
+            g.font = "30px sans-serif"; g.fillText("🚗", x, groundY - 76);
+            return;
+          }
+          var w = raceWeaponByKind(ob.kind);
+          g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 18, groundY - ob.h, 36, ob.h);
+          g.font = "26px sans-serif"; g.fillText(w.icon, x, groundY - ob.h - 6);
+        });
+        // Racers: me at x=200, everyone else placed by distance.
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom[s];
+          if (!seat || !seat.wrestler) return;
+          var sim = (s === raceState.role) ? raceLocal : raceBots[s];
+          var d = sim ? sim.dist : (seat.dist || 0);
+          var y = sim ? sim.y : 0;
+          var x = 200 + (d - myDist) * PX;
+          if (x < -90 || x > W + 90) return;
+          var img = raceImg(seat.wrestler);
+          var rh = 110, rw = 78;
+          // While respawning you are off the track — hide the sprite,
+          // show the 💥, then you pop back in behind where you died.
+          if (sim && sim.respawning) { /* dead — 💥 only */ }
+          else if (img && img.complete && img.naturalWidth) {
+            var sc = rh / (img.naturalHeight || rh);
+            rw = (img.naturalWidth || rw) * sc;
+            g.drawImage(img, x - rw / 2, groundY - y - rh, rw, rh);
+          } else {
+            g.fillStyle = s === raceState.role ? "#e0231c" : "#888";
+            g.fillRect(x - 20, groundY - y - 90, 40, 90);
+          }
+          if (sim && sim.sliding) { g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(x - 30, groundY - 12, 60, 10); }
+          if (sim && sim.stumbleUntil > raceNow()) { g.font = "22px sans-serif"; g.fillText("💫", x, groundY - y - 118); }
+          if (sim && sim.stuckUntil > raceNow()) { g.font = "22px sans-serif"; g.fillText("💨", x, groundY - y - 118); }
+          if (sim && sim.respawning) { g.font = "26px sans-serif"; g.fillText("💥", x, groundY - y - 118); }
+          g.font = "bold 13px sans-serif"; g.textAlign = "center";
+          g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(x - 34, groundY - y - 142, 68, 17);
+          g.fillStyle = "#fff"; g.fillText(raceSeatName(s).slice(0, 10), x, groundY - y - 129);
+        });
+        // Jungle boulder rolling behind me.
+        if (map.twist === "boulder" && me) {
+          var bx2 = 200 + (me.boulderDist - myDist) * PX;
+          if (bx2 > -60 && bx2 < W + 60) {
+            g.fillStyle = "#6b6b6b"; g.beginPath(); g.arc(bx2, groundY - 26, 26, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "#4a4a4a"; g.beginPath(); g.arc(bx2 - 8, groundY - 32, 8, 0, Math.PI * 2); g.fill();
+          }
+        }
+      }
+      // HUD bits that change every tick, updated by id — the race
+      // root is NOT rebuilt here, so the canvas and the player's
+      // scroll position survive.
+      function raceUpdateHud() {
+        if (!raceState || !raceRoom) return;
+        var bar = null;
+        try { bar = document.getElementById("race-bar"); } catch (e) {}
+        if (bar && raceLocal) {
+          var rows = bar.querySelectorAll("[data-race-dot]");
+          for (var i = 0; i < rows.length; i++) {
+            var seat = rows[i].getAttribute("data-race-dot");
+            var rm = raceRoom[seat];
+            var d = 0;
+            if (seat === raceState.role && raceLocal) d = raceLocal.dist;
+            else if (raceState.role === "host" && raceBots[seat]) d = raceBots[seat].dist;
+            else if (rm) d = rm.dist || 0;
+            rows[i].style.left = Math.min(100, Math.max(0, d / RACE_DIST * 100)) + "%";
+          }
+          var me = document.getElementById("race-me-dist");
+          if (me) me.textContent = Math.floor(raceLocal.dist) + "m / " + RACE_DIST + "m";
+          var cd = document.getElementById("race-ability-btn");
+          if (cd && raceLocal) {
+            var left = Math.max(0, Math.ceil((raceLocal.abilityReadyAt - raceNow()) / 1000));
+            cd.textContent = (raceState.myAbility ? RACE_ABILITIES[raceState.myAbility].icon + " " + RACE_ABILITIES[raceState.myAbility].label : "Ability") + (left > 0 ? " (" + left + "s)" : " ✓");
+            cd.disabled = left > 0 || !raceState.myAbility;
+          }
+          var it = document.getElementById("race-item-btn");
+          if (it && raceLocal) {
+            it.textContent = raceLocal.item ? RACE_ITEMS[raceLocal.item].icon + " " + RACE_ITEMS[raceLocal.item].label : "🎁 No item";
+            it.disabled = !raceLocal.item;
+          }
+        }
+      }
+      // ---- Screens. renderRace rebuilds #race-root on phase changes
+      // and lobby updates — but NEVER during a race (the canvas and
+      // the player's scroll position survive; the HUD updates by id).
+      // Scroll is preserved on every rebuild, same discipline as the
+      // RPS picker fix: save scrollTop, rebuild, put it back
+      // instantly (no smooth scroll fighting the finger). ----
+      function raceScreenKey() {
+        if (!raceState || !raceRoom) return raceState ? raceState.phase : "";
+        if (raceState.phase === "rrace" || raceState.phase === "rcount") return raceState.phase;
+        if (raceState.phase === "rlobby") {
+          var k = "rlobby";
+          RACE_SEATS.forEach(function (s) {
+            var seat = raceRoom[s];
+            k += "|" + (seat ? (seat.name || "?") + "," + (seat.wrestler || "") + "," + (seat.ability || "") + "," + (seat.ready ? "r" : "-") + "," + (seat.emo || "") : "-");
+          });
+          return k + "|pick" + (raceState.pickOpen ? "1" : "0") + "|note" + (raceState.copyNote || "");
+        }
+        if (raceState.phase === "rover") {
+          var k2 = "rover";
+          RACE_SEATS.forEach(function (s) {
+            var seat = raceRoom[s];
+            k2 += "|" + (seat ? (seat.place || 0) + "," + (seat.finished ? "f" : seat.eliminated ? "e" : "-") : "-");
+          });
+          return k2;
+        }
+        return raceState.phase + "|" + (raceState.error || "") + "|" + (raceState.copyNote || "");
+      }
+      var raceLastKey = "";
+      function raceStandings() {
+        var out = [];
+        if (!raceRoom) return out;
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom[s];
+          if (!seat) return;
+          out.push({ seat: s, name: raceSeatName(s), wrestler: seat.wrestler, place: seat.place || 0, finished: !!seat.finished, eliminated: !!seat.eliminated, team: seat.team || null, bot: !!seat.bot });
+        });
+        out.sort(function (a, b) {
+          if (a.finished && b.finished) return (a.place || 99) - (b.place || 99);
+          if (a.finished) return -1;
+          if (b.finished) return 1;
+          return 0;
+        });
+        return out;
+      }
+      function raceEmojiHtml(seat) {
+        if (!raceRoom || !raceRoom[seat]) return "";
+        var s = raceRoom[seat];
+        if (!s.emo || !s.emoAt) return "";
+        if (raceNow() - s.emoAt > RACE_EMOJI_MS) return "";
+        return '<span class="race-emo-big" aria-hidden="true">' + s.emo + "</span>";
+      }
+      function raceEmojiPickerHtml() {
+        return '<div class="race-emo-row" role="group" aria-label="Send a reaction">' +
+          RACE_EMOJIS.map(function (e) { return '<button type="button" class="race-emo-btn" data-race-emo="' + e + '">' + e + "</button>"; }).join("") +
+          "</div>";
+      }
+      function renderRace() {
+        if (!raceState || !raceRoot) return;
+        var key = raceScreenKey();
+        // During the race the root is NOT rebuilt — the canvas, the
+        // progress bar, and the player's scroll position all survive.
+        if ((raceState.phase === "rrace" || raceState.phase === "rcount") && key === raceLastKey && raceRoot.innerHTML) {
+          raceUpdateHud();
+          return;
+        }
+        raceLastKey = key;
+        // Scroll discipline: remember where the player was, rebuild,
+        // put it back instantly. The lobby, setup, and podium all
+        // scroll if they need to — nothing ever snaps back to the top
+        // on its own, and no rebuild fights the finger.
+        var savedTop = raceRoot.scrollTop || 0;
+        var savedGridTop = 0;
+        var oldGrid = null;
+        try { oldGrid = raceRoot.querySelector(".rps-grid"); } catch (e) {}
+        if (oldGrid) savedGridTop = oldGrid.scrollTop || 0;
+        var html = "";
+        if (raceState.phase === "rnoconfig") {
+          html =
+            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<h2 class="rps-title">Online isn\'t set up yet</h2>' +
+            '<p class="rps-note">Racing needs a free Firebase project hooked up first — the game itself plays exactly as before until then. Coming soon!</p>' +
+            '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
+        } else if (raceState.phase === "rhome") {
+          html =
+            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<h2 class="rps-title">Race friends</h2>' +
+            '<p class="rps-note">2000m, up to 4 racers, first across the line wins. Throw stuff, drop stuff, pick an ability — bots fill any empty spots.</p>' +
+            (onMyName()
+              ? '<p class="rps-note">Playing as <b>' + onEsc(onMyName()) + '</b> — change it in MORE.</p>'
+              : '<p class="rps-note">What should friends call you?</p>' +
+                '<input id="on-name-input-race" class="on-name-field" type="text" maxlength="16" autocomplete="off" placeholder="Dlow" value="' + onEsc(moreState.nameDraft || "Dlow") + '" />' +
+                '<p class="on-err">' + (moreState.nameErr || "") + '</p>' +
+                '<button type="button" class="big-btn" data-race-save-name="1">Save name</button>') +
+            '<div class="rps-format-list">' +
+              '<button type="button" class="mode-btn mode-rps" data-race-setup="1"><span class="mode-main">➕ Create Race</span><span class="mode-sub">Pick a mode and a map, get a code</span></button>' +
+              '<button type="button" class="mode-btn mode-rps" data-race-join="1"><span class="mode-main">🔑 Join Race</span><span class="mode-sub">Type in your friend\'s code</span></button>' +
+            "</div>" +
+            '<p class="on-err">' + (raceState.error || "") + "</p>" +
+            (onLastRoomCode() ? '<p class="on-last-room">Last invite: <b>' + onLastRoomCode() + '</b> <button type="button" class="on-invite-btn" data-race-copy-last="1">🔗 Copy link</button></p><p class="on-copy-note">' + (raceState.copyNote || "") + "</p>" : "") +
+            '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
+        } else if (raceState.phase === "rsetup") {
+          html =
+            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<h2 class="rps-title">Set up the race</h2>' +
+            '<p class="rps-note">Pick a mode, then a map. 2000m, no coins — first across wins.</p>' +
+            '<p class="rps-note"><b>Mode</b></p><div class="rps-format-list">' +
+            Object.keys(RACE_MODES).map(function (m) {
+              return '<button type="button" class="mode-btn mode-rps' + (raceState.mode === m ? " on-voted" : "") + '" data-race-mode="' + m + '"><span class="mode-main">' + (raceState.mode === m ? "✓ " : "") + RACE_MODES[m].label + '</span><span class="mode-sub">' + RACE_MODES[m].sub + "</span></button>";
+            }).join("") + "</div>" +
+            '<p class="rps-note"><b>Map</b></p><div class="race-map-grid">' +
+            RACE_MAPS.map(function (mp) {
+              return '<button type="button" class="race-map-btn' + (raceState.map === mp.id ? " on-voted" : "") + '" data-race-map="' + mp.id + '"><span class="race-map-name">' + (raceState.map === mp.id ? "✓ " : "") + mp.name + '</span><span class="race-map-sub">' + mp.sub + "</span></button>";
+            }).join("") + "</div>" +
+            (raceState.map === "moon"
+              ? '<p class="rps-note"><b>🌙 Low Gravity</b> — floaty jumps, drifting throws.</p><div class="rps-format-list"><button type="button" class="mode-btn mode-rps' + (raceState.lowGrav ? " on-voted" : "") + '" data-race-lowgrav="1"><span class="mode-main">' + (raceState.lowGrav ? "✓ Low Gravity: ON" : "Low Gravity: OFF") + '</span><span class="mode-sub">' + (raceState.lowGrav ? "Float higher, longer — throws drift" : "Moon plays like a regular map") + "</span></button></div>"
+              : "") +
+            '<button type="button" class="big-btn" data-race-create="1">➕ Create Room</button>' +
+            '<button type="button" class="ghost-btn" data-race-back-home="1">← Back</button>';
+        } else if (raceState.phase === "rcreating") {
+          html =
+            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<h2 class="rps-title">Making your race…</h2>' +
+            '<p class="on-wait">⏳ One moment…</p>' +
+            '<button type="button" class="ghost-btn" data-race-cancel-create="1">✕ Cancel</button>';
+        } else if (raceState.phase === "rjoin") {
+          html =
+            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<h2 class="rps-title">Join a race</h2>' +
+            '<p class="rps-note">Type the 4-letter code your friend sent you.</p>' +
+            '<input id="race-code-input" class="on-code-input" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="' + (raceState.joinCode || "") + '" />' +
+            '<p class="on-err">' + (raceState.error || "") + "</p>" +
+            '<button type="button" class="big-btn" data-race-do-join="1">Join Race</button>' +
+            '<button type="button" class="ghost-btn" data-race-back-home="1">← Back</button>';
+        } else if (raceState.phase === "rjoining") {
+          html =
+            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<h2 class="rps-title">Joining…</h2>' +
+            '<p class="on-wait">⏳ One moment…</p>' +
+            '<button type="button" class="ghost-btn" data-race-cancel-join="1">✕ Cancel</button>';
+        } else if (raceState.phase === "rlobby") {
+          html = raceLobbyHtml();
+        } else if (raceState.phase === "rcount") {
+          var cdLeft = raceRoom && raceRoom.countdownAt ? Math.max(0, raceRoom.countdownAt - raceNow()) : 0;
+          var cdNum = cdLeft > 2000 ? "3" : cdLeft > 1000 ? "2" : cdLeft > 0 ? "1" : "GO!";
+          html =
+            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<h2 class="rps-title">' + onEsc(raceMapById(raceState.map).name) + " — 2000m</h2>" +
+            '<p class="rps-note">Everyone starts together — get ready…</p>' +
+            '<p class="race-count" id="race-count-num">' + cdNum + "</p>" +
+            '<p class="rps-note">🏁 ' + raceRacersLine() + "</p>" +
+            '<button type="button" class="ghost-btn" data-race-leave="1">✕ Leave</button>';
+        } else if (raceState.phase === "rrace") {
+          html = raceRaceHtml();
+        } else if (raceState.phase === "rover") {
+          html = raceOverHtml();
+        } else if (raceState.phase === "rgone") {
+          var goneMsg = raceState.goneReason === "closed"
+            ? "That race closed — the host left."
+            : raceState.goneReason === "full"
+            ? "That race is already full — ask your friend for a new code."
+            : "You left the race.";
+          html =
+            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<h2 class="rps-title">Race over</h2>' +
+            '<p class="rps-note">' + goneMsg + "</p>" +
+            '<button type="button" class="big-btn" data-race-play-again="1">↻ Race Again</button>' +
+            '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
+        }
+        raceRoot.innerHTML = html;
+        // Wire whatever this render produced.
+        raceRoot.querySelectorAll("[data-race-menu]").forEach(function (b) { b.addEventListener("click", raceLeave); });
+        raceRoot.querySelectorAll("[data-race-setup]").forEach(function (b) { b.addEventListener("click", function () { raceState.phase = "rsetup"; renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-join]").forEach(function (b) { b.addEventListener("click", function () { raceState.phase = "rjoin"; raceState.error = ""; renderRace(); var inp = document.getElementById("race-code-input"); if (inp) inp.focus(); }); });
+        raceRoot.querySelectorAll("[data-race-back-home]").forEach(function (b) { b.addEventListener("click", function () { raceState.phase = "rhome"; raceState.error = ""; renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-mode]").forEach(function (b) { b.addEventListener("click", function () { raceState.mode = b.getAttribute("data-race-mode"); renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-map]").forEach(function (b) { b.addEventListener("click", function () { raceState.map = b.getAttribute("data-race-map"); renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-lowgrav]").forEach(function (b) { b.addEventListener("click", function () { raceState.lowGrav = !raceState.lowGrav; renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-create]").forEach(function (b) { b.addEventListener("click", raceCreateRoom); });
+        raceRoot.querySelectorAll("[data-race-do-join]").forEach(function (b) { b.addEventListener("click", function () { var inp = document.getElementById("race-code-input"); raceJoinRoom(inp ? inp.value : ""); }); });
+        var rcodeInp = document.getElementById("race-code-input");
+        if (rcodeInp) {
+          rcodeInp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); raceJoinRoom(rcodeInp.value); } });
+          rcodeInp.addEventListener("input", function () { if (raceState) raceState.joinCode = rcodeInp.value; });
+        }
+        raceRoot.querySelectorAll("[data-race-cancel-create]").forEach(function (b) { b.addEventListener("click", function () { if (!raceState) return; raceState.phase = "rhome"; raceState.error = ""; renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-cancel-join]").forEach(function (b) { b.addEventListener("click", function () { if (!raceState) return; raceState.phase = "rjoin"; raceState.error = ""; renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-copy-last]").forEach(function (b) { b.addEventListener("click", function () { var c = onLastRoomCode(); var base = window.location.href.split("#")[0].split("?")[0]; raceCopyText(base + "?race=" + c, "Link copied — send it to your friend!"); }); });
+        raceRoot.querySelectorAll("[data-race-save-name]").forEach(function (b) { b.addEventListener("click", function () { onSaveMyName(function () { renderRace(); }, raceRoot.querySelector("#on-name-input-race")); }); });
+        var rnameInp = raceRoot.querySelector("#on-name-input-race");
+        if (rnameInp) rnameInp.addEventListener("input", function () { moreState.nameDraft = rnameInp.value; });
+        raceRoot.querySelectorAll("[data-race-leave]").forEach(function (b) { b.addEventListener("click", raceLeave); });
+        raceRoot.querySelectorAll("[data-race-play-again]").forEach(function (b) { b.addEventListener("click", function () { if (!raceState) return; raceState.phase = "rhome"; raceState.error = ""; raceState.goneReason = ""; renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-invite]").forEach(function (b) { b.addEventListener("click", raceInviteFriend); });
+        raceRoot.querySelectorAll("[data-race-copy-link]").forEach(function (b) { b.addEventListener("click", function () { raceCopyText(raceRoomLink(), "Link copied — send it to your friend!"); }); });
+        raceRoot.querySelectorAll("[data-race-copy-code]").forEach(function (b) { b.addEventListener("click", function () { raceCopyText(raceState ? raceState.code : "", "Code copied!"); }); });
+        raceRoot.querySelectorAll("[data-race-add-bot]").forEach(function (b) { b.addEventListener("click", raceAddBot); });
+        raceRoot.querySelectorAll("[data-race-remove-bot]").forEach(function (b) { b.addEventListener("click", function () { raceRemoveBot(b.getAttribute("data-race-remove-bot")); }); });
+        raceRoot.querySelectorAll("[data-race-pick-open]").forEach(function (b) { b.addEventListener("click", function () { raceState.pickOpen = true; renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-pick]").forEach(function (b) { b.addEventListener("click", function () { racePickWrestler(b.getAttribute("data-race-pick")); }); });
+        raceRoot.querySelectorAll("[data-race-ability]").forEach(function (b) { b.addEventListener("click", function () { racePickAbility(b.getAttribute("data-race-ability")); }); });
+        raceRoot.querySelectorAll("[data-race-ready]").forEach(function (b) { b.addEventListener("click", raceToggleReady); });
+        raceRoot.querySelectorAll("[data-race-start]").forEach(function (b) { b.addEventListener("click", raceStartRace); });
+        raceRoot.querySelectorAll("[data-race-emo]").forEach(function (b) { b.addEventListener("click", function () { raceSendEmoji(b.getAttribute("data-race-emo")); }); });
+        raceRoot.querySelectorAll("[data-race-again]").forEach(function (b) { b.addEventListener("click", raceAgain); });
+        // Race controls: jump / slide / item / ability. Jump is
+        // hold-aware — holding it climbs a cage.
+        var jb = document.getElementById("race-jump-btn");
+        if (jb) {
+          jb.addEventListener("pointerdown", function (e) { e.preventDefault(); raceState.jumpQueued = true; raceState.holdingJump = true; });
+          jb.addEventListener("pointerup", function () { raceState.holdingJump = false; });
+          jb.addEventListener("pointerleave", function () { raceState.holdingJump = false; });
+        }
+        var sb = document.getElementById("race-slide-btn");
+        if (sb) sb.addEventListener("pointerdown", function (e) { e.preventDefault(); raceState.slideQueued = true; });
+        var ib = document.getElementById("race-item-btn");
+        if (ib) ib.addEventListener("click", raceUseItem);
+        var ab2 = document.getElementById("race-ability-btn");
+        if (ab2) ab2.addEventListener("click", raceUseAbility);
+        // Canvas touch: tap = jump, swipe down = slide. Scoped to
+        // the canvas only — menu screens keep their own scrolling.
+        var cv = null;
+        try { cv = document.getElementById("race-canvas"); } catch (e) {}
+        if (cv && cv.addEventListener) {
+          var touchY = null;
+          cv.addEventListener("touchstart", function (e) { raceState.jumpQueued = true; raceState.holdingJump = true; if (e.touches && e.touches[0]) touchY = e.touches[0].clientY; });
+          cv.addEventListener("touchmove", function (e) {
+            if (touchY === null || !e.touches || !e.touches[0]) return;
+            if (e.touches[0].clientY - touchY > 30) { raceState.slideQueued = true; touchY = null; }
+          });
+          cv.addEventListener("touchend", function () { raceState.holdingJump = false; touchY = null; });
+        }
+        // Put the scroll back where the player left it — instantly,
+        // never smooth, so it can't fight the finger.
+        try {
+          raceRoot.style.scrollBehavior = "auto";
+          raceRoot.scrollTop = savedTop;
+          raceRoot.style.scrollBehavior = "";
+          if (savedGridTop) {
+            var newGrid = raceRoot.querySelector(".rps-grid");
+            if (newGrid) { newGrid.style.scrollBehavior = "auto"; newGrid.scrollTop = savedGridTop; newGrid.style.scrollBehavior = ""; }
+          }
+        } catch (e) {}
+        if (raceState.phase === "rrace" || raceState.phase === "rcount") { raceUpdateHud(); raceStartLoop(); }
+      }
+      function raceRacersLine() {
+        if (!raceRoom) return "";
+        var names = [];
+        RACE_SEATS.forEach(function (s) { if (raceRoom[s]) names.push(onEsc(raceSeatName(s))); });
+        return names.join(" · ");
+      }
+      function raceLobbyHtml() {
+        var mode = raceRoom ? (raceRoom.mode || "ffa") : "ffa";
+        var map = raceMapById(raceState.map);
+        var canStart = raceCanStart();
+        var h = "";
+        h +=
+          '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+          '<h2 class="rps-title">' + RACE_MODES[mode].label + " — " + onEsc(map.name) + "</h2>" +
+          '<p class="rps-note">2000m · ' + (raceRoom ? raceRacersCount() : 0) + " of " + (raceRoom ? (raceRoom.maxRacers || 4) : 4) + " racers · first across wins</p>" +
+          (raceState.map === "moon" ? '<p class="rps-note">🌙 Low Gravity: ' + ((raceRoom && typeof raceRoom.lowGrav !== "undefined" ? raceRoom.lowGrav : raceState.lowGrav) ? "ON" : "OFF") + "</p>" : "");
+        if (raceState.role === "host") {
+          h +=
+            '<div class="on-room-code">' + raceState.code + "</div>" +
+            '<p class="rps-note">Send this code to your friends — they tap Chaos in the Alley, then Join Race, and type it in.</p>' +
+            '<div class="on-invite-row">' +
+              '<button type="button" class="on-invite-btn" data-race-invite="1">📤 Invite</button>' +
+              '<button type="button" class="on-invite-btn" data-race-copy-link="1">🔗 Copy link</button>' +
+              '<button type="button" class="on-invite-btn" data-race-copy-code="1">🔢 Copy code</button>' +
+            "</div>" +
+            '<p class="on-copy-note">' + (raceState.copyNote || "") + "</p>";
+        } else {
+          h += '<p class="rps-note">Room <b>' + raceState.code + '</b> — ' + onEsc(raceMapById(raceState.map).name) + ", " + RACE_MODES[mode].label + ".</p>";
+        }
+        // Racers: name, wrestler, ability, ready state, fresh emoji.
+        h += '<div class="race-lobby-list">';
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom ? raceRoom[s] : null;
+          if (!seat) return;
+          var w = seat.wrestler ? rpsWrestler(seat.wrestler) : null;
+          var isMe = s === raceState.role;
+          h += '<div class="race-lobby-row' + (seat.bot ? " race-bot-row" : "") + '">' +
+            raceEmojiHtml(s) +
+            (w ? '<img class="race-lobby-img" src="' + w.src + '" alt="' + w.name + '" />' : '<span class="race-lobby-noimg">?</span>') +
+            '<span class="race-lobby-main"><span class="race-lobby-name">' + onEsc(raceSeatName(s)) + (isMe ? " (you)" : "") + (seat.bot ? " 🤖" : "") + "</span>" +
+            '<span class="race-lobby-sub">' + (w ? w.name : "No wrestler yet") + (seat.ability ? " · " + RACE_ABILITIES[seat.ability].label : " · No ability yet") + (seat.team ? (seat.team === "red" ? " · 🔴 Red" : " · 🔵 Blue") : "") + "</span></span>" +
+            '<span class="race-ready">' + (seat.ready ? "✓ Ready" : "…not ready") + "</span>" +
+            (seat.bot && raceState.role === "host" ? '<button type="button" class="on-invite-btn on-friend-x" data-race-remove-bot="' + s + '" aria-label="Remove bot">✕</button>' : "") +
+            "</div>";
+        });
+        h += "</div>";
+        // My controls: wrestler picker, ability picker, ready, emoji.
+        var me = raceRoom ? raceRoom[raceState.role] : null;
+        if (raceState.pickOpen) {
+          h += '<p class="rps-note"><b>Pick your wrestler</b> — every wrestler is open in a race, owned or not.</p><div class="rps-grid">';
+          rpsRoster().forEach(function (w) {
+            var nick = "", main = w.name;
+            if (w.name.charAt(0) === '"') {
+              var close = w.name.indexOf('"', 1);
+              if (close > 0) { nick = w.name.slice(0, close + 1); main = w.name.slice(close + 1).trim(); }
+            }
+            h += '<button type="button" class="rps-tile" data-race-pick="' + w.id + '">' +
+              '<img src="' + w.src + '" alt="' + w.name + '" />' +
+              (nick ? '<span class="rps-tile-nick">' + nick + "</span>" : "") +
+              '<span class="rps-tile-name">' + main + "</span></button>";
+          });
+          h += '</div><p class="rps-scroll-hint" aria-hidden="true">⇅ SWIPE — FULL ROSTER</p>';
+        } else {
+          h += '<button type="button" class="big-btn" data-race-pick-open="1">' + (me && me.wrestler ? "🎭 Change Wrestler" : "🎭 Pick Wrestler") + "</button>";
+        }
+        h += '<p class="rps-note"><b>Your ability</b> — pick one, it reloads after every use.</p><div class="rps-format-list">';
+        Object.keys(RACE_ABILITIES).forEach(function (ab) {
+          h += '<button type="button" class="mode-btn mode-rps' + (raceState.myAbility === ab ? " on-voted" : "") + '" data-race-ability="' + ab + '"><span class="mode-main">' + (raceState.myAbility === ab ? "✓ " : "") + RACE_ABILITIES[ab].icon + " " + RACE_ABILITIES[ab].label + '</span><span class="mode-sub">' + RACE_ABILITIES[ab].sub + "</span></button>";
+        });
+        h += "</div>";
+        h += '<button type="button" class="big-btn' + (me && me.ready ? " on-voted" : "") + '" data-race-ready="1">' + (me && me.ready ? "✓ Ready!" : "👍 Ready") + "</button>";
+        h += '<p class="rps-note">Reactions — no chat, no voice, just vibes:</p>' + raceEmojiPickerHtml();
+        if (raceState.role === "host") {
+          h += '<button type="button" class="ghost-btn" data-race-add-bot="1">🤖 + Add Bot</button>';
+          h += '<button type="button" class="big-btn" data-race-start="1"' + (canStart.ok ? "" : " disabled") + '>🏁 Start Race</button>';
+          if (!canStart.ok) h += '<p class="on-err">' + canStart.why + "</p>";
+        } else {
+          h += '<p class="on-wait">⏳ Waiting for the host to start…</p>';
+        }
+        h += '<button type="button" class="ghost-btn" data-race-leave="1">✕ Leave</button>';
+        return h;
+      }
+      function raceRacersCount() {
+        if (!raceRoom) return 0;
+        var n = 0;
+        RACE_SEATS.forEach(function (s) { if (raceRoom[s]) n++; });
+        return n;
+      }
+      function raceRaceHtml() {
+        var map = raceMapById(raceState.map);
+        var h = "";
+        h += '<p class="rps-kicker">🏁 ' + onEsc(map.name) + " — 2000m</p>";
+        h += '<div class="race-bar" id="race-bar">';
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom ? raceRoom[s] : null;
+          if (!seat) return;
+          var st = "";
+          if (seat.finished) st = " · 🏁 " + (seat.place || "?") + (seat.place === 1 ? "st" : seat.place === 2 ? "nd" : seat.place === 3 ? "rd" : "th");
+          else if (seat.eliminated) st = " · 💀 DNF";
+          h += '<div class="race-bar-row"><span class="race-bar-name">' + onEsc(raceSeatName(s)) + st + '</span><span class="race-bar-track"><span class="race-bar-dot" data-race-dot="' + s + '"></span></span></div>';
+        });
+        h += '</div>';
+        h += '<p class="race-me-line"><span id="race-me-dist">0m / 2000m</span></p>';
+        h += '<canvas id="race-canvas" width="960" height="540" aria-label="Race track"></canvas>';
+        h += '<div class="race-controls">' +
+          '<button type="button" class="race-btn" id="race-jump-btn">⬆️ JUMP</button>' +
+          '<button type="button" class="race-btn" id="race-slide-btn">⬇️ SLIDE</button>' +
+          '<button type="button" class="race-btn" id="race-item-btn" disabled>🎁 No item</button>' +
+          '<button type="button" class="race-btn" id="race-ability-btn" disabled>Ability</button>' +
+          "</div>";
+        h += '<p class="rps-note">Tap the track to jump · swipe down to slide · I = item · A = ability</p>';
+        h += '<button type="button" class="ghost-btn" data-race-leave="1">✕ Leave</button>';
+        return h;
+      }
+      // ---- Podium: 1st highest in the middle, 2nd and 3rd lower on
+      // the sides, 4th standing off in the background — never on the
+      // podium. The background matches the map just raced. Only the
+      // racers who actually finished appear on tiers — no empty tiers
+      // with missing names. Team mode shows the individual order with
+      // the winning team noted. ----
+      function raceOverHtml() {
+        var map = raceMapById(raceState.map);
+        var st = raceStandings();
+        var finishers = st.filter(function (r) { return r.finished; });
+        var dnfs = st.filter(function (r) { return !r.finished; });
+        var mode = raceRoom ? (raceRoom.mode || "ffa") : "ffa";
+        var h = "";
+        h += '<div class="race-podium" style="background:linear-gradient(180deg,' + map.sky + " 0%," + map.ground + ' 100%)">';
+        h += '<p class="rps-kicker">🏁 Chaos in the Alley</p>';
+        if (mode === "team" && raceRoom && raceRoom.winnerTeam) {
+          h += '<h2 class="rps-title">' + (raceRoom.winnerTeam === "red" ? "🔴 RED TEAM WINS!" : "🔵 BLUE TEAM WINS!") + "</h2>";
+        } else if (finishers.length) {
+          h += '<h2 class="rps-title">🏆 ' + onEsc(finishers[0].name) + " WINS!</h2>";
+        } else {
+          h += '<h2 class="rps-title">Race over</h2>';
+        }
+        h += '<p class="rps-note">' + onEsc(map.name) + " · 2000m · " + RACE_MODES[mode].label + "</p>";
+        var tier = function (r, cls, label) {
+          if (!r) return "";
+          var w = r.wrestler ? rpsWrestler(r.wrestler) : null;
+          return '<div class="race-tier ' + cls + '">' +
+            '<span class="race-tier-place">' + label + "</span>" +
+            (w ? '<img class="race-tier-img" src="' + w.src + '" alt="' + w.name + '" />' : "") +
+            (w ? onNameLines(w.name, false) : "") +
+            '<span class="race-tier-name">' + onEsc(r.name) + (r.team ? (r.team === "red" ? " 🔴" : " 🔵") : "") + "</span>" +
+            raceEmojiHtml(r.seat) +
+            "</div>";
+        };
+        var first = finishers[0] || null, second = finishers[1] || null, third = finishers[2] || null, fourth = finishers[3] || null;
+        h += '<div class="race-podium-tiers">';
+        h += tier(second, "second", "2nd");
+        h += tier(first, "first", "1st");
+        h += tier(third, "third", "3rd");
+        h += "</div>";
+        if (fourth) {
+          h += '<div class="race-podium-bg"><span class="race-tier-place">4th</span>' +
+            (function () { var w = fourth.wrestler ? rpsWrestler(fourth.wrestler) : null; return w ? '<img class="race-tier-img small" src="' + w.src + '" alt="' + w.name + '" />' : ""; })() +
+            '<span class="race-tier-name">' + onEsc(fourth.name) + (fourth.team ? (fourth.team === "red" ? " 🔴" : " 🔵") : "") + "</span>" +
+            raceEmojiHtml(fourth.seat) +
+            "</div>";
+        }
+        if (dnfs.length) {
+          h += '<p class="rps-note">Did not finish: ' + dnfs.map(function (r) { return onEsc(r.name); }).join(", ") + "</p>";
+        }
+        h += '<p class="rps-note">Reactions — no chat, no voice, just vibes:</p>' + raceEmojiPickerHtml();
+        if (raceState.role === "host") h += '<button type="button" class="big-btn" data-race-again="1">↻ Race Again</button>';
+        h += '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
+        h += "</div>";
+        return h;
+      }
+      // Keyboard for the race: Space/Up jump, Down slide, I item,
+      // A ability. Attached once, acts only while a race is running.
+      var raceKeysOn = false;
+      function raceAttachKeys() {
+        if (raceKeysOn || typeof document === "undefined" || !document.addEventListener) return;
+        raceKeysOn = true;
+        document.addEventListener("keydown", function (e) {
+          if (!raceState || raceState.phase !== "rrace") return;
+          if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); raceState.jumpQueued = true; raceState.holdingJump = true; }
+          else if (e.code === "ArrowDown") { e.preventDefault(); raceState.slideQueued = true; }
+          else if (e.code === "KeyI") raceUseItem();
+          else if (e.code === "KeyA") raceUseAbility();
+        });
+        document.addEventListener("keyup", function (e) {
+          if (!raceState) return;
+          if (e.code === "Space" || e.code === "ArrowUp") raceState.holdingJump = false;
+        });
       }
 
       /* ================= Level select ================= */
@@ -8965,6 +11583,15 @@
       // only when Join is tapped. Runs last, after all init.
       (function onDeepLink() {
         try {
+          var mr = (window.location.search || "").match(/[?&]race=([A-Za-z]{4})/);
+          if (mr) {
+            openRace();
+            raceState.phase = "rjoin";
+            raceState.joinCode = mr[1].toUpperCase();
+            onRememberRoom(raceState.joinCode);
+            renderRace();
+            return;
+          }
           var m = (window.location.search || "").match(/[?&]room=([A-Za-z]{4})/);
           if (!m) return;
           openOnlineRps();
