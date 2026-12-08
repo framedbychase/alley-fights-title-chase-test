@@ -10458,6 +10458,19 @@
         if (!pick) pick = roster[Math.floor(Math.random() * roster.length)];
         var abs = Object.keys(RACE_ABILITIES);
         var ab = abs[Math.floor(Math.random() * abs.length)];
+        // Round 18: a Steel Caged bot must be OBTAINABLE — 7 lobby
+        // re-rolls in live play produced no cage bot at all, so no
+        // rival fence ever appeared and "HOPPED IT!" could never be
+        // verified (the hop itself works in the harness). If no bot
+        // in the room has Steel Caged yet and this add fills an
+        // FFA/team lobby (maxRacers > 2), this bot IS the cage bot.
+        // Random draw otherwise; 1v1 stays fully random.
+        var hasCageBot = false, seatCount = 0;
+        RACE_SEATS.forEach(function (s) {
+          var st = raceRoom[s];
+          if (st) { seatCount++; if (st.ability === "cage") hasCageBot = true; }
+        });
+        if (!hasCageBot && (raceRoom.maxRacers || 4) > 2 && seatCount + 1 >= (raceRoom.maxRacers || 4)) ab = "cage";
         var seat = raceSeatBase();
         seat.bot = true;
         seat.name = raceBotDisplayName(pick.id);
@@ -11056,7 +11069,7 @@
           var t = aheadF || behindF;
           if (!t) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
-          raceShowToast("🔥 Flame Ball!");
+          raceShowToast("🔥 Flame Ball — at " + raceHitName(t).toUpperCase() + "!");
           // Round 13: the flight is a SHOW — min 3s on screen so the
           // thrower watches it fly, whatever the true closing time.
           var flF = Math.max(3000, Math.round(Math.abs(raceLiveDist(t) - raceLocal.dist) / (60 - 20) * 1000));
@@ -11073,7 +11086,7 @@
           var tgt = ahead || behind;
           if (!tgt) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
-          raceShowToast("💣 Grenade away!");
+          raceShowToast("💣 Grenade away — at " + raceHitName(tgt).toUpperCase() + "!");
           var flG = Math.max(3000, Math.round(Math.abs(raceLiveDist(tgt) - raceLocal.dist) / (60 - 20) * 1000));
           raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 60, effect: "grenade", target: tgt, dir: ahead ? 1 : -1, flightMs: flG });
         } else if (item === "banana") {
@@ -11113,7 +11126,11 @@
           var t2b = t2 ? null : raceNearestBehind();
           var tgt2 = t2 || t2b;
           raceLocal.item = null;
-          raceShowToast((RACE_ITEMS[item].icon || "🎯") + " " + (RACE_ITEMS[item].label || item) + "!");
+          // Round 18: name the target — an aimed/quick throw can
+          // re-target during the hold (or pick the nearest rival),
+          // and the hit toast alone does not say who it was aimed
+          // at, so a hit on a different rival reads as a miss.
+          raceShowToast((RACE_ITEMS[item].icon || "🎯") + " " + (RACE_ITEMS[item].label || item) + (tgt2 ? " — at " + raceHitName(tgt2).toUpperCase() + "!" : "!"));
           var sp = RACE_ITEMS[item].proj;
           if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.8);
           var pd = { weapon: item, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect, dir: t2 ? 1 : -1 };
@@ -11463,15 +11480,28 @@
         if (!raceState || !raceRoom || !raceLocal) return;
         var now = raceNow();
         raceWorldProjs.forEach(function (pj) {
-          if (!pj.target || !pj.flightMs || pj.landed) return;
-          if (pj.target === raceState.role) return;
+          if (!pj.flightMs || pj.landed) return;
           if (pj.effect === "banana" || pj.effect === "moonrock") return;
+          // Round 18: an aimed throw with NO lock had no target, so
+          // the old code skipped it entirely — it could never hit
+          // anyone. At flight end it lands where it was aimed: any
+          // bot standing within 4m of the landing spot takes the hit
+          // (the same 4m rule the sim path uses), toast and all.
+          if (!pj.target) {
+            if (!pj.aimed) return;
+            if (now < pj.firedAt + pj.flightMs) return;
+            var hitSeat = null;
+            RACE_SEATS.forEach(function (s) {
+              var b2 = raceBots[s];
+              if (b2 && !b2.finished && !b2.eliminated && !b2.respawning && Math.abs(b2.dist - (pj.landD || 0)) <= 4) hitSeat = s;
+            });
+            if (!hitSeat) { pj.landed = true; return; }
+            pj.target = hitSeat;
+          }
+          if (pj.target === raceState.role) return;
           if (now < pj.firedAt + pj.flightMs) return;
           var bot = raceBots[pj.target];
           if (!bot || bot.finished || bot.eliminated) { pj.landed = true; return; }
-          // Respawning: the hit window is still open — wait for the
-          // bot to land again (up to 1.5s past flight end), then
-          // give up rather than leak the proj.
           if (bot.respawning) {
             if (now > pj.firedAt + pj.flightMs + 1500) pj.landed = true;
             return;
@@ -12471,6 +12501,11 @@
           g.beginPath(); g.arc(endX, groundY, ringR, 0, Math.PI * 2); g.stroke();
           g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 2;
           g.beginPath(); g.arc(endX, groundY, ringR + 6, 0, Math.PI * 2); g.stroke();
+          // Round 18: label the landing distance so the flight's
+          // target is readable at a glance (same small gold style
+          // as the aim preview's "LOCKED ON" line).
+          var spanM = pj.aimed ? Math.round(Math.abs((pj.landD || 0) - (pj.fromDist || 0))) : (pj.target ? Math.round(Math.abs(raceLiveDist(pj.target) - (pj.fromDist || 0))) : 0);
+          if (spanM > 0) { g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText(spanM + "m", endX, groundY - ringR - 16); }
           g.restore();
           if (prog >= 1) {
             // Landed: a BIG burst at the ring for the 400ms tail —
