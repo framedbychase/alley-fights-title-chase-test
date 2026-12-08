@@ -921,6 +921,31 @@
         border-radius: 999px; border: 1px solid var(--panel-edge);
         background: #26262d; color: var(--muted); font-weight: 700; font-size: 0.85rem;
       }
+      /* ---------- Online RPS (Play Online) ---------- */
+      .on-room-code {
+        margin: 0.4rem 0 0; font-size: clamp(2.6rem, 14vw, 3.6rem); font-weight: 900;
+        letter-spacing: 0.35em; text-indent: 0.35em; color: var(--gold);
+        text-shadow: 0 3px 0 #7a4d00, 0 0 30px rgba(255, 215, 94, 0.5);
+      }
+      .on-code-input {
+        width: 11rem; max-width: 80vw; margin-top: 0.5rem; padding: 0.6rem 0.5rem;
+        text-align: center; font-size: 1.7rem; font-weight: 900; letter-spacing: 0.45em;
+        text-indent: 0.45em; text-transform: uppercase; color: var(--ink);
+        background: #17171d; border: 2px solid var(--gold); border-radius: 14px;
+      }
+      .on-code-input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 2px rgba(224, 35, 28, 0.5); }
+      .on-err { margin: 0.4rem 0 0; color: #ff6a55; font-weight: 800; font-size: 0.95rem; line-height: 1.35; min-height: 1.3em; max-width: 28rem; }
+      .on-wait { margin: 0.5rem 0 0; color: var(--gold); font-weight: 800; font-size: 1rem; }
+      /* Both parts of the name, every time — nickname on its own gold
+         line above the name. The block reserves the same fixed height on
+         both halves, so a long nickname can never push the layout or
+         clip a pick icon. */
+      .on-name { display: flex; flex-direction: column; align-items: center; min-height: 2.55em; justify-content: flex-start; }
+      .on-nick { min-height: 1.1em; font-size: 0.72rem; font-weight: 700; color: var(--gold); line-height: 1.2; overflow-wrap: break-word; }
+      .on-main { font-size: 1rem; font-weight: 800; line-height: 1.2; overflow-wrap: break-word; }
+      .on-name.big { min-height: 3.1em; }
+      .on-name.big .on-main { font-size: 1.2rem; }
+      .on-name.big .on-nick { font-size: 0.85rem; }
       .rps-winner-img { height: min(30dvh, 280px); width: auto; max-width: 82vw; object-fit: contain; display: block; filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 30px rgba(61, 220, 132, 0.45)); animation: sd-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
       .rps-winner-title {
         margin: 0.15rem 0 0; font-weight: 900; letter-spacing: 0.03em; line-height: 1.05;
@@ -928,6 +953,8 @@
         text-shadow: 0 3px 0 #0d4d2a, 0 0 30px rgba(61, 220, 132, 0.6);
         animation: sd-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 0.08s both;
       }
+      /* Online RPS: when your friend takes the match, the title goes red. */
+      .rps-winner-title.lost { color: #ff5252; text-shadow: 0 3px 0 #4a0503, 0 0 30px rgba(224, 35, 28, 0.6); }
       @media (prefers-reduced-motion: reduce) {
         .rps-chant.pop, .rps-winner-img, .rps-winner-title, .rps-pick-icon, .rps-reveal-img { animation: none !important; }
       }
@@ -1193,6 +1220,7 @@
         <button id="btn-endless" class="mode-btn mode-endless" type="button"><span class="mode-main">🏃 Endless Run</span><span class="mode-sub" id="endless-sub">🔒 Beat Level 1 to unlock</span></button>
         <button id="btn-gauntlet" class="mode-btn mode-gauntlet" type="button"><span class="mode-main">⚔️ Gauntlet Mode</span><span class="mode-sub" id="gauntlet-sub">Showdowns only — how many can you beat?</span></button>
         <button id="btn-rps2p" class="mode-btn mode-rps" type="button"><span class="mode-main">👥 2-Player RPS</span><span class="mode-sub">Two players, one phone — hidden picks, revealed at SHOOT!</span></button>
+        <button id="btn-rps-online" class="mode-btn mode-rps" type="button"><span class="mode-main">🌐 Play Online</span><span class="mode-sub">RPS vs a friend on another phone — share a room code!</span></button>
         <button id="btn-tagteam" class="mode-btn mode-tag" type="button"><span class="mode-main">👯 Tag Team</span><span class="mode-sub" id="tag-sub">🔒 Beat Level 5 to unlock</span></button>
         <button id="btn-rivals" class="mode-btn mode-rivals" type="button"><span class="mode-main">🔥 Rivals</span><span class="mode-sub" id="rivals-sub">Your grudge, records &amp; rematches</span></button>
         <button id="btn-defense" class="mode-btn mode-defense" type="button"><span class="mode-main">🏆 Defend the Title</span><span class="mode-sub" id="defense-sub">🔒 Win the belt on Level 20 to unlock</span></button>
@@ -7010,6 +7038,7 @@
         stopLoop();
         restoreTagEquip();
         rpsClearTimers();
+        onCleanupOnline();
         gameMode = "level";
         renderLevelSelect();
         showScreen("title");
@@ -7061,6 +7090,7 @@
         startRun();
       });
       document.getElementById("btn-rps2p").addEventListener("click", function () { openRps(); });
+      document.getElementById("btn-rps-online").addEventListener("click", function () { openOnlineRps(); });
       // The title-screen face of the two run modes: lock state for
       // Endless, and each mode's saved best under its name. Refreshed
       // with every renderLevelSelect (title load + every return home).
@@ -7804,6 +7834,583 @@
         rps2.revealed = false;
         rps2.note = "";
         renderRps();
+      }
+
+      /* ================= Online RPS (Play Online) =================
+         2-Player RPS against a friend on ANOTHER phone, over Firebase
+         Realtime Database (free tier). Flow: Create Room -> a short
+         4-letter code to send your friend -> friend taps Join Room and
+         types the code -> the host picks Best of 3 / Best of 7 -> both
+         pick any wrestler (RPS only: every wrestler is open, owned or
+         not, same as local 2-Player) -> both throw in secret, picks stay
+         hidden until BOTH are in, then the same ROCK... PAPER...
+         SCISSORS... SHOOT! reveal as local. Ties replay the round.
+         Rematch keeps the format; Change Wrestlers goes back through
+         the format menu. The host is the round manager: only the host
+         flips the chant flag, advances rounds and closes the match, so
+         two phones can never double-advance a round. Every other write
+         is idempotent (the same value from either phone), so a tap
+         landing twice is harmless.
+         SETUP — the parent pastes the real Firebase web config into
+         FIREBASE_CONFIG below (Firebase console -> project -> web app
+         -> Realtime Database). Until every field is filled in, the Play
+         Online button only shows "Online setup isn't finished yet" and
+         nothing else in the game changes. The Firebase SDK loads lazily
+         (only when Play Online is tapped), so a blocked CDN or being
+         offline can never break the rest of the game. */
+
+      // >>>>>>>>>>>> FIREBASE SETUP — PASTE YOUR PROJECT'S WEB CONFIG HERE <<<<<<<<<<
+      // Firebase console -> your project -> "Add app" (web) -> copy the
+      // firebaseConfig object -> paste the values below. Also create a
+      // Realtime Database in the console and set its rules to allow
+      // read/write under /rooms (test mode is fine to start).
+      // Until every value below is filled in, Play Online shows a plain
+      // "not finished yet" message and the game plays exactly as before.
+      var FIREBASE_CONFIG = {
+        apiKey: "",
+        authDomain: "",
+        databaseURL: "",
+        projectId: "",
+        storageBucket: "",
+        messagingSenderId: "",
+        appId: ""
+      };
+      var ON_FB_APP = "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js";
+      var ON_FB_DB = "https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js";
+      var ON_CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I / O, so codes can't be misread
+      var onrps = null;     // my screen state (phase, role, local flags)
+      var onRoom = null;    // latest room snapshot from Firebase (null = no room)
+      var onDb = null;      // firebase.database() once the SDK loads
+      var onRoomRef = null; // the room's database ref while listening
+      var onRoomCb = null;  // the listener, so it can be detached
+      var onTimers = [];
+      function onClearTimers() { for (var i = 0; i < onTimers.length; i++) clearTimeout(onTimers[i]); onTimers = []; }
+      function onLater(ms, fn) { onTimers.push(setTimeout(fn, ms)); }
+      function onReady() {
+        if (!FIREBASE_CONFIG) return false;
+        var keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId"];
+        for (var i = 0; i < keys.length; i++) {
+          var v = FIREBASE_CONFIG[keys[i]];
+          if (!v || typeof v !== "string" || v.indexOf("PASTE") === 0) return false;
+        }
+        return true;
+      }
+      function onLoadScript(src) {
+        return new Promise(function (resolve, reject) {
+          var s = document.createElement("script");
+          s.src = src; s.async = true;
+          var done = false;
+          var to = setTimeout(function () { if (!done) { done = true; reject(new Error("timeout")); } }, 15000);
+          s.onload = function () { if (!done) { done = true; clearTimeout(to); resolve(); } };
+          s.onerror = function () { if (!done) { done = true; clearTimeout(to); reject(new Error("load failed")); } };
+          document.head.appendChild(s);
+        });
+      }
+      function onEnsureFirebase(cb) {
+        if (onDb) { cb(onDb); return; }
+        if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length) {
+          try { onDb = firebase.database(); cb(onDb); return; } catch (e) { cb(null); return; }
+        }
+        onLoadScript(ON_FB_APP).then(function () { return onLoadScript(ON_FB_DB); }).then(function () {
+          try {
+            if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+            onDb = firebase.database();
+            cb(onDb);
+          } catch (e) { cb(null); }
+        }).catch(function () { cb(null); });
+      }
+      function onMakeCode() {
+        var c = "";
+        for (var i = 0; i < 4; i++) c += ON_CODE_LETTERS.charAt(Math.floor(Math.random() * ON_CODE_LETTERS.length));
+        return c;
+      }
+      function onRoomPath(code) { return "rooms/" + code; }
+      function onOtherRole() { return onrps && onrps.role === "host" ? "guest" : "host"; }
+      function onMe() { return onRoom && onrps ? onRoom[onrps.role] : null; }
+      function onOpp() { return onRoom && onrps ? onRoom[onOtherRole()] : null; }
+      function onMyWins() { var m = onMe(); return m ? (m.wins || 0) : 0; }
+      function onOppWins() { var o = onOpp(); return o ? (o.wins || 0) : 0; }
+      function onTarget() { return (onRoom && onRoom.target) || 2; }
+      // Split "Nickname" Name into two lines, same as the local picker
+      // tiles — nickname on its own gold line, name under it. Both parts
+      // always show, single quotes only (the roster is already
+      // normalized, so a doubled quote can never arrive here).
+      function onNameLines(name, big) {
+        var nick = "", main = name || "";
+        if (main.charAt(0) === '"') {
+          var close = main.indexOf('"', 1);
+          if (close > 0) { nick = main.slice(0, close + 1); main = main.slice(close + 1).trim(); }
+        }
+        return '<span class="on-name' + (big ? " big" : "") + '"><span class="on-nick">' + nick + '</span><span class="on-main">' + main + "</span></span>";
+      }
+      function openOnlineRps() {
+        onClearTimers();
+        onDetachRoom();
+        onrps = { phase: "home", role: null, code: "", error: "", goneReason: "", sawFriend: false, revealed: false, decided: false, chanting: false, chantKey: "", wroteKey: "", note: "" };
+        onRoom = null;
+        if (!onReady()) onrps.phase = "noconfig";
+        renderOnline();
+        showScreen("rps");
+      }
+      function onCreateRoom() {
+        if (!onReady()) { onrps.phase = "noconfig"; renderOnline(); return; }
+        onrps.phase = "creating"; onrps.error = ""; renderOnline();
+        onEnsureFirebase(function (db) {
+          if (!onrps || onrps.phase !== "creating") return;
+          if (!db) { onrps.phase = "home"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline(); return; }
+          var tries = 0;
+          (function tryCode() {
+            var code = onMakeCode();
+            db.ref(onRoomPath(code)).get().then(function (snap) {
+              if (snap.exists()) {
+                if (++tries < 5) { tryCode(); return; }
+                onrps.phase = "home"; onrps.error = "Couldn't make a room — try again."; renderOnline(); return;
+              }
+              onrps.role = "host"; onrps.code = code;
+              db.ref(onRoomPath(code)).set({
+                created: Date.now(), phase: "lobby", target: null, round: 1, chant: false,
+                host: { wrestler: null, pick: null, wins: 0, next: false, alive: true },
+                guest: null
+              }).then(function () {
+                try { db.ref(onRoomPath(code) + "/host").onDisconnect().update({ alive: false }); } catch (e) {}
+                onrps.phase = "lobby";
+                onAttachRoom(code);
+                renderOnline();
+              }).catch(function () {
+                onrps.phase = "home"; onrps.error = "Couldn't make a room — check your connection and try again."; renderOnline();
+              });
+            }).catch(function () {
+              onrps.phase = "home"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline();
+            });
+          })();
+        });
+      }
+      function onJoinRoom(code) {
+        code = (code || "").toUpperCase().replace(/[^A-Z]/g, "");
+        if (code.length !== 4) { onrps.error = "That code needs 4 letters — check it and try again."; renderOnline(); return; }
+        if (!onReady()) { onrps.phase = "noconfig"; renderOnline(); return; }
+        onrps.phase = "joining"; onrps.error = ""; renderOnline();
+        onEnsureFirebase(function (db) {
+          if (!onrps || onrps.phase !== "joining") return;
+          if (!db) { onrps.phase = "join"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline(); return; }
+          db.ref(onRoomPath(code)).get().then(function (snap) {
+            if (!snap.exists()) { onrps.phase = "join"; onrps.error = "Room not found — check the code and try again."; renderOnline(); return; }
+            // Claim the guest seat in one transaction, so two friends
+            // typing the same code at the same moment can't both get in.
+            db.ref(onRoomPath(code) + "/guest").transaction(function (cur) {
+              return cur ? undefined : { wrestler: null, pick: null, wins: 0, next: false, alive: true };
+            }, function (err, committed) {
+              if (err || !committed) { onrps.phase = "join"; onrps.error = "That room is already full — ask your friend for a new code."; renderOnline(); return; }
+              try { db.ref(onRoomPath(code) + "/guest").onDisconnect().update({ alive: false }); } catch (e) {}
+              onrps.role = "guest"; onrps.code = code; onrps.phase = "lobby";
+              onAttachRoom(code);
+              renderOnline();
+            });
+          }).catch(function () {
+            onrps.phase = "join"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline();
+          });
+        });
+      }
+      function onAttachRoom(code) {
+        onDetachRoom();
+        onRoomRef = onDb.ref(onRoomPath(code));
+        onRoomCb = function (snap) { onRoom = snap.val(); onRoomChanged(); };
+        onRoomRef.on("value", onRoomCb);
+      }
+      function onDetachRoom() {
+        if (onRoomRef && onRoomCb) { try { onRoomRef.off("value", onRoomCb); } catch (e) {} }
+        onRoomRef = null; onRoomCb = null;
+      }
+      function onCleanupOnline() {
+        onClearTimers();
+        onDetachRoom();
+        var code = onrps && onrps.code, role = onrps && onrps.role;
+        if (onDb && code) {
+          try {
+            if (role === "host") onDb.ref(onRoomPath(code)).remove();
+            else if (role === "guest") onDb.ref(onRoomPath(code) + "/guest").remove();
+          } catch (e) {}
+        }
+        onrps = null; onRoom = null;
+      }
+      function onLeaveOnline() { onCleanupOnline(); goToTitle(); }
+      // The room brain: runs on every snapshot from Firebase. The host
+      // drives the shared phase machine (lobby -> format -> pick ->
+      // battle -> over); only the host writes those, so the two phones
+      // can never fight over them. The winner screen ("over") is left
+      // alone if a friend leaves after the match — the result stands.
+      function onRoomChanged() {
+        if (!onrps || !onRoomRef) return;
+        // The room is gone (the host left and removed it).
+        if (!onRoom) {
+          if (onrps.phase === "lobby" || onrps.phase === "format" || onrps.phase === "pick" || onrps.phase === "battle") {
+            onrps.phase = "gone"; onrps.goneReason = "closed";
+          }
+          renderOnline(); return;
+        }
+        var opp = onOpp();
+        if (opp) onrps.sawFriend = true;
+        // My friend left mid-match: their seat is empty or flagged gone.
+        // (sawFriend keeps the host's empty lobby from reading as a
+        // friend who left — nobody has joined yet.)
+        if (onrps.sawFriend && onrps.phase !== "gone" && onrps.phase !== "over" && onrps.phase !== "home" && onrps.phase !== "noconfig" && (!opp || opp.alive === false)) {
+          onrps.phase = "gone"; onrps.goneReason = "left";
+          renderOnline(); return;
+        }
+        if (onrps.role === "host") {
+          if (onRoom.phase === "lobby" && onRoom.guest) {
+            onRoomRef.update({ phase: "format" });
+          } else if (onRoom.phase === "format" && onRoom.target) {
+            onRoomRef.update({ phase: "pick" });
+          } else if (onRoom.phase === "pick" && onRoom.host && onRoom.host.wrestler && onRoom.guest && onRoom.guest.wrestler) {
+            onRoomRef.update({ phase: "battle" });
+          } else if (onRoom.phase === "battle" && onRoom.host && onRoom.host.pick && onRoom.guest && onRoom.guest.pick && !onRoom.chant) {
+            onRoomRef.update({ chant: true });
+          } else if (onRoom.phase === "battle" && onRoom.chant && onRoom.host && onRoom.host.next && onRoom.guest && onRoom.guest.next) {
+            onRoomRef.update({ round: (onRoom.round || 1) + 1, chant: false, "host/pick": null, "guest/pick": null, "host/next": false, "guest/next": false });
+          }
+        }
+        // A fresh round started (picks cleared, chant off): reset the
+        // local reveal guards so the next round can chant again.
+        if (onRoom.phase === "battle" && !onRoom.chant && onRoom.host && !onRoom.host.pick && onRoom.guest && !onRoom.guest.pick && onrps.revealed) {
+          onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = "";
+        }
+        // Keep my screen on the room's phase (the host writes it).
+        if (onRoom.phase && onrps.phase !== onRoom.phase && (onRoom.phase === "format" || onRoom.phase === "pick" || onRoom.phase === "battle" || onRoom.phase === "over")) {
+          onrps.phase = onRoom.phase;
+          if (onRoom.phase !== "battle") { onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; }
+        }
+        // Both picks are in and the host flipped the chant: run the same
+        // countdown on both phones, then score the round.
+        var startedChant = false;
+        if (onRoom.phase === "battle" && onRoom.chant && !onrps.revealed && !onrps.chanting) {
+          var ck = (onRoom.round || 1) + ":" + (onRoom.host && onRoom.host.pick) + ":" + (onRoom.guest && onRoom.guest.pick);
+          if (onrps.chantKey !== ck) {
+            onrps.chantKey = ck;
+            onRunChant();
+            startedChant = true;
+          }
+        }
+        // onRunChant already rendered; a second render here would wipe
+        // the chant element it just built.
+        if (!startedChant) renderOnline();
+      }
+      function onRunChant() {
+        onrps.chanting = true;
+        renderOnline();
+        var step = (REDUCED_MOTION && REDUCED_MOTION.matches) ? 70 : 470;
+        CHANT_WORDS.forEach(function (word, i) {
+          onLater(step * i, function () {
+            var el = document.getElementById("on-chant");
+            if (!el) return;
+            el.textContent = word;
+            el.classList.toggle("shoot", i === CHANT_WORDS.length - 1);
+            el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+          });
+        });
+        onLater(step * CHANT_WORDS.length, function () {
+          onrps.chanting = false;
+          if (!onrps || onrps.phase !== "battle" || !onRoom) return;
+          onRevealRound();
+        });
+      }
+      function onRevealRound() {
+        if (!onRoom || !onRoom.host || !onRoom.guest) return;
+        var hp = onRoom.host.pick, gp = onRoom.guest.pick;
+        if (!hp || !gp) return;
+        var hw = onRoom.host.wins || 0, gw = onRoom.guest.wins || 0;
+        var note;
+        if (hp === gp) {
+          note = "Tie — " + RPS[hp].label + " meets " + RPS[gp].label + ". Shoot again!";
+        } else if (RPS[hp].beats === gp) {
+          hw++;
+          note = RPS[hp].label + " " + RPS[hp].verb + " " + RPS[gp].label + " — round to " + (onrps.role === "host" ? "YOU!" : "your friend!");
+        } else {
+          gw++;
+          note = RPS[gp].label + " " + RPS[gp].verb + " " + RPS[hp].label + " — round to " + (onrps.role === "guest" ? "YOU!" : "your friend!");
+        }
+        onrps.note = note;
+        onrps.revealed = true;
+        // Both phones compute the same score, so writing it from either
+        // side lands the same values — and each side writes once.
+        var wk = (onRoom.round || 1) + ":" + hp + ":" + gp;
+        if (onrps.wroteKey !== wk && onRoomRef) {
+          onrps.wroteKey = wk;
+          onRoomRef.update({ "host/wins": hw, "guest/wins": gw });
+        }
+        var target = onRoom.target || 2;
+        onrps.decided = hw >= target || gw >= target;
+        // Close the match after the same beat local RPS waits, so both
+        // phones see the reveal before the winner screen. Either phone
+        // may write it (same value), so a slow host can't strand the
+        // guest on the reveal screen.
+        if (onrps.decided && onRoomRef) {
+          onLater(1700, function () {
+            if (onRoomRef && onrps && onrps.phase === "battle") onRoomRef.update({ phase: "over" });
+          });
+        }
+        renderOnline();
+      }
+      function onThrow(key) {
+        if (!onrps || onrps.phase !== "battle" || onrps.revealed || onrps.chanting) return;
+        var me = onMe();
+        if (!me || me.pick || !onRoomRef) return;
+        var u = {}; u[onrps.role + "/pick"] = key;
+        onRoomRef.update(u);
+      }
+      function onPickWrestler(id) {
+        if (!onrps || onrps.phase !== "pick" || !onRoomRef) return;
+        var me = onMe();
+        if (!me || me.wrestler) return;
+        var u = {}; u[onrps.role + "/wrestler"] = id;
+        onRoomRef.update(u);
+      }
+      function onPickFormat(target) {
+        if (!onrps || onrps.phase !== "format" || onrps.role !== "host" || !onRoomRef) return;
+        onRoomRef.update({ target: target });
+      }
+      function onNextRound() {
+        if (!onrps || !onrps.revealed || onrps.decided || !onRoomRef) return;
+        var me = onMe();
+        if (!me || me.next) return;
+        var u = {}; u[onrps.role + "/next"] = true;
+        onRoomRef.update(u);
+      }
+      function onRematch() {
+        if (!onrps || onrps.phase !== "over" || !onRoomRef || !onRoom) return;
+        if (!onOpp()) { onrps.phase = "gone"; onrps.goneReason = "left"; renderOnline(); return; }
+        // Idempotent full reset — either phone can call it, and two
+        // calls landing together write the same values. Wrestlers and
+        // the format stay, so the rematch starts right in the battle.
+        onRoomRef.update({
+          phase: "battle", round: 1, chant: false,
+          "host/pick": null, "guest/pick": null,
+          "host/wins": 0, "guest/wins": 0,
+          "host/next": false, "guest/next": false
+        });
+        onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = "";
+      }
+      function onChangeWrestlers() {
+        if (!onrps || onrps.phase !== "over" || !onRoomRef) return;
+        if (!onOpp()) { onrps.phase = "gone"; onrps.goneReason = "left"; renderOnline(); return; }
+        // Back through the format menu, like local RPS: the host picks
+        // the format again, then both pick wrestlers again.
+        onRoomRef.update({
+          phase: "format", target: null, round: 1, chant: false,
+          "host/wrestler": null, "guest/wrestler": null,
+          "host/pick": null, "guest/pick": null,
+          "host/wins": 0, "guest/wins": 0,
+          "host/next": false, "guest/next": false
+        });
+        onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = "";
+      }
+      // One battle half: the friend on top, me on the bottom — each phone
+      // is upright for its own owner, so nothing is flipped (unlike
+      // local 2-Player, where the two players share one phone). Reuses
+      // the local reveal visuals exactly: giant pick badge, winner
+      // glows green, tie glows gold, loser dims.
+      function onBattleHalf(isMe) {
+        var side = isMe ? onMe() : onOpp();
+        var w = side && side.wrestler ? rpsWrestler(side.wrestler) : null;
+        var pick = side ? side.pick : null;
+        var wins = side ? (side.wins || 0) : 0;
+        var stars = "";
+        for (var s = 0; s < wins; s++) stars += "★";
+        var inner = '<p class="rps-pname">' + (isMe ? "YOU" : "FRIEND") + "</p>";
+        if (!w) {
+          inner += '<p class="rps-note">Waiting…</p>';
+          return '<div class="rps-half">' + inner + "</div>";
+        }
+        var hp = onRoom && onRoom.host ? onRoom.host.pick : null;
+        var gp = onRoom && onRoom.guest ? onRoom.guest.pick : null;
+        var showReveal = onrps.revealed && hp && gp;
+        var outcome = "";
+        if (showReveal) {
+          if (hp === gp) outcome = " tied";
+          else {
+            var hostTook = RPS[hp].beats === gp;
+            var iTook = (onrps.role === "host") === hostTook;
+            outcome = ((isMe && iTook) || (!isMe && !iTook)) ? " won" : " lost";
+          }
+          inner += '<div class="rps-reveal" role="img" aria-label="' + w.name + " threw " + RPS[pick].label + '">' +
+              '<img class="rps-reveal-img" src="' + w.src + '" alt="" />' +
+              '<span class="rps-pick-icon" aria-hidden="true">' + RPS[pick].icon + "</span></div>" +
+            onNameLines(w.name, false) +
+            '<p class="rps-thrown reveal-word">' + RPS[pick].label + "</p>";
+        } else {
+          inner += '<img class="rps-portrait" src="' + w.src + '" alt="' + w.name + '" />' +
+            onNameLines(w.name, false) +
+            '<p class="rps-wins">' + (stars || "—") + "</p>";
+          if (pick) {
+            inner += '<p class="rps-thrown">🔒 Locked in!</p>';
+          } else if (isMe) {
+            inner += '<div class="rps-throws">' + RPS_KEYS.map(function (k) {
+              return '<button type="button" class="sd-btn rps-throw" data-on-throw="' + k + '">' + RPS[k].icon + '<span class="sd-label">' + RPS[k].label + "</span></button>";
+            }).join("") + "</div>";
+          } else {
+            inner += '<p class="rps-thrown">⏳ Thinking…</p>';
+          }
+        }
+        return '<div class="rps-half' + outcome + '">' + inner + "</div>";
+      }
+      function renderOnline() {
+        if (!onrps || !rpsRoot) return;
+        var html = "";
+        if (onrps.phase === "noconfig") {
+          html =
+            '<p class="rps-kicker">🌐 Play Online</p>' +
+            '<h2 class="rps-title">Online isn\'t set up yet</h2>' +
+            '<p class="rps-note">Online play needs a free Firebase project hooked up first — the game itself plays exactly as before until then. Coming soon!</p>' +
+            '<button type="button" class="ghost-btn" data-on-menu="1">← Menu</button>';
+        } else if (onrps.phase === "home") {
+          html =
+            '<p class="rps-kicker">🌐 Play Online</p>' +
+            '<h2 class="rps-title">RPS vs a friend</h2>' +
+            '<p class="rps-note">One of you creates a room and sends the 4-letter code. The other joins with it — then pick wrestlers and throw, each on your own phone.</p>' +
+            '<div class="rps-format-list">' +
+              '<button type="button" class="mode-btn mode-rps" data-on-create="1"><span class="mode-main">➕ Create Room</span><span class="mode-sub">Get a code to send your friend</span></button>' +
+              '<button type="button" class="mode-btn mode-rps" data-on-join="1"><span class="mode-main">🔑 Join Room</span><span class="mode-sub">Type in your friend\'s code</span></button>' +
+            "</div>" +
+            '<p class="on-err">' + (onrps.error || "") + "</p>" +
+            '<button type="button" class="ghost-btn" data-on-menu="1">← Menu</button>';
+        } else if (onrps.phase === "creating") {
+          html =
+            '<p class="rps-kicker">🌐 Play Online</p>' +
+            '<h2 class="rps-title">Making your room…</h2>' +
+            '<p class="on-wait">⏳ One moment…</p>';
+        } else if (onrps.phase === "join") {
+          html =
+            '<p class="rps-kicker">🌐 Play Online</p>' +
+            '<h2 class="rps-title">Join a room</h2>' +
+            '<p class="rps-note">Type the 4-letter code your friend sent you.</p>' +
+            '<input id="on-code-input" class="on-code-input" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" />' +
+            '<p class="on-err">' + (onrps.error || "") + "</p>" +
+            '<button type="button" class="big-btn" data-on-do-join="1">Join Room</button>' +
+            '<button type="button" class="ghost-btn" data-on-back="1">← Back</button>';
+        } else if (onrps.phase === "joining") {
+          html =
+            '<p class="rps-kicker">🌐 Play Online</p>' +
+            '<h2 class="rps-title">Joining…</h2>' +
+            '<p class="on-wait">⏳ One moment…</p>';
+        } else if (onrps.phase === "lobby") {
+          if (onrps.role === "host") {
+            html =
+              '<p class="rps-kicker">🌐 Play Online</p>' +
+              '<h2 class="rps-title">Your room code</h2>' +
+              '<div class="on-room-code">' + onrps.code + "</div>" +
+              '<p class="rps-note">Send this code to your friend — they tap Play Online, then Join Room, and type it in.</p>' +
+              '<p class="on-wait">⏳ Waiting for your friend to join…</p>' +
+              '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Cancel</button>';
+          } else {
+            html =
+              '<p class="rps-kicker">🌐 Play Online</p>' +
+              '<h2 class="rps-title">You\'re in!</h2>' +
+              '<p class="rps-note">Room <b>' + onrps.code + '</b> — waiting for your friend to start the match…</p>' +
+              '<p class="on-wait">⏳ One moment…</p>' +
+              '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
+          }
+        } else if (onrps.phase === "format") {
+          if (onrps.role === "host") {
+            html =
+              '<p class="rps-kicker">🌐 Play Online</p>' +
+              '<h2 class="rps-title">Pick the match format</h2>' +
+              '<p class="rps-note">How long is this match? Pick one, then you both choose wrestlers.</p>' +
+              '<div class="rps-format-list">' +
+                '<button type="button" class="mode-btn mode-rps" data-on-format="2"><span class="mode-main">🏆 Best of 3</span><span class="mode-sub">First to 2 round wins takes the match</span></button>' +
+                '<button type="button" class="mode-btn mode-rps" data-on-format="4"><span class="mode-main">🔥 Best of 7</span><span class="mode-sub">First to 4 round wins takes the match</span></button>' +
+              "</div>" +
+              '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
+          } else {
+            html =
+              '<p class="rps-kicker">🌐 Play Online</p>' +
+              '<h2 class="rps-title">Pick the match format</h2>' +
+              '<p class="rps-note">Your friend is picking the format…</p>' +
+              '<p class="on-wait">⏳ Waiting…</p>' +
+              '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
+          }
+        } else if (onrps.phase === "pick") {
+          var me = onMe(), opp = onOpp();
+          var fmtNote = onTarget() >= 4 ? " Best of 7 — first to 4 wins." : " Best of 3 — first to 2 wins.";
+          if (me && me.wrestler) {
+            var mw = rpsWrestler(me.wrestler);
+            html =
+              '<p class="rps-kicker">🌐 Play Online</p>' +
+              '<h2 class="rps-title">Locked in!</h2>' +
+              '<img class="rps-winner-img" src="' + mw.src + '" alt="' + mw.name + '" />' +
+              onNameLines(mw.name, true) +
+              '<p class="rps-note">You\'re playing as ' + mw.name + "." + fmtNote + "</p>" +
+              '<p class="on-wait">⏳ Waiting for your friend to pick…</p>' +
+              '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
+          } else {
+            html = '<p class="rps-kicker">🌐 Play Online</p>' +
+              '<h2 class="rps-title">Pick your wrestler</h2>' +
+              '<p class="rps-note">Every wrestler is open in RPS — owned or not.' + (opp && opp.wrestler ? " Your friend already picked." : " Your friend is picking too.") + fmtNote + "</p>" +
+              '<div class="rps-grid">';
+            rpsRoster().forEach(function (w) {
+              var nick = "", main = w.name;
+              if (w.name.charAt(0) === '"') {
+                var close = w.name.indexOf('"', 1);
+                if (close > 0) { nick = w.name.slice(0, close + 1); main = w.name.slice(close + 1).trim(); }
+              }
+              html += '<button type="button" class="rps-tile" data-on-pick="' + w.id + '">' +
+                '<img src="' + w.src + '" alt="' + w.name + '" />' +
+                (nick ? '<span class="rps-tile-nick">' + nick + "</span>" : "") +
+                '<span class="rps-tile-name">' + main + "</span></button>";
+            });
+            html += '</div><p class="rps-scroll-hint" aria-hidden="true">⇅ SWIPE — FULL ROSTER</p><button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
+          }
+        } else if (onrps.phase === "battle") {
+          html =
+            onBattleHalf(false) +
+            '<div class="rps-center">' +
+              '<p class="rps-score">YOU <b>' + onMyWins() + "</b> — <b>" + onOppWins() + "</b> FRIEND · FIRST TO " + onTarget() + "</p>" +
+              '<p class="rps-chant" id="on-chant"></p>' +
+              '<p class="rps-round-note">' + (onrps.note || "") + "</p>" +
+              (onrps.revealed && !onrps.decided ? '<button type="button" class="sd-next rps-next" data-on-next="1">NEXT ROUND ▶</button>' : "") +
+              '<button type="button" class="rps-quit" data-on-menu="1">✕ Menu</button>' +
+            "</div>" +
+            onBattleHalf(true);
+        } else if (onrps.phase === "over") {
+          var iWon = onMyWins() >= onTarget();
+          var winId = iWon ? (onMe() && onMe().wrestler) : (onOpp() && onOpp().wrestler);
+          var ww = winId ? rpsWrestler(winId) : null;
+          html =
+            '<p class="rps-kicker">🌐 Play Online</p>' +
+            (ww ? '<img class="rps-winner-img" src="' + ww.src + '" alt="' + ww.name + '" />' + onNameLines(ww.name, true) : "") +
+            '<h2 class="rps-winner-title' + (iWon ? "" : " lost") + '">' + (iWon ? "🏆 YOU WIN!" : "😤 FRIEND WINS") + "</h2>" +
+            '<p class="rps-note">Final score — You: ' + onMyWins() + " · Friend: " + onOppWins() + "</p>" +
+            '<button type="button" class="big-btn" data-on-rematch="1">↻ Rematch</button>' +
+            '<button type="button" class="ghost-btn" data-on-change="1">🎭 Change Wrestlers</button>' +
+            '<button type="button" class="ghost-btn" data-on-menu="1">← Menu</button>';
+        } else if (onrps.phase === "gone") {
+          var goneMsg = onrps.goneReason === "closed"
+            ? "That room closed — your friend left."
+            : "Your friend left the match.";
+          html =
+            '<p class="rps-kicker">🌐 Play Online</p>' +
+            '<h2 class="rps-title">Match over</h2>' +
+            '<p class="rps-note">' + goneMsg + "</p>" +
+            '<button type="button" class="ghost-btn" data-on-menu="1">← Menu</button>';
+        }
+        rpsRoot.innerHTML = html;
+        // Wire whatever this render produced
+        rpsRoot.querySelectorAll("[data-on-create]").forEach(function (b) { b.addEventListener("click", onCreateRoom); });
+        rpsRoot.querySelectorAll("[data-on-join]").forEach(function (b) { b.addEventListener("click", function () { onrps.phase = "join"; onrps.error = ""; renderOnline(); var inp = document.getElementById("on-code-input"); if (inp) inp.focus(); }); });
+        rpsRoot.querySelectorAll("[data-on-do-join]").forEach(function (b) { b.addEventListener("click", function () { var inp = document.getElementById("on-code-input"); onJoinRoom(inp ? inp.value : ""); }); });
+        var codeInp = document.getElementById("on-code-input");
+        if (codeInp) codeInp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); onJoinRoom(codeInp.value); } });
+        rpsRoot.querySelectorAll("[data-on-back]").forEach(function (b) { b.addEventListener("click", function () { onrps.phase = "home"; onrps.error = ""; renderOnline(); }); });
+        rpsRoot.querySelectorAll("[data-on-menu]").forEach(function (b) { b.addEventListener("click", onLeaveOnline); });
+        rpsRoot.querySelectorAll("[data-on-cancel]").forEach(function (b) { b.addEventListener("click", onLeaveOnline); });
+        rpsRoot.querySelectorAll("[data-on-format]").forEach(function (b) { b.addEventListener("click", function () { onPickFormat(parseInt(b.getAttribute("data-on-format"), 10)); }); });
+        rpsRoot.querySelectorAll("[data-on-pick]").forEach(function (b) { b.addEventListener("click", function () { onPickWrestler(b.getAttribute("data-on-pick")); }); });
+        rpsRoot.querySelectorAll("[data-on-throw]").forEach(function (b) { b.addEventListener("click", function () { onThrow(b.getAttribute("data-on-throw")); }); });
+        var onx = rpsRoot.querySelector("[data-on-next]");
+        if (onx) onx.addEventListener("click", onNextRound);
+        var onrm = rpsRoot.querySelector("[data-on-rematch]");
+        if (onrm) onrm.addEventListener("click", onRematch);
+        var onch = rpsRoot.querySelector("[data-on-change]");
+        if (onch) onch.addEventListener("click", onChangeWrestlers);
       }
 
       /* ================= Level select ================= */
