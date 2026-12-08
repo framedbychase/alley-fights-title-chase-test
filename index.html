@@ -9183,7 +9183,7 @@
       var RACE_GRACE_MS = 15000;     // same 15s grace as Online RPS
       var RACE_GRAVITY_RISE = 1900, RACE_GRAVITY_FALL = 2600;
       var RACE_JUMP_VEL = 680, RACE_DOUBLE_JUMP_VEL = 580, RACE_SUPER_JUMP_VEL = 1150;
-      var RACE_CAGE_H = 260;         // cage height: normal + double jump can't clear it
+      var RACE_FENCE_H = 70;          // fence height: one normal jump (~122px apex) clears it with room to spare
       var RACE_SEATS = ["host", "p2", "p3", "p4"];
       var RACE_MODES = {
         "1v1": { label: "1v1", sub: "You vs one friend — or one bot", max: 2 },
@@ -9241,10 +9241,10 @@
       // The 4 special abilities. Pick ONE before the race; it reloads
       // after every use, so it can be hit over and over.
       var RACE_ABILITIES = {
-        superjump: { label: "Super Jump", icon: "🦘", sub: "A huge leap — clears gaps, weapons, and cages" },
+        superjump: { label: "Super Jump", icon: "🦘", sub: "A huge leap — clears gaps, weapons, and fences" },
         dash: { label: "Turbo Dash", icon: "💨", sub: "A burst of speed for 3 seconds" },
         shock: { label: "Shockwave", icon: "💥", sub: "Slows every racer near you" },
-        cage: { label: "Steel Caged", icon: "⛓️", sub: "A cage drops behind you — nobody can jump it" }
+        cage: { label: "Steel Caged", icon: "⛓️", sub: "A short fence drops behind you — rivals must hop it or trip" }
       };
       // Item boxes on the track. One held at a time; throw forward or
       // drop behind. The four named ones are the locked set; Rocket
@@ -9434,7 +9434,7 @@
           dist: 0, y: 0, vy: 0, jumps: 0, sliding: false, slideUntil: 0,
           stumbleUntil: 0, burnUntil: 0, stuckUntil: 0, slowUntil: 0,
           boostUntil: 0, item: null, abilityReadyAt: 0, holdingJump: false,
-          climbing: false, climbUntil: 0, climbStart: 0, climbCageD: 0, pinnedCageD: 0, obsPlan: {}, stoppedAtCage: 0, airSpeed: 0, queuedDouble: false,
+          obsPlan: {}, airSpeed: 0, queuedDouble: false, trippedUntil: 0,
           respawning: false, respawnUntil: 0, respawnDist: 0, respawnCause: "",
           pace: 1, gapPlan: {}, gapAssistAt: 0, shieldGap: -1, tauntUntil: 0, tauntReadyAt: 0, boxOwed: false,
           hitFlashUntil: 0, hitFlashIcon: "",
@@ -9502,7 +9502,7 @@
       // each mistake must cost less, not nothing.
       function raceStumbleMs(sim, base) { return (sim === raceLocal) ? Math.round(base * 0.8) : base; }
       function raceSpeedOf(sim, mapId, now) {
-        if (sim.stuckUntil > now || sim.climbing) return 0;
+        if (sim.stuckUntil > now) return 0;
         var s = RACE_BASE_SPEED;
         if (sim.boostUntil > now) s *= 1.6;
         // Round 10: a stumble costs the HUMAN less than a bot
@@ -9518,24 +9518,38 @@
         // of shadowing the player in a pack (human pace is 1).
         s *= (sim.pace || 1);
         // Comeback assist (Fun Run / Mario Kart rubber-band): a
-        // racer trailing the leader gets a speed bonus that grows
+        // HUMAN trailing the leader gets a speed bonus that grows
         // with the deficit, capped at +25% (round 10: was +20% in
         // round 9, +30% briefly — the 30% cap let a never-jumps
         // sloppy driver stay within 8s of a clean driver and pulled
         // a pace-0.4 test human home inside the finish window, so
-        // the skill gap and the DNF rule both broke. 25% keeps the
-        // comeback real for a decent player who falls behind — they
-        // are usually 0-60m back, where the ramp matters, not the
-        // cap — without handing a near-free ride to a driver who
-        // never jumps). The bonus is strong enough that a trailer
-        // actually closes and passes, but it fades as the gap
+        // the skill gap and the DNF rule both broke. The cap stays
+        // 25%). Round 11 steepened the RAMP instead: the full
+        // bonus now lands at a 25m deficit (was 62.5m). A real
+        // player trailing by 30-60m — the usual spot after a
+        // stumble or a fall — gets the FULL +25% (before: only
+        // +12-24%), so a 150m gap actually closes (A2 measured the
+        // old ramp at 41.1s to close 150m — too slow to matter in
+        // a ~120s race). A driver 100m+ back was already at the
+        // cap, so the never-jumps sloppy profile gains nothing
+        // extra from the steeper ramp. The bonus fades as the gap
         // closes, so skill and items still decide the finish.
+        // HUMAN ONLY (round 11b): the assist used to apply to
+        // every racer, so the steeper ramp rubber-banded the BOTS
+        // too — measured F2B Rooftops, the winner went 121.8s
+        // (old) to 104.8s (new) and the human's gap WIDENED
+        // 8.6s to 11.9s even though the human ran 13.6s faster.
+        // Bots are clean drivers that don't need rubber-banding;
+        // they run their natural pace. The assist exists to keep
+        // the human in the race. (sim === raceLocal is exactly
+        // "human" here: raceBots only holds bot seats, and each
+        // device's raceLocal is its own human player.)
         // Only while racing.
-        if (!sim.finished && !sim.eliminated && raceRoom) {
+        if (sim === raceLocal && !sim.finished && !sim.eliminated && raceRoom) {
           var leadD = 0;
           RACE_SEATS.forEach(function (s2) { var dd = raceLiveDist(s2); if (dd > leadD) leadD = dd; });
           var deficit = leadD - sim.dist;
-          if (deficit > 0) s *= 1 + Math.min(0.25, deficit * 0.004);
+          if (deficit > 0) s *= 1 + Math.min(0.25, deficit * 0.01);
         }
         return s;
       }
@@ -9641,8 +9655,8 @@
       // One physics step for one racer. `input` is {jump, slide,
       // holdJump} for this step; `track` is the seeded layout; `mapId`
       // the map. Returns an event string ("stumble", "fall",
-      // "boulder", "box", "zone", "balloon", "cage-stop",
-      // "cage-climb", "cage-clear") or "".
+      // "boulder", "box", "zone", "balloon", "fence-trip",
+      // "fence-clear") or "".
       function raceStepRacer(sim, track, mapId, dtMs, input, seat) {
         var now = raceNow();
         if (sim.eliminated || sim.finished) return "";
@@ -9659,67 +9673,6 @@
         var dt = dtMs / 1000;
         var map = raceMapById(mapId);
         var ev = "";
-        // Climbing a cage: ONE tap starts a smooth ~1s climb over
-        // the top — and the racer KEEPS MOVING at half speed the
-        // whole way (a cage costs about a second, not a standstill).
-        // No mashing, no holding, no getting stuck: the climb arcs
-        // over the cage (y = sin(progress·π) × (cage + 60)) and
-        // always ends past it. Dlow, Dec 8: hold-to-climb is "not
-        // clean" — one clean tap is the whole interaction.
-        if (sim.climbing) {
-          var cProg = Math.min(1, (now - sim.climbStart) / 1200);
-          sim.dist += RACE_BASE_SPEED * 0.5 * dt;
-          sim.y = Math.sin(cProg * Math.PI) * (RACE_CAGE_H + 60);
-          if (cProg >= 1) {
-            sim.climbing = false;
-            sim.stoppedAtCage = 0;
-            sim.dist = Math.max(sim.dist, sim.climbCageD + 2);
-            // A climb must never end inside a gap: the climb carries
-            // you ~10m at half speed, so a cage just before a gap
-            // drops you grounded inside it and you die instantly on
-            // the next tick (the shield never got a chance to fire
-            // mid-climb — the climb branch returns early). Push past
-            // the far edge instead.
-            for (var cgi = 0; cgi < track.gaps.length; cgi++) {
-              var cgp = track.gaps[cgi];
-              if (sim.dist >= cgp.a && sim.dist <= cgp.b) { sim.dist = cgp.b + 1; break; }
-            }
-            sim.y = 0; sim.vy = 0; sim.jumps = 0;
-            ev = "cage-climb";
-          }
-          return ev;
-        }
-        // Stopped at a cage: a TAP climbs it too, not just a hold.
-        // Hold-only was a trap — a quick tap can fall between two
-        // 60fps ticks, so a tapping player sat pinned at a cage
-        // forever with no idea why. The climb itself (1.2s) is the
-        // cost; bots hold it themselves as before.
-        // Pin expiry: cages only live 30s, and the cage check skips
-        // expired ones — so a pin with no live cage at your spot must
-        // release on its own. Otherwise a racer who never presses
-        // jump sits pinned forever, long after the cage is gone.
-        // (Suite run 2 caught this: S2's no-jump driver sat at 141m
-        // for 150 sim-seconds behind a bot's expired cage.)
-        if (sim.stoppedAtCage > 0) {
-          var liveCage = false;
-          for (var ci = 0; ci < sim.cages.length; ci++) {
-            var cgx = sim.cages[ci];
-            if (cgx.until > now && Math.abs(cgx.d - sim.dist) < 3) { liveCage = true; break; }
-          }
-          if (!liveCage) sim.stoppedAtCage = 0;
-        }
-        // Auto-climb: a cage must never pin a racer who never
-        // presses jump. 1s pinned is the whole wait, then you
-        // scramble over on your own (the climb itself is ~1s) — a
-        // no-input pin costs ~2s total, not ~3s (round 8: the
-        // tester sat pinned ~3s while aiming and it read as stuck).
-        if (sim.stoppedAtCage > 0 && !input.holdJump && !input.jump) {
-          if (now - sim.stoppedAtCage > 1000) { sim.stoppedAtCage = 0; sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1200; sim.climbCageD = sim.pinnedCageD || sim.dist; if (sim === raceLocal) raceShowToast("🧗 CLIMBING OUT!"); return ev; }
-          return ev;
-        }
-        if (sim.stoppedAtCage > 0 && (input.holdJump || input.jump || (sim.climbQueuedAt && now - sim.climbQueuedAt < 1500))) {
-          sim.stoppedAtCage = 0; sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1200; sim.climbCageD = sim.pinnedCageD || sim.dist; sim.climbQueuedAt = 0; if (sim === raceLocal) raceShowToast("🧗 CLIMBING OUT!"); return ev;
-        }
         if (input.jump) raceDoJump(sim, mapId, false);
         if (input.slide) raceDoSlide(sim, mapId);
         if (sim.sliding && now >= sim.slideUntil) sim.sliding = false;
@@ -9988,28 +9941,35 @@
             if (now >= rk.dropAt + 2500) rk.done = true;
           }
         }
-        // Cages (from Steel Caged events): even a double jump can't
-        // clear one — only a Super Jump (y above the cage) or holding
-        // jump to climb it. Reaching one grounded or too low stops you.
+        // Fences (from Steel Caged events): a SHORT fence on the
+        // track — one jump hops it, running into it grounded trips
+        // you (stumble + fall back, same cost as a weapon hit). Dlow,
+        // Dec 8: the tall pinning cage + climb-out is replaced by
+        // this — no pin, no climb, no mashing, no hold. The fence
+        // is 70px tall and a single jump peaks ~122px, so any timed
+        // jump clears it; only a mistimed or missing jump trips.
+        // Each fence is one use per racer (cg.done) — after you cross
+        // it, it's behind you.
         for (var c = 0; c < sim.cages.length; c++) {
           var cg = sim.cages[c];
-          if (cg.until <= now) continue;
-          // A jump tap just before the cage queues the climb: the tap
-          // would otherwise fire a normal jump (which can't clear a
-          // cage) and be consumed, so the player pins with no input
-          // left and the climb only starts on the 1s auto-climb.
-          if (input.jump && cg.d > sim.dist && cg.d - sim.dist < 10) sim.climbQueuedAt = now;
+          if (cg.until <= now || cg.done) continue;
           if (prevDist < cg.d && sim.dist >= cg.d) {
-            // Cage height is measured in normal-gravity jump px: with
-            // low gravity on (Moon) jumps go higher, so the bar rises
-            // too — otherwise a plain double jump clears it there.
-            if (sim.y > RACE_CAGE_H / raceGravity(mapId)) { ev = "cage-clear"; }
-            else if (input.holdJump || input.jump || (sim.climbQueuedAt && now - sim.climbQueuedAt < 1500)) { sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1200; sim.climbCageD = cg.d; sim.climbQueuedAt = 0; if (sim === raceLocal) raceShowToast("🧗 CLIMBING OUT!"); ev = "cage-climb"; }
-            else { sim.dist = cg.d - 0.5; sim.stoppedAtCage = now; sim.pinnedCageD = cg.d; ev = "cage-stop"; }
+            cg.done = true;
+            // Fence height is measured in normal-gravity jump px:
+            // with low gravity on (Moon) jumps go higher, so the bar
+            // rises too — otherwise the fence is trivial there.
+            if (sim.y > RACE_FENCE_H / raceGravity(mapId)) { ev = "fence-clear"; }
+            else {
+              raceHitReact(sim, -1);
+              sim.stumbleUntil = now + raceStumbleMs(sim, 1000);
+              sim.trippedUntil = now + 1200;
+              if (sim === raceLocal) raceShowToast("💥 TRIPPED ON THE FENCE!");
+              ev = "fence-trip";
+            }
             break;
           }
         }
-        if (ev === "cage-stop" || ev === "cage-climb") return ev;
+        if (ev === "fence-trip") return ev;
         // Weapon obstacles: jumped over (y above the weapon), slid
         // under (slide kinds), or you stumble.
         while (sim.nextObs < track.obstacles.length && track.obstacles[sim.nextObs].d < sim.dist - 2) sim.nextObs++;
@@ -10084,10 +10044,6 @@
         var now = raceNow();
         var out = { jump: false, slide: false, holdJump: false, useItem: false, useAbility: false };
         if (sim.eliminated || sim.finished) return out;
-        if (sim.stoppedAtCage > 0) {
-          if (now - sim.stoppedAtCage > 300) out.holdJump = true;
-          return out;
-        }
         var speed = Math.max(6, sim.speedNow || RACE_BASE_SPEED);
         var look = speed * 1.0 + 5;
         // Jump reach from the real physics: how far one jump (and a
@@ -10151,15 +10107,29 @@
             if (toEdge + gapW <= doubleDist + 2) { out.jump = true; return out; }
           }
         }
-        // Next cage: Super Jump over it if that's my ability and it's
-        // ready, else jump-hold to climb when I get there. (Only
-        // returns early when actually using the ability — a cage
-        // ahead must not blind us to a weapon right in front of us.)
+        // Next fence: hop it — one jump clears it. Timed like a
+        // weapon jump (singleDist window), one skill roll per fence,
+        // so bots sometimes mistime and trip — that's what makes
+        // them beatable and the race feel alive. (A fence ahead must
+        // not blind us to a weapon right in front of us, so this
+        // only fires inside the jump window.)
+        // Airborne bots double-jump for the fence: a bot mid-jump
+        // for a gap/weapon would otherwise land on the fence with
+        // no jump left — measured 62% bot trip rate before this,
+        // vs ~15% from the skill roll alone.
         var cg = null;
-        for (var j = 0; j < sim.cages.length; j++) { if (sim.cages[j].d > sim.dist && sim.cages[j].until > now) { cg = sim.cages[j]; break; } }
-        if (cg && cg.d - sim.dist < look && ability === "superjump" && sim.abilityReadyAt <= now) {
-          out.useAbility = true;
-          return out;
+        for (var j = 0; j < sim.cages.length; j++) { if (!sim.cages[j].done && sim.cages[j].d > sim.dist && sim.cages[j].until > now) { cg = sim.cages[j]; break; } }
+        if (cg) {
+          var toCg = cg.d - sim.dist;
+          if (toCg < look) {
+            if (!sim.fencePlan) sim.fencePlan = {};
+            if (sim.fencePlan[cg.d] === undefined) sim.fencePlan[cg.d] = (Math.random() < skill);
+            if (!sim.fencePlan[cg.d]) return out;
+            if (sim.y === 0) {
+              if (toCg <= singleDist * 0.9 && toCg >= 1.5) { out.jump = true; return out; }
+              if (toCg < 1.5) { out.jump = true; return out; }
+            } else if (sim.jumps < 2 && toCg <= singleDist * 0.9) { out.jump = true; return out; }
+          }
         }
         // Next weapon: slide under slide kinds, jump the rest — timed
         // so the crossing happens while we are still high (a jump
@@ -10216,7 +10186,17 @@
           var ab = ability || null;
           if (ab === "dash" && !ob && !gp) out.useAbility = true;
           else if (ab === "shock" && near) out.useAbility = true;
-          else if (ab === "cage" && behind && (sim.dist - behind.dist) < 30) out.useAbility = true;
+          // Round 11b: the cage lands 5m behind the bot, so the
+          // chaser must be MORE than ~8m behind or the cage lands
+          // BEHIND them — already passed, a wasted use (measured
+          // in B2: the first cage of a race dropped at d=-1 at GO
+          // while everyone was bunched, and nobody ever crossed
+          // it). And the bot must be 30m+ in, so the cage is never
+          // behind the start line. The 8-50m window means the cage
+          // lands 3-45m ahead of the chaser — they meet it in
+          // under ~2s, instead of the bot burning uses on cages
+          // nobody can reach.
+          else if (ab === "cage" && behind && (sim.dist - behind.dist) > 8 && (sim.dist - behind.dist) < 50 && sim.dist > 30) out.useAbility = true;
         }
         return out;
       }
@@ -10899,6 +10879,12 @@
       }
       function raceUseItem() {
         if (!raceState || raceState.phase !== "rrace" || !raceLocal || !raceLocal.item) return;
+        // Round 11 (phantom aim arc): using the item ends any aim,
+        // whichever path consumed it — the button release already
+        // clears aim, but keyboard "I" and the autopilot did not,
+        // so a stale aim survived and the arc drew again the moment
+        // a same-type item was picked up.
+        raceState.aim = null;
         var item = raceLocal.item;
         // Flame and grenade need a racer to hit — nearest ahead
         // first, nearest behind if nobody is ahead (you are in
@@ -10918,7 +10904,7 @@
           raceShowToast("🔥 Flame Ball!");
           // Round 9: the flight is a SHOW — min 1.2s on screen so the
           // thrower watches it fly, whatever the true closing time.
-          var flF = Math.max(1200, Math.round(Math.abs(raceLiveDist(t) - raceLocal.dist) / (60 - 20) * 1000));
+          var flF = Math.max(2000, Math.round(Math.abs(raceLiveDist(t) - raceLocal.dist) / (60 - 20) * 1000));
           raceSendEvent("proj", { weapon: "flame", fromDist: Math.round(raceLocal.dist), speed: 60, effect: "burn", target: t, dir: aheadF ? 1 : -1, flightMs: flF });
         } else if (item === "grenade") {
           // Grenade FLIES: a big visible 💣 that travels down the
@@ -10933,7 +10919,7 @@
           if (!tgt) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceShowToast("💣 Grenade away!");
-          var flG = Math.max(1200, Math.round(Math.abs(raceLiveDist(tgt) - raceLocal.dist) / (60 - 20) * 1000));
+          var flG = Math.max(2000, Math.round(Math.abs(raceLiveDist(tgt) - raceLocal.dist) / (60 - 20) * 1000));
           raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 60, effect: "grenade", target: tgt, dir: ahead ? 1 : -1, flightMs: flG });
         } else if (item === "banana") {
           // The banana is a THROWN item now, not a drop at your
@@ -10944,7 +10930,7 @@
           var tgtB = raceNearestAhead();
           var landB = tgtB ? Math.round(raceLiveDist(tgtB)) + 12 : Math.round(raceLocal.dist) + 40;
           var fromB = Math.round(raceLocal.dist);
-          var flB = Math.max(1200, Math.round(Math.abs(landB - fromB) / 40 * 1000));
+          var flB = Math.max(2000, Math.round(Math.abs(landB - fromB) / 40 * 1000));
           raceLocal.item = null;
           raceShowToast("🍌 Banana away!");
           raceSendEvent("proj", { weapon: "banana", fromDist: fromB, speed: 40, effect: "banana", dir: 1, aimed: true, landD: landB, arcH: raceLowGrav(raceState.map) ? 156 : 120, flightMs: flB });
@@ -10967,7 +10953,7 @@
           if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.8);
           var pd = { weapon: item, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect };
           if (t2) pd.target = t2;
-          pd.flightMs = Math.max(1200, Math.round((t2 ? Math.abs(raceLiveDist(t2) - raceLocal.dist) : 40) / Math.max(5, sp - 20) * 1000));
+          pd.flightMs = Math.max(2000, Math.round((t2 ? Math.abs(raceLiveDist(t2) - raceLocal.dist) : 40) / Math.max(5, sp - 20) * 1000));
           raceSendEvent("proj", pd);
         } else if (item === "moonrock") {
           raceLocal.item = null;
@@ -10998,8 +10984,14 @@
         return !!item && (item === "banana" || item === "grenade" || item === "flame" || item === "moonrock" || (RACE_ITEMS[item] && !!RACE_ITEMS[item].proj));
       }
       function raceAimLandD(lob) {
-        // 15m flat to 120m lobbed, from the racer's live distance.
-        return (raceLocal ? raceLocal.dist : 0) + 15 + lob * 105;
+        // 15m flat to 250m lobbed, from the racer's live distance.
+        // Round 11: the ring used to max at 120m, but rivals sit
+        // 100-200m ahead — an aimed throw could never reach the
+        // leader, so it landed on empty track and never hit. The
+        // ring still clamps to the screen edge with the real
+        // distance labelled, and the flight maps the full distance
+        // onto the screen, so a 250m lob still reads.
+        return (raceLocal ? raceLocal.dist : 0) + 15 + lob * 235;
       }
       function raceAimArcH(lob) {
         var h = 60 + lob * 160;
@@ -11032,6 +11024,7 @@
       }
       function raceUseItemAimed(aim) {
         if (!raceLocal || !raceLocal.item || raceLocal.item !== aim.weapon) return;
+        raceState.aim = null;
         var item = aim.weapon;
         var def = RACE_ITEMS[item];
         var fromD = Math.round(raceLocal.dist);
@@ -11056,17 +11049,32 @@
         var lockTarget = null, homing = false;
         if (item !== "banana" && item !== "moonrock") {
           var bestLock = null, bestLockD = 30;
-          raceRivalsFor(raceState.role).forEach(function (r) {
+          var rivalsList = raceRivalsFor(raceState.role);
+          rivalsList.forEach(function (r) {
             var dd = Math.abs(r.dist - landD);
             if (dd < bestLockD) { bestLockD = dd; bestLock = r.seat; }
           });
+          // Round 11: if nobody is near the aim point, lock onto
+          // the NEAREST RIVAL AHEAD at any distance — a throw that
+          // cannot reach the leader is useless, and the leader is
+          // usually 100-200m out while the ring used to max at
+          // 120m. The flight stretches to match (flightMs below).
+          // Nobody ahead at all: no lock, fixed-spot throw.
+          if (!bestLock) {
+            var nearestAhead = null, nearestAheadD = Infinity;
+            rivalsList.forEach(function (r) {
+              var dd2 = r.dist - raceLocal.dist;
+              if (dd2 > 0 && dd2 < nearestAheadD) { nearestAheadD = dd2; nearestAhead = r.seat; }
+            });
+            if (nearestAhead) bestLock = nearestAhead;
+          }
           if (bestLock) { lockTarget = bestLock; homing = true; }
         }
         var flMs;
         if (homing) {
-          flMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(lockTarget) - fromD) / Math.max(5, spd - 20) * 1000));
+          flMs = Math.max(2000, Math.round(Math.abs(raceLiveDist(lockTarget) - fromD) / Math.max(5, spd - 20) * 1000));
         } else {
-          flMs = Math.max(1000, Math.round(Math.abs(landD - fromD) / spd * 1000));
+          flMs = Math.max(2000, Math.round(Math.abs(landD - fromD) / spd * 1000));
         }
         raceLocal.item = null;
         raceShowToast((def ? def.icon : "🎯") + " " + (def ? def.label : item) + (homing ? " — LOCKED ON " + raceHitName(lockTarget).toUpperCase() + "!" : " away!"));
@@ -11088,12 +11096,12 @@
         } else if (ab === "shock") {
           raceSendEvent("shock", {});
         } else if (ab === "cage") {
-          // The cage drops 5m BEHIND you — it only ever catches a
+          // The fence drops 5m BEHIND you — it only ever catches a
           // rival behind you, never one ahead. Say so LOUD when you
-          // use it (toast + shake + the fresh cage flashes orange on
-          // the track), or the ability reads as doing nothing: in
-          // live play the cage scrolled off-screen in half a second
-          // and the player saw no effect at all.
+          // use it (toast + shake + the fresh fence flashes orange
+          // on the track), or the ability reads as doing nothing:
+          // in live play the cage scrolled off-screen in half a
+          // second and the player saw no effect at all.
           raceSendEvent("cage", { d: Math.round(raceLocal.dist) - 5 });
           raceShowToast("⛓️ STEEL CAGE DROPPED!");
           raceShake(8, 250);
@@ -11198,7 +11206,15 @@
         // falls behind. The bots' spread is untouched. (1.03 let the
         // realistic-human profile win both maps on both seeds — too
         // much of a handout; 1.01 keeps the race a fight.)
-        raceLocal.pace = 1.01;
+        // Round 11: the human's base pace is 1.06 — FASTER than the
+        // fastest bot (1.04), not merely equal. The round-10 real-
+        // browser play-test had the human at 2:29-2:31 vs winners
+        // 2:12-2:18, never leading, because a real player who
+        // stumbles and falls cannot outrun a 1.04 bot from a 1.01
+        // base. 1.06 gives the human a ~2s base advantage over a
+        // full race; mistakes still cost real time, and the bots'
+        // spread is untouched.
+        raceLocal.pace = 1.06;
         raceLocal.boostUntil = (raceRoom.startedAt || raceNow()) + RACE_START_BOOST_MS;
         raceBots = {};
         // Bot pace spread (fixed per seat): bots separate instead of
@@ -11253,11 +11269,11 @@
         }
         raceState.jumpQueued = false; raceState.slideQueued = false;
         var ev = raceStepRacer(raceLocal, raceTrack, mapId, dtMs, input, raceState.role);
-        // Big-hit shake: you FEEL a fall, a stumble, a cage pin, and
-        // a projectile hit — the whole world jolts for a beat.
+        // Big-hit shake: you FEEL a fall, a stumble, a fence trip,
+        // and a projectile hit — the whole world jolts for a beat.
         if (ev === "fall" || ev === "boulder") raceShake(12, 350);
         else if (ev === "proj") raceShake(10, 300);
-        else if (ev === "stumble" || ev === "cage-stop") raceShake(8, 250);
+        else if (ev === "stumble" || ev === "fence-trip") raceShake(8, 250);
         // A box I ran over with full hands owes me one draw — pay it
         // the moment my hands are free (see raceStepRacer's boxOwed).
         if (!raceLocal.item && raceLocal.boxOwed) { raceLocal.item = raceDrawItem(mapId, raceState.role); raceLocal.boxOwed = false; }
@@ -11443,14 +11459,14 @@
             ev.kind = "proj"; ev.weapon = "grenade";
             ev.fromDist = Math.round(bot.dist); ev.speed = 60;
             ev.effect = "grenade"; ev.dir = aheadT ? 1 : -1;
-            ev.flightMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
+            ev.flightMs = Math.max(2000, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
           } else if (item === "flame") {
             // Bots throw a visible flame ball too — the same flying
             // 🔥 as the human's, not an invisible instant burn.
             ev.kind = "proj"; ev.weapon = "flame";
             ev.fromDist = Math.round(bot.dist); ev.speed = 60;
             ev.effect = "burn"; ev.dir = aheadT ? 1 : -1;
-            ev.flightMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
+            ev.flightMs = Math.max(2000, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
           }
         } else if (item === "banana") {
           bot.item = null;
@@ -11473,7 +11489,7 @@
           ev.fromDist = Math.round(bot.dist);
           ev.speed = raceLowGrav(raceState.map) ? Math.round(RACE_ITEMS[item].proj * 0.6) : RACE_ITEMS[item].proj;
           ev.effect = RACE_ITEMS[item].effect;
-          ev.flightMs = Math.max(1200, Math.round((best2 ? Math.abs(raceLiveDist(best2) - bot.dist) : 40) / Math.max(5, (ev.speed || 24) - 20) * 1000));
+          ev.flightMs = Math.max(2000, Math.round((best2 ? Math.abs(raceLiveDist(best2) - bot.dist) : 40) / Math.max(5, (ev.speed || 24) - 20) * 1000));
         } else if (item === "moonrock") {
           bot.item = null;
           ev.kind = "moonrock"; ev.d = Math.round(bot.dist) + 30;
@@ -11987,23 +12003,28 @@
           var fallT = 1 - (e.until - raceNow()) / 1000;
           g.font = "48px sans-serif"; g.fillText("🔥", ex, groundY - 160 + fallT * 140);
         });
-        // Cages.
+        // Steel Caged fences: a SHORT hurdle on the track — one
+        // jump hops it. Big and readable: thick posts + a bold
+        // striped top bar, ~70px tall. A freshly dropped fence
+        // flashes orange for its first 1.5s so you see it land.
         raceLocal.cages.forEach(function (cg) {
-          if (cg.until <= raceNow()) return;
+          if (cg.until <= raceNow() || cg.done) return;
           var cx = toX(cg.d);
           if (cx < -20 || cx > W + 20) return;
-          // The cage pinning YOU draws gold and thick; a cage just
-          // sitting on the track draws grey; a freshly dropped cage
-          // flashes orange for its first 1.5s. No more guessing
-          // which bars are yours (round 8: bars "around the player"
-          // while the distance kept moving — that was a track cage,
-          // not a pin).
-          var pinningMe = me && me.stoppedAtCage > 0 && Math.abs(cg.d - me.pinnedCageD) < 1;
           var justDropped = (raceNow() - (cg.until - 30000)) < 1500;
-          g.strokeStyle = pinningMe ? "#ffd75e" : (justDropped ? "#ff9d5c" : "#c0c0c8");
-          g.lineWidth = pinningMe ? 8 : 5;
-          for (var i = 0; i < 5; i++) { g.beginPath(); g.moveTo(cx - 28 + i * 14, groundY - RACE_CAGE_H); g.lineTo(cx - 28 + i * 14, groundY); g.stroke(); }
-          g.beginPath(); g.moveTo(cx - 34, groundY - RACE_CAGE_H); g.lineTo(cx + 34, groundY - RACE_CAGE_H); g.stroke();
+          // Two thick posts.
+          g.fillStyle = justDropped ? "#ff9d5c" : "#2b2b33";
+          g.fillRect(cx - 34, groundY - RACE_FENCE_H, 10, RACE_FENCE_H);
+          g.fillRect(cx + 24, groundY - RACE_FENCE_H, 10, RACE_FENCE_H);
+          // Bold striped top bar (orange/white) — the hurdle itself.
+          var segW = 68 / 6;
+          for (var i = 0; i < 6; i++) {
+            g.fillStyle = (i % 2 === 0) ? (justDropped ? "#ff9d5c" : "#ff5f2e") : "#ffffff";
+            g.fillRect(cx - 34 + i * segW, groundY - RACE_FENCE_H, segW, 14);
+          }
+          // Mid bar so it reads as a barrier, not a floating stripe.
+          g.fillStyle = justDropped ? "#ff9d5c" : "#c0c0c8";
+          g.fillRect(cx - 34, groundY - 38, 68, 6);
         });
         // Flying projectiles + falling Moon Rocks (world objects
         // from room events — every phone draws them from the data).
@@ -12034,6 +12055,11 @@
           // icon is 110px with a bright halo, the trail is six thick
           // dots joined by a gold line, and a dashed arc shows the
           // full trajectory from thrower to landing ring.
+          // Round 11: min flight is 2s now and the ball is BIGGER
+          // (160px icon, 95px disc) with a THICKER trail — four
+          // rounds of "big + trail" still did not read on screen in
+          // the deployed build, so this round goes further rather
+          // than repeating the same sizes.
           var prog = 0, endX = W - 40, arcH = pj.arcH || 120;
           if (pj.flightMs) {
             prog = Math.min(1, (nowDraw - pj.firedAt) / pj.flightMs);
@@ -12085,35 +12111,38 @@
             if (ai === 0) g.moveTo(ax, ay); else g.lineTo(ax, ay);
           }
           g.stroke(); g.restore();
-          // Trail: six thick fading dots joined by a gold line with
+          // Trail: eight thick fading dots joined by a gold line with
           // a white core — the flight must read on any map, including
           // Lava, where gold alone blends into the orange.
+          // Round 11: thicker (gold 14, white core 6) and longer
+          // (8 dots) than the round-9 trail, which still did not
+          // read in the deployed build.
           g.save();
-          g.strokeStyle = "rgba(255,215,94,0.8)"; g.lineWidth = 10; g.lineCap = "round";
+          g.strokeStyle = "rgba(255,215,94,0.8)"; g.lineWidth = 14; g.lineCap = "round";
           g.beginPath();
-          for (var ti2 = 6; ti2 >= 0; ti2--) {
-            var tp2 = Math.max(0, prog - ti2 * 0.05);
+          for (var ti2 = 8; ti2 >= 0; ti2--) {
+            var tp2 = Math.max(0, prog - ti2 * 0.06);
             var tx2 = 200 + (endX - 200) * tp2;
             var ty2 = (groundY - 30) + 30 * tp2 - 4 * arcH * tp2 * (1 - tp2);
-            if (ti2 === 6) g.moveTo(tx2, ty2); else g.lineTo(tx2, ty2);
+            if (ti2 === 8) g.moveTo(tx2, ty2); else g.lineTo(tx2, ty2);
           }
           g.stroke();
           // White core over the gold line.
-          g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 4;
+          g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 6;
           g.beginPath();
-          for (var ti2b = 6; ti2b >= 0; ti2b--) {
-            var tp2b = Math.max(0, prog - ti2b * 0.05);
+          for (var ti2b = 8; ti2b >= 0; ti2b--) {
+            var tp2b = Math.max(0, prog - ti2b * 0.06);
             var tx2b = 200 + (endX - 200) * tp2b;
             var ty2b = (groundY - 30) + 30 * tp2b - 4 * arcH * tp2b * (1 - tp2b);
-            if (ti2b === 6) g.moveTo(tx2b, ty2b); else g.lineTo(tx2b, ty2b);
+            if (ti2b === 8) g.moveTo(tx2b, ty2b); else g.lineTo(tx2b, ty2b);
           }
           g.stroke();
-          for (var ti = 1; ti <= 6; ti++) {
-            var tp = Math.max(0, prog - ti * 0.05);
+          for (var ti = 1; ti <= 8; ti++) {
+            var tp = Math.max(0, prog - ti * 0.06);
             var tx = 200 + (endX - 200) * tp;
             var ty = (groundY - 30) + 30 * tp - 4 * arcH * tp * (1 - tp);
-            g.fillStyle = "rgba(255,215,94," + Math.max(0.15, 0.85 - ti * 0.12) + ")";
-            g.beginPath(); g.arc(tx, ty, 20 - ti * 1.5, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "rgba(255,215,94," + Math.max(0.15, 0.85 - ti * 0.1) + ")";
+            g.beginPath(); g.arc(tx, ty, 26 - ti * 2, 0, Math.PI * 2); g.fill();
           }
           g.restore();
           // Pulsing landing ring at the target end — every throw
@@ -12140,18 +12169,19 @@
           }
           // The icon must read at a glance on ANY map: a dark disc
           // behind it (the gold halo alone read as "one orange ball"
-          // on Lava) with a white ring, then the 130px icon spinning
-          // on top.
+          // on Lava) with a white ring, then the 160px icon spinning
+          // on top. Round 11: bigger again (was 130px) — the ball
+          // in flight was never clearly seen in the deployed build.
           g.save();
           g.fillStyle = "rgba(0,0,0,0.6)";
-          g.beginPath(); g.arc(px, py, 78, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px, py, 95, 0, Math.PI * 2); g.fill();
           g.strokeStyle = "rgba(255,255,255,0.95)"; g.lineWidth = 6;
-          g.beginPath(); g.arc(px, py, 76, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.arc(px, py, 93, 0, Math.PI * 2); g.stroke();
           g.fillStyle = "rgba(255,215,94,0.35)";
-          g.beginPath(); g.arc(px, py, 88, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(px, py, 105, 0, Math.PI * 2); g.fill();
           g.restore();
           g.save(); g.translate(px, py); g.rotate((nowDraw - pj.firedAt) / 90);
-          g.font = "130px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", 0, 42);
+          g.font = "160px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", 0, 52);
           g.restore();
         });
         raceWorldRocks = raceWorldRocks.filter(function (rk) { return nowDraw < rk.dropAt + 2500; });
@@ -12190,6 +12220,12 @@
         // arc is drawn from the same landD / arcH the throw uses,
         // so what you see is where it lands. (Quick taps never
         // show it — the line only appears after ~150ms of holding.)
+        // Round 11 (phantom aim arc): self-heal a stale aim — if
+        // the held item no longer matches the aim, or the aim is
+        // older than 10s (a pointerup lost outside the window leaves
+        // it set forever), clear it instead of drawing.
+        if (raceState.aim && raceLocal && raceLocal.item !== raceState.aim.weapon) raceState.aim = null;
+        if (raceState.aim && raceNow() - raceState.aim.startedAt > 10000) raceState.aim = null;
         if (raceState.aim && raceLocal && raceLocal.item === raceState.aim.weapon && raceNow() - raceState.aim.startedAt > 150) {
           var aLand = raceAimLandD(raceState.aim.lob);
           var aArc = raceAimArcH(raceState.aim.lob);
@@ -12304,25 +12340,9 @@
             g.beginPath(); g.moveTo(x - rw / 2 - 46, groundY - 22); g.lineTo(x - rw / 2 - 10, groundY - 22); g.stroke();
             g.beginPath(); g.moveTo(x - rw / 2 - 40, groundY - 36); g.lineTo(x - rw / 2 - 12, groundY - 36); g.stroke();
           }
-          // Pinned at a cage: tell the player what to do, right over
-          // their wrestler — never leave them guessing at a wall.
-          if (s === raceState.role && sim && sim.stoppedAtCage > 0) {
-            g.font = "bold 44px sans-serif"; g.textAlign = "center";
-            var cpw = g.measureText("TAP ↑ TO CLIMB OUT!").width + 36;
-            g.fillStyle = "rgba(0,0,0,0.7)"; g.fillRect(x - cpw / 2, groundY - y - 222, cpw, 56);
-            g.fillStyle = "#ffd75e"; g.fillText("TAP ↑ TO CLIMB OUT!", x, groundY - y - 176);
-          }
-          // Climbing a cage: say so LOUD while the climb arcs — the
-          // racer rises 320px but with no label the climb read as
-          // "still stuck" in live play.
-          if (s === raceState.role && sim && sim.climbing) {
-            g.font = "bold 56px sans-serif"; g.textAlign = "center";
-            var clw = g.measureText("🧗 CLIMBING!").width + 36;
-            g.fillStyle = "rgba(0,0,0,0.7)"; g.fillRect(x - clw / 2, groundY - y - 238, clw, 68);
-            g.fillStyle = "#39d353"; g.fillText("🧗 CLIMBING!", x, groundY - y - 182);
-          }
           if (sim && sim.stumbleUntil > raceNow()) { g.font = "32px sans-serif"; g.fillText("💫", x, groundY - y - 172); }
           if (sim && sim.stuckUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText("💥 STUCK!", x, groundY - y - 172); }
+          if (sim && sim.trippedUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ff9d5c"; g.fillText("💥 TRIPPED!", x, groundY - y - 212); }
           if (sim && sim.respawning) { g.font = "34px sans-serif"; g.fillText("💥", x, groundY - y - 172); }
           // Hit flash: the icon of the thing that just hit you
           // (🔥 flame, 💥 grenade, ⚡ shock, the projectile's
@@ -12700,7 +12720,7 @@
         raceRoot.querySelectorAll("[data-race-emo]").forEach(function (b) { b.addEventListener("click", function () { raceSendEmoji(b.getAttribute("data-race-emo")); }); });
         raceRoot.querySelectorAll("[data-race-again]").forEach(function (b) { b.addEventListener("click", raceAgain); });
         // Race controls: jump / slide / item / ability. Jump is
-        // hold-aware — holding it climbs a cage.
+        // hold-aware — holding it queues a double jump at the apex.
         var jb = document.getElementById("race-jump-btn");
         if (jb) {
           jb.addEventListener("pointerdown", function (e) { e.preventDefault(); raceState.jumpQueued = true; raceState.holdingJump = true; });
@@ -12724,6 +12744,11 @@
           window.addEventListener("pointermove", function (e) { raceItemAimMove(e); });
           window.addEventListener("pointerup", function (e) { raceItemPressEnd(e); });
           window.addEventListener("pointercancel", function () { raceItemAimCancel(); });
+          // Round 11 (phantom aim arc): a pointerup outside the
+          // window never fires, so the aim sticks and the arc draws
+          // with no button held. A window blur means the press is
+          // over — cancel the aim.
+          window.addEventListener("blur", function () { raceItemAimCancel(); });
         }
         var ab2 = document.getElementById("race-ability-btn");
         if (ab2) ab2.addEventListener("pointerdown", function (e) { e.preventDefault(); raceUseAbility(); });
