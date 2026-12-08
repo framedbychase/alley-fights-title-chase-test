@@ -9235,7 +9235,7 @@
       // Boost is a plain speed item that fits the same pattern.
       var RACE_ITEMS = {
         tacks: { label: "Tack Rain", icon: "📌", sub: "Tacks rain from the sky, then melt into slime" },
-        grenade: { label: "Sticky Grenade", icon: "💣", sub: "Sticks to a racer — POOF, then smoke" },
+        grenade: { label: "Sticky Grenade", icon: "💣", sub: "Sticks to a racer — POOF, then smoke", proj: 40, effect: "grenade" },
         banana: { label: "Banana", icon: "🍌", sub: "They slip and fall flat on their back" },
         flame: { label: "Flame Ball", icon: "🔥", sub: "Throw it at the person in front of you" },
         rocket: { label: "Rocket Boost", icon: "🚀", sub: "A rocket burst of speed" },
@@ -9431,15 +9431,21 @@
           place: 0, speedNow: 0
         };
       }
-      // Item boxes give the map's signature weapon first / most
-      // often (weight 5), plus the 4 core items and the Rocket Boost
-      // (weight 1 each). Arena maps have no signature, so they draw
-      // from the core pool.
+      // Item boxes give the map's signature weapon most often
+      // (weight 3), plus the 4 core items (weight 2 each) and the
+      // Rocket Boost (weight 1). The old 5/1 split made the
+      // signature half of all drops, so a core item like the Sticky
+      // Grenade showed up about once in 26 boxes across the Dec 8
+      // play-test — the four core items are Dlow's locked set and
+      // have to appear regularly on every map. A 1-signature map
+      // now draws: signature 25%, each core item ~17%, rocket ~8%.
+      // A 0-signature map draws each core item ~22%; Beach (2
+      // signatures) draws each core item ~13%.
       function raceDrawItem(mapId) {
         var map = raceMapById(mapId);
         var pool = [];
-        (map.sigs || []).forEach(function (sg) { for (var i = 0; i < 5; i++) pool.push(sg); });
-        RACE_CORE_ITEMS.forEach(function (c) { pool.push(c); });
+        (map.sigs || []).forEach(function (sg) { for (var i = 0; i < 3; i++) pool.push(sg); });
+        RACE_CORE_ITEMS.forEach(function (c) { for (var j = 0; j < 2; j++) pool.push(c); });
         pool.push("rocket");
         return pool[Math.floor(Math.random() * pool.length)];
       }
@@ -9670,14 +9676,20 @@
         for (var pi = 0; pi < sim.projs.length; pi++) {
           var pj = sim.projs[pi];
           if (pj.done) continue;
-          var pjDist = pj.fromDist + pj.speed * (now - pj.firedAt) / 1000;
-          if (pjDist >= sim.dist) {
+          // Thrown forward (dir 1) it catches you from behind;
+          // thrown backwards (dir -1, you are ahead of the thrower)
+          // it meets you from the front.
+          var pjDir = pj.dir || 1;
+          var pjDist = pj.fromDist + pjDir * pj.speed * (now - pj.firedAt) / 1000;
+          if ((pjDir >= 0 && pjDist >= sim.dist) || (pjDir < 0 && pjDist <= sim.dist)) {
             pj.done = true;
             // Thrown from behind at you: fall forward (towards).
-            raceHitReact(sim, +1);
+            // Thrown from ahead at you: fall back.
+            raceHitReact(sim, pjDir >= 0 ? +1 : -1);
             sim.hitFlashUntil = now + 1000;
-            sim.hitFlashIcon = (RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥";
+            sim.hitFlashIcon = (pj.effect === "grenade") ? "💥" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥");
             if (pj.effect === "stumble") { sim.stumbleUntil = now + 1000; return "proj"; }
+            if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + 1200); return "proj"; }
             sim.slowUntil = now + 2000; return "proj";
           }
           if (now - pj.firedAt > 6000) pj.done = true;
@@ -10477,8 +10489,8 @@
         // track and hits the first racer it reaches (the target's
         // sim advances it in raceStepRacer).
         else if (ev.kind === "proj") {
-          raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now });
-          if (ev.target === me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", done: false });
+          raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, dir: ev.dir || 1 });
+          if (ev.target === me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, done: false });
         }
         // Moon Rock: a slow rock drops at a spot ahead of the
         // thrower. The thrower is never hit by their own rock.
@@ -10503,7 +10515,7 @@
         else if (ev.kind === "banana" && ev.d != null) botSim.slime.push({ a: ev.d, b: ev.d + 8, until: now + 8000, banana: true });
         else if (ev.kind === "tacks" && ev.d != null) botSim.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
         else if (ev.kind === "cage" && ev.d != null) botSim.cages.push({ d: ev.d, until: now + 30000 });
-        else if (ev.kind === "proj" && ev.target === ev.botSeat) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", done: false });
+        else if (ev.kind === "proj" && ev.target === ev.botSeat) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, done: false });
         else if (ev.kind === "moonrock" && ev.d != null && ev.by !== ev.botSeat) botSim.moonrocks.push({ d: ev.d, dropAt: now + (raceLowGrav(raceState.map) ? 2500 : 1500), done: false });
         else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(ev.botSeat) >= 0) botSim.pendingErupt = now + 1000;
       }
@@ -10519,7 +10531,7 @@
         // which I still need in my own sim.
         raceAppliedEvents[id] = true;
         if (kind === "banana" || kind === "tacks" || kind === "cage") raceApplyEvent(ev);
-        if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow() });
+        if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow(), dir: ev.dir || 1 });
         if (kind === "moonrock") raceWorldRocks.push({ d: ev.d, dropAt: raceNow() + (raceLowGrav(raceState.map) ? 2500 : 1500) });
       }
       // Live distance for a seat: the host's own sims are exact, a
@@ -10577,11 +10589,24 @@
         // first, nearest behind if nobody is ahead (you are in
         // 1st). The item always fires when there is anyone to hit;
         // it only stays in your hands when the race is empty.
-        if (item === "flame" || item === "grenade") {
+        if (item === "flame") {
           var t = raceNearestAhead() || raceNearestBehind();
           if (!t) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceSendEvent(item, { target: t });
+        } else if (item === "grenade") {
+          // Grenade FLIES: a big visible 💣 that travels down the
+          // track to the target and POOFs on impact. The old instant
+          // event worked but nobody could see it — a bot just lost
+          // ~20m with no projectile and no flash. Nearest ahead
+          // first; nearest behind if you are in 1st (thrown
+          // backwards, dir -1). Still toasts instead of firing
+          // when there is nobody to hit.
+          var ahead = raceNearestAhead(), behind = raceNearestBehind();
+          var tgt = ahead || behind;
+          if (!tgt) { raceShowToast("No rival to hit!"); return; }
+          raceLocal.item = null;
+          raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "grenade", target: tgt, dir: ahead ? 1 : -1 });
         } else if (item === "banana") {
           raceLocal.item = null;
           raceSendEvent("banana", { d: Math.round(raceLocal.dist) - 2 });
@@ -10797,7 +10822,7 @@
                 if (!raceBots[s] || raceBots[s]["ev_" + id]) return;
                 raceBots[s]["ev_" + id] = true;
                 var e = raceRoom.events[id];
-                var fake = { kind: e.kind, target: e.target, by: e.by, targets: e.targets, byDist: e.byDist, d: e.d, botSeat: s };
+                var fake = { kind: e.kind, target: e.target, by: e.by, targets: e.targets, byDist: e.byDist, d: e.d, botSeat: s, weapon: e.weapon, fromDist: e.fromDist, speed: e.speed, effect: e.effect, dir: e.dir, at: e.at };
                 raceApplyEventToBot(fake, bot);
               });
             }
@@ -10873,10 +10898,18 @@
             if (dd > 0 && dd < bestD) { bestD = dd; best = s; }
             if (dd < 0 && -dd < bestDB) { bestDB = -dd; bestB = s; }
           });
+          var aheadT = best, behindT = bestB;
           best = best || bestB;
           if (!best) return;
           bot.item = null;
           ev.target = best;
+          if (item === "grenade") {
+            // Bots throw a visible grenade too — the same flying
+            // 💣 as the human's, not an invisible instant stick.
+            ev.kind = "proj"; ev.weapon = "grenade";
+            ev.fromDist = Math.round(bot.dist); ev.speed = 40;
+            ev.effect = "grenade"; ev.dir = aheadT ? 1 : -1;
+          }
         } else if (item === "banana") {
           bot.item = null;
           ev.d = Math.round(bot.dist) - 2;
@@ -11282,10 +11315,28 @@
         raceTrack.gaps.forEach(function (gp) {
           var x1 = toX(gp.a), x2 = toX(gp.b);
           if (x2 < -20 || x1 > W + 20) return;
-          g.fillStyle = "#000";
-          g.fillRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
-          g.strokeStyle = "#ffd75e"; g.lineWidth = 3;
-          g.strokeRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
+          if (map.twist === "lava") {
+            // Lava pools ARE the gaps here — they have to read as
+            // lava, not as black pits. Glowing orange pool with a
+            // bright crust line and bubbles, so a player can tell
+            // what kills them (the map's own sub says "Lava pools
+            // are gaps", but nothing on the track looked like one).
+            var bw = Math.max(2, x2 - x1);
+            g.fillStyle = "#ff6a00";
+            g.fillRect(x1, groundY, bw, H - groundY);
+            g.fillStyle = "#ffd75e";
+            g.fillRect(x1, groundY, bw, 6);
+            g.fillStyle = "rgba(255,215,94,0.9)";
+            g.beginPath(); g.arc(x1 + bw * 0.3, groundY + 22, 4, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(x1 + bw * 0.7, groundY + 38, 5, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = "#ffd75e"; g.lineWidth = 3;
+            g.strokeRect(x1, groundY, bw, H - groundY);
+          } else {
+            g.fillStyle = "#000";
+            g.fillRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
+            g.strokeStyle = "#ffd75e"; g.lineWidth = 3;
+            g.strokeRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
+          }
         });
         if (me) {
           var ng = raceTrack.gaps[me.nextGap];
@@ -11295,7 +11346,7 @@
             g.fillStyle = "#ffd75e"; g.fillText("⚠️", nx, groundY - 46);
             g.font = "bold 16px sans-serif";
             g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(nx - 32, groundY - 42, 64, 20);
-            g.fillStyle = "#ffd75e"; g.fillText("GAP!", nx, groundY - 26);
+            g.fillStyle = "#ffd75e"; g.fillText(map.twist === "lava" ? "LAVA!" : "GAP!", nx, groundY - 26);
           }
         }
         // Interactive zones: boost pads (green) and slow stretches
@@ -11338,10 +11389,11 @@
         var nowDraw = raceNow();
         raceWorldProjs = raceWorldProjs.filter(function (pj) { return nowDraw - pj.firedAt < 6000; });
         raceWorldProjs.forEach(function (pj) {
-          var px = toX(pj.fromDist + pj.speed * (nowDraw - pj.firedAt) / 1000);
+          var px = toX(pj.fromDist + (pj.dir || 1) * pj.speed * (nowDraw - pj.firedAt) / 1000);
           if (px < -30 || px > W + 30) return;
           var it2 = RACE_ITEMS[pj.weapon];
-          g.font = "26px sans-serif"; g.fillText(it2 ? it2.icon : "🎯", px, groundY - 60);
+          // The grenade is the one you must never miss: draw it big.
+          g.font = (pj.weapon === "grenade" ? "38px" : "26px") + " sans-serif"; g.fillText(it2 ? it2.icon : "🎯", px, groundY - 60);
         });
         raceWorldRocks = raceWorldRocks.filter(function (rk) { return nowDraw < rk.dropAt + 2500; });
         raceWorldRocks.forEach(function (rk) {
@@ -11454,7 +11506,7 @@
             g.fillStyle = "#ffd75e"; g.fillText("TAP ↑ TO CLIMB!", x, groundY - y - 158);
           }
           if (sim && sim.stumbleUntil > raceNow()) { g.font = "22px sans-serif"; g.fillText("💫", x, groundY - y - 118); }
-          if (sim && sim.stuckUntil > raceNow()) { g.font = "22px sans-serif"; g.fillText("💨", x, groundY - y - 118); }
+          if (sim && sim.stuckUntil > raceNow()) { g.font = "bold 20px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText("💥 STUCK!", x, groundY - y - 118); }
           if (sim && sim.respawning) { g.font = "26px sans-serif"; g.fillText("💥", x, groundY - y - 118); }
           // Hit flash: the icon of the thing that just hit you
           // (🔥 flame, 💥 grenade, ⚡ shock, the projectile's
@@ -11772,11 +11824,11 @@
         var sb = document.getElementById("race-slide-btn");
         if (sb) sb.addEventListener("pointerdown", function (e) { e.preventDefault(); raceState.slideQueued = true; });
         var ib = document.getElementById("race-item-btn");
-        if (ib) ib.addEventListener("click", raceUseItem);
+        if (ib) ib.addEventListener("pointerdown", function (e) { e.preventDefault(); raceUseItem(); });
         var ab2 = document.getElementById("race-ability-btn");
-        if (ab2) ab2.addEventListener("click", raceUseAbility);
+        if (ab2) ab2.addEventListener("pointerdown", function (e) { e.preventDefault(); raceUseAbility(); });
         var tb2 = document.getElementById("race-taunt-btn");
-        if (tb2) tb2.addEventListener("click", raceTaunt);
+        if (tb2) tb2.addEventListener("pointerdown", function (e) { e.preventDefault(); raceTaunt(); });
         // Canvas touch: tap = jump, swipe down = slide. Scoped to
         // the canvas only — menu screens keep their own scrolling.
         var cv = null;
