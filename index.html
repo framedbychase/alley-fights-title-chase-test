@@ -9632,7 +9632,7 @@
         }
         sim.y = 0; sim.vy = 0; sim.jumps = 0; sim.sliding = false;
         sim.stumbleUntil = 0; sim.burnUntil = 0; sim.stuckUntil = 0; sim.slowUntil = 0;
-        sim.airSpeed = 0; sim.queuedDouble = false;
+        sim.airSpeed = 0; sim.queuedDouble = false; sim.lastLandDist = null;
         sim.deaths = (sim.deaths || 0) + 1;
         sim.respawnCause = cause || "fall";
         sim.gapPlan = {}; sim.obsPlan = {};
@@ -9676,10 +9676,17 @@
         if (sim.sliding && now >= sim.slideUntil) sim.sliding = false;
         // Vertical physics (same gravity/jump feel as the main game).
         var g = raceGravity(mapId);
+        var wasAir = sim.y > 0;
         if (sim.y > 0 || sim.vy !== 0) {
           sim.vy -= (sim.vy > 0 ? RACE_GRAVITY_RISE : RACE_GRAVITY_FALL) * g * dt;
           sim.y += sim.vy * dt;
-          if (sim.y <= 0) { sim.y = 0; sim.vy = 0; sim.jumps = 0; }
+          if (sim.y <= 0) {
+            sim.y = 0; sim.vy = 0; sim.jumps = 0;
+            // Round 17: remember where this jump LANDED — the fence
+            // grace below lets a jump that lands just short of a
+            // fence still count as a hop.
+            if (wasAir) sim.lastLandDist = sim.dist;
+          }
         }
         // Queued double jump: fire at the apex (or while falling),
         // never while still rising. Grounded clears the queue.
@@ -9983,10 +9990,17 @@
             // bar (y > 70px) made the window ~2.5-11.5m out while
             // the FENCE! warning showed at 40m, so real players
             // jumped on the warning, landed, and tripped (round 15
-            // live: "HOPPED IT!" never fired). A grounded racer
-            // still trips — the fence is a hurdle, not a wall, and
-            // jumping AT it (even late) now clears it.
-            if (sim.y > 0) {
+            // live: "HOPPED IT!" never fired).
+            // Round 17: LANDING GRACE — a jump that lands just short
+            // of the fence still counts as a hop. One jump carries
+            // ~13.3m at 20 m/s, so a jump started 15m out lands ~1.7m
+            // short and used to trip — exactly what the round-16
+            // tester did on the 15m warning. With the grace, any
+            // jump started up to ~17m out clears (landing within 4m
+            // before the fence). A jump started further out still
+            // trips: you ran into the fence on the ground, and the
+            // fence is a hurdle, not a wall.
+            if (sim.y > 0 || (sim.lastLandDist != null && sim.dist - sim.lastLandDist >= 0 && sim.dist - sim.lastLandDist <= 4)) {
               ev = "fence-clear";
               // Round 14: toast HERE, not only via the raceTick
               // branch — a rank toast ("YOU PASSED ...!") landing
@@ -9996,6 +10010,11 @@
               // "YOU PASSED CARSON!"). Priority + direct = it
               // survives the rank toast (which queues behind it).
               if (sim === raceLocal) raceShowToast("✅ HOPPED IT!", true, 4000);
+              // Round 17: a BOT that hops your fence still pays for
+              // it — 0.7s at 0.55x (~6m) once it lands. Your fence
+              // is always a threat, never free, even when the bot
+              // clears it. The human's own hop stays free.
+              if (sim !== raceLocal) sim.slowUntil = Math.max(sim.slowUntil, now + 700);
             }
             else {
               raceHitReact(sim, -1);
@@ -10165,7 +10184,12 @@
             // (~32% fail at 0.85, was 15%) — at 15% a bot trip on
             // the player's fence was too rare to ever verify in
             // live play, which made the ability read as decorative.
-            if (sim.fencePlan[cg.d] === undefined) sim.fencePlan[cg.d] = (Math.random() < skill * 0.8);
+            // Round 17: skill*0.45 (~62% fail at 0.85) — at 32% the
+            // round-16 tester got 0 trips in 1 real chance, and the
+            // gate cannot verify a probabilistic trip in 2-3 drops.
+            // Combined with the hop slow above, a fence now costs
+            // the bot real time ~every time it reaches one.
+            if (sim.fencePlan[cg.d] === undefined) sim.fencePlan[cg.d] = (Math.random() < skill * 0.45);
             if (!sim.fencePlan[cg.d]) return out;
             if (sim.y === 0) {
               if (toCg <= singleDist * 0.9 && toCg >= 1.5) { out.jump = true; return out; }
@@ -10905,6 +10929,29 @@
           if (raceLocal.toastQueue.length >= 3) raceLocal.toastQueue.shift();
           raceLocal.toastQueue.push({ msg: msg, ms: dur });
           return;
+        }
+        // Round 17: two more caption-loss fixes (S13d SEED=7 — a
+        // "YOU PASSED" toast queued behind a stream of priority HIT
+        // toasts never became the current toast in 20s, because
+        // every HIT restarted a fresh 4s clock and the queue only
+        // drains on expiry; the trace showed 9 HITs in a row with
+        // the queue stuck undrained).
+        if (raceLocal.toastUntil > now && prio && !raceLocal.toastPrio) {
+          // (1) A priority caption must not silently eat the caption
+          // currently showing — park it at the FRONT of the queue
+          // with its remaining time (min 1s), so it still shows
+          // after this one expires instead of vanishing.
+          raceLocal.toastQueue = raceLocal.toastQueue || [];
+          if (raceLocal.toastQueue.length >= 3) raceLocal.toastQueue.shift();
+          raceLocal.toastQueue.unshift({ msg: raceLocal.toastMsg, ms: Math.max(1000, raceLocal.toastUntil - now) });
+        } else if (raceLocal.toastUntil > now && prio && raceLocal.toastPrio && raceLocal.toastQueue && raceLocal.toastQueue.length) {
+          // (2) A stream of priority HITs must not starve the queue:
+          // when captions are already waiting, a new HIT shares the
+          // current window instead of restarting a fresh 4s — it
+          // shows for the remaining window time, or at least 2s.
+          // The queue then gets its turn ~2s after the last HIT
+          // instead of never. (Queue empty = fresh 4s as before.)
+          dur = Math.max(2000, raceLocal.toastUntil - now);
         }
         raceLocal.toastMsg = msg;
         raceLocal.toastUntil = now + dur;
@@ -12135,7 +12182,11 @@
         var groundY = H - 70;
         var me = raceLocal;
         var myDist = me ? me.dist : 0;
-        var PX = 12; // px per metre
+        var PX = 10; // px per metre (round 17: was 12 — the window
+        // showed only ~36.7m ahead, so a fence at 35m sat half-clipped
+        // at the right edge and read as "at the player's feet". At 10
+        // the window shows 44m ahead and a 35m fence sits fully on
+        // screen at 86% across. Draw-only: the sim works in metres.
         // Sky + ground.
         g.fillStyle = map.sky; g.fillRect(0, 0, W, H);
         g.fillStyle = map.ground; g.fillRect(0, groundY, W, H - groundY);
@@ -12277,11 +12328,18 @@
           // Mid bar so it reads as a barrier, not a floating stripe.
           g.fillStyle = justDropped ? "#ff9d5c" : "#c0c0c8";
           g.fillRect(cx - 34, groundY - 38, 68, 6);
-          // Round 16: warn the human a fence is coming — the label
-          // shows while the fence is within 15m ahead, so it IS the
-          // jump cue: see it, jump, hop it. The old 40m warning
-          // taught the wrong timing (jump at 40m, land, trip).
-          if (me && cg.d > myDist && cg.d - myDist <= 15) {
+          // Round 17: warn the human a fence is coming EARLY — the
+          // label shows while the fence is within 35m ahead (~1.75s
+          // out), so the player sees it coming and can time the jump
+          // instead of reacting at the last instant. The 15m warning
+          // was a trap: a jump on it lands ~1.7m short of the fence
+          // (one jump carries ~13.3m at 20 m/s) and trips. The 35m
+          // label is a heads-up, not a jump cue — the jump cue is the
+          // fence itself at ~10-17m out, and the landing grace below
+          // makes that window forgiving. A jump the instant the 35m
+          // label appears still lands way short and trips, like
+          // jumping any obstacle far too early.
+          if (me && cg.d > myDist && cg.d - myDist <= 35) {
             g.font = "bold 34px sans-serif"; g.textAlign = "center";
             g.fillStyle = "#ff9d5c"; g.fillText("⚠️ FENCE!", cx, groundY - RACE_FENCE_H - 18);
           }
@@ -12654,25 +12712,34 @@
           g.fillStyle = "#ffd75e"; g.fillText(fellMsg, W / 2, 110);
           g.font = "bold 34px sans-serif"; g.fillStyle = "#fff"; g.fillText("Back in a sec…", W / 2, 162);
         }
-        // Race captions (round 16, Dlow): hit/throw captions are
-        // SUBTLE now — small, not bold, off to the side (top-left),
+        // Race captions (round 16-17, Dlow): hit/throw captions are
+        // SUBTLE — small, not bold, off to the side (top-left),
         // never big bold center-screen. They still name the victim /
         // thrower and stay up ~4s so they can be read and verified.
         // Queued captions stack below, dimmer, so a caption is never
         // lost when another one replaces it. The fall banner above
         // stays BIG — that one is not a caption.
+        // LIVE-PATH NOTE (round 17): this canvas pill is the ONLY
+        // caption rendering in the whole file — grep finds no DOM
+        // toast element and no second draw path, and raceDraw is the
+        // only draw function. The round-16 live report ("still large
+        // bold center-screen") cannot come from this code: the tester
+        // almost certainly played a cached pre-round-16 build (the
+        // deploy landed minutes before the test; GitHub Pages + Safari
+        // cache the old file). Before the round-17 live test, force-
+        // close Safari and reopen the test link so the new build loads.
         if (me && me.toastMsg && me.toastUntil > raceNow()) {
-          g.font = "26px sans-serif"; g.textAlign = "left";
+          g.font = "22px sans-serif"; g.textAlign = "left";
           var tw = g.measureText(me.toastMsg).width + 28;
-          g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(8, 196, tw, 40);
-          g.fillStyle = "rgba(255,255,255,0.92)"; g.fillText(me.toastMsg, 16, 225);
+          g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(8, 200, tw, 34);
+          g.fillStyle = "rgba(255,255,255,0.85)"; g.fillText(me.toastMsg, 16, 223);
           // Queued captions, dimmer, stacked below the current one.
           var tq = me.toastQueue || [];
           for (var qi = 0; qi < Math.min(2, tq.length); qi++) {
-            g.font = "22px sans-serif";
+            g.font = "18px sans-serif";
             var qw = g.measureText(tq[qi].msg).width + 24;
-            g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(8, 244 + qi * 44, qw, 36);
-            g.fillStyle = "rgba(255,255,255,0.65)"; g.fillText(tq[qi].msg, 16, 269 + qi * 44);
+            g.fillStyle = "rgba(0,0,0,0.30)"; g.fillRect(8, 242 + qi * 38, qw, 30);
+            g.fillStyle = "rgba(255,255,255,0.60)"; g.fillText(tq[qi].msg, 16, 264 + qi * 38);
           }
         }
         // Jungle boulder rolling behind me.
