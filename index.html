@@ -11509,7 +11509,14 @@
             // Round 12: a bot tripping on MY fence is the payoff
             // of Steel Caged — in live play it was invisible (the
             // thrower never saw it). Say so loud, with the name.
-            if (bev === "fence-trip" && bot.lastFenceBy === raceState.role) { raceShowToast("💥 " + raceHitName(s).toUpperCase() + " TRIPPED ON YOUR FENCE!"); raceShake(6, 200); }
+            // Round 15: PRIORITY 4s — as a plain 2s toast it was
+            // queued behind (and replaced by) the priority HIT
+            // toasts that fire on every hit, so the tester never
+            // saw it in round 14 (diag R15B proved the call fires
+            // and the text is right — it just never survived to
+            // the screen). A priority toast replaces whatever is
+            // showing and runs the full 4s.
+            if (bev === "fence-trip" && bot.lastFenceBy === raceState.role) { raceShowToast("💥 " + raceHitName(s).toUpperCase() + " TRIPPED ON YOUR FENCE!", true, 4000); raceShake(6, 200); }
             bot.lastFenceBy = null;
             // Bots finish and get eliminated too: sync it to the room
             // once, like the local runner below. Without this a bot
@@ -11618,6 +11625,13 @@
           if (!rm || rm.finished || rm.eliminated) return;
           var d = rm.dist || 0;
           if (raceState.role === "host" && raceBots[s]) d = raceBots[s].dist;
+          // Round 15: on the host, MY OWN distance is exact in
+          // raceLocal — the room value lags up to ~650ms (500ms
+          // writes + async delivery), ~13m at race speed. A bot
+          // deciding on the cage window (8-50m) read me 13m off,
+          // so fences landed behind me (diag R15 G: drop #1 at
+          // gap 4m, fence at 59m while I was already at 75m).
+          if (s === raceState.role && raceLocal) d = raceLocal.dist;
           out.push({ seat: s, dist: d });
         });
         return out;
@@ -11718,14 +11732,19 @@
         var ab = seatData.ability;
         // Round 9: bots are capped at 5 ability uses per race — a
         // human presses the button when it matters, a bot on cooldown
-        // would otherwise use it ~15 times a race. Cages are capped
-        // tighter (3): the tester got caged 3 times in 2 races with
-        // no counterplay.
+        // would otherwise use it ~15 times a race.
+        // Round 15: cages are capped at 5 (was 3) with a 15s cage
+        // cooldown (was the shared 8s): at 3 uses the bot burned
+        // them all in the first ~400m (diag R15 G: drops at 79m,
+        // 237m, 428m, then nothing for the last 1572m — the round-14
+        // tester never saw a hurdle because the supply was gone).
+        // The fence is a hop-over hurdle with counterplay now, not
+        // the old pin, so 5 spread-out drops are fair.
         if ((bot.abilityUses || 0) >= 5) return;
-        if (ab === "cage" && (bot.cageUses || 0) >= 3) return;
+        if (ab === "cage" && (bot.cageUses || 0) >= 5) return;
         bot.abilityUses = (bot.abilityUses || 0) + 1;
         if (ab === "cage") bot.cageUses = (bot.cageUses || 0) + 1;
-        bot.abilityReadyAt = now + RACE_ABILITY_CD_MS;
+        bot.abilityReadyAt = now + (ab === "cage" ? 15000 : RACE_ABILITY_CD_MS);
         if (ab === "dash") {
           bot.boostUntil = Math.max(bot.boostUntil, now + 3000);
         } else if (ab === "superjump") {
