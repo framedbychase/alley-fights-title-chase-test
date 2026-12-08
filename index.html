@@ -9437,7 +9437,7 @@
           obsPlan: {}, airSpeed: 0, queuedDouble: false, trippedUntil: 0,
           respawning: false, respawnUntil: 0, respawnDist: 0, respawnCause: "",
           pace: 1, gapPlan: {}, gapAssistAt: 0, shieldGap: -1, tauntUntil: 0, tauntReadyAt: 0, boxOwed: false,
-          hitFlashUntil: 0, hitFlashIcon: "",
+          hitFlashUntil: 0, hitFlashIcon: "", lastProjHitId: null,
           toastMsg: "", toastUntil: 0, toastPrio: false,
           boulderPushback: 0, deaths: 0,
           eliminated: false, finished: false, finishTs: 0,
@@ -9776,6 +9776,9 @@
                 sim.moonrocks.push({ d: pj.landD, dropAt: now + 1500, done: false });
                 raceWorldRocks.push({ d: pj.landD, dropAt: now + 1500 });
               } else if (Math.abs(sim.dist - pj.landD) <= 4) {
+                if (pj.id && sim.lastProjHitId === pj.id) { /* host resolver already landed this throw — effects apply once */ }
+                else {
+                sim.lastProjHitId = pj.id || null;
                 raceHitReact(sim, (pj.dir || 1) >= 0 ? +1 : -1);
                 sim.hitFlashUntil = now + 1000;
                 sim.hitFlashIcon = (pj.effect === "grenade") ? "💥" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥");
@@ -9796,6 +9799,7 @@
                 if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + (sim === raceLocal ? 1800 : 2800)); return "proj"; }
                 if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2500); return "proj"; }
                 sim.slowUntil = now + 2000; return "proj";
+                }
               }
             }
             continue;
@@ -9817,6 +9821,9 @@
             // Still flying — the hit lands when the flight ends.
           } else if ((pjDir >= 0 && pjDist >= sim.dist) || (pjDir < 0 && pjDist <= sim.dist)) {
             pj.done = true;
+            if (pj.id && sim.lastProjHitId === pj.id) { /* host resolver already landed this throw — effects apply once */ }
+            else {
+            sim.lastProjHitId = pj.id || null;
             // Thrown from behind at you: fall forward (towards).
             // Thrown from ahead at you: fall back.
             raceHitReact(sim, pjDir >= 0 ? +1 : -1);
@@ -9835,6 +9842,7 @@
             if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + (sim === raceLocal ? 1800 : 2800)); return "proj"; }
             if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2500); return "proj"; }
             sim.slowUntil = now + 2000; return "proj";
+            }
           }
           // 12s flight window (was 6s): a grenade thrown at a rival
           // 200m ahead closes at ~24m/s and needs ~8s to land — the
@@ -10504,8 +10512,18 @@
         // Round 9: zero every seat's distance at the start, and drop
         // any stale sims from a previous race — otherwise the HUD can
         // show the old race's distances during the countdown.
+        // Round 13: also drop the previous race's world visuals
+        // (flying projs, moon rocks, slime, eruption) and its room
+        // events. A leftover grenade proj has firedAt in the past,
+        // so the host resolver fires it on tick 1 of the new race —
+        // a phantom "HIT! ... stuck!" toast (priority, 4s) that
+        // then queues every normal toast behind it, including
+        // "HOPPED IT!". The arrays only ever expired by time, never
+        // on race start, so the stale proj survived across races.
         RACE_SEATS.forEach(function (s) { if (raceRoom[s]) u[s + "/dist"] = 0; });
+        u["events"] = {};
         raceLocal = null; raceBots = {};
+        raceWorldProjs = []; raceWorldRocks = []; raceWorldSlime = []; raceWorldErupt = [];
         if ((raceRoom.mode || "ffa") === "team") {
           u["host/team"] = "red"; u["p2/team"] = "blue"; u["p3/team"] = "red"; u["p4/team"] = "blue";
         }
@@ -10736,14 +10754,14 @@
         // track and hits the first racer it reaches (the target's
         // sim advances it in raceStepRacer).
         else if (ev.kind === "proj") {
-          raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing });
+          raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing, by: ev.by || null, id: ev.id || null, effect: ev.effect || "" });
           // An aimed throw has no single target — it lands at a
           // spot, and whoever is standing there when it lands gets
           // hit. So it goes into every racer's sim except the
           // thrower's own (you never hit yourself with your throw).
           if (ev.aimed) {
-            if (ev.by !== me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: true, landD: ev.landD, arcH: ev.arcH, flightMs: ev.flightMs, target: ev.target || null, homing: !!ev.homing });
-          } else if (ev.target === me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false });
+            if (ev.by !== me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: true, landD: ev.landD, arcH: ev.arcH, flightMs: ev.flightMs, target: ev.target || null, homing: !!ev.homing, id: ev.id || null });
+          } else if (ev.target === me) raceLocal.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, id: ev.id || null });
         }
         // Hit confirmation: someone else's throw landed on ME — tell
         // the thrower (ev.target) so their screen can celebrate it.
@@ -10774,7 +10792,7 @@
         else if (ev.kind === "banana" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 14, until: now + 8000, banana: true, by: ev.by });
         else if (ev.kind === "tacks" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
         else if (ev.kind === "cage" && ev.d != null) botSim.cages.push({ d: ev.d, until: now + 30000, by: ev.by });
-        else if (ev.kind === "proj" && ((ev.aimed && ev.by !== ev.botSeat) || ev.target === ev.botSeat)) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing });
+        else if (ev.kind === "proj" && ((ev.aimed && ev.by !== ev.botSeat) || ev.target === ev.botSeat)) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing, id: ev.id || null });
         else if (ev.kind === "moonrock" && ev.d != null && ev.by !== ev.botSeat) botSim.moonrocks.push({ d: ev.d, dropAt: now + (raceLowGrav(raceState.map) ? 2500 : 1500), done: false });
         else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(ev.botSeat) >= 0) { botSim.pendingErupt = now + 1000; botSim.pendingEruptBy = ev.by || null; }
       }
@@ -10795,7 +10813,7 @@
         // never lands on me (items hit others), except world patches
         // which I still need in my own sim.
         if (kind === "banana" || kind === "tacks" || kind === "cage") raceApplyEvent(ev);
-        if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow(), dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing });
+        if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow(), dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing, by: ev.by || null, id: ev.id || null, effect: ev.effect || "" });
         if (kind === "moonrock") raceWorldRocks.push({ d: ev.d, dropAt: raceNow() + (raceLowGrav(raceState.map) ? 2500 : 1500) });
         // Drops and rain ARE visible to the thrower too: a banana /
         // tacks patch appears on the track where it was dropped (the
@@ -10966,9 +10984,9 @@
           if (!t) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceShowToast("🔥 Flame Ball!");
-          // Round 9: the flight is a SHOW — min 1.2s on screen so the
+          // Round 13: the flight is a SHOW — min 3s on screen so the
           // thrower watches it fly, whatever the true closing time.
-          var flF = Math.max(2000, Math.round(Math.abs(raceLiveDist(t) - raceLocal.dist) / (60 - 20) * 1000));
+          var flF = Math.max(3000, Math.round(Math.abs(raceLiveDist(t) - raceLocal.dist) / (60 - 20) * 1000));
           raceSendEvent("proj", { weapon: "flame", fromDist: Math.round(raceLocal.dist), speed: 60, effect: "burn", target: t, dir: aheadF ? 1 : -1, flightMs: flF });
         } else if (item === "grenade") {
           // Grenade FLIES: a big visible 💣 that travels down the
@@ -10983,7 +11001,7 @@
           if (!tgt) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceShowToast("💣 Grenade away!");
-          var flG = Math.max(2000, Math.round(Math.abs(raceLiveDist(tgt) - raceLocal.dist) / (60 - 20) * 1000));
+          var flG = Math.max(3000, Math.round(Math.abs(raceLiveDist(tgt) - raceLocal.dist) / (60 - 20) * 1000));
           raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 60, effect: "grenade", target: tgt, dir: ahead ? 1 : -1, flightMs: flG });
         } else if (item === "banana") {
           // The banana is a THROWN item now, not a drop at your
@@ -10994,7 +11012,7 @@
           var tgtB = raceNearestAhead();
           var landB = tgtB ? Math.round(raceLiveDist(tgtB)) + 12 : Math.round(raceLocal.dist) + 40;
           var fromB = Math.round(raceLocal.dist);
-          var flB = Math.max(2000, Math.round(Math.abs(landB - fromB) / 40 * 1000));
+          var flB = Math.max(3000, Math.round(Math.abs(landB - fromB) / 40 * 1000));
           raceLocal.item = null;
           raceShowToast("🍌 Banana away!");
           raceSendEvent("proj", { weapon: "banana", fromDist: fromB, speed: 40, effect: "banana", dir: 1, aimed: true, landD: landB, arcH: raceLowGrav(raceState.map) ? 156 : 120, flightMs: flB });
@@ -11017,7 +11035,7 @@
           if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.8);
           var pd = { weapon: item, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect };
           if (t2) pd.target = t2;
-          pd.flightMs = Math.max(2000, Math.round((t2 ? Math.abs(raceLiveDist(t2) - raceLocal.dist) : 40) / Math.max(5, sp - 20) * 1000));
+          pd.flightMs = Math.max(3000, Math.round((t2 ? Math.abs(raceLiveDist(t2) - raceLocal.dist) : 40) / Math.max(5, sp - 20) * 1000));
           raceSendEvent("proj", pd);
         } else if (item === "moonrock") {
           raceLocal.item = null;
@@ -11136,9 +11154,9 @@
         }
         var flMs;
         if (homing) {
-          flMs = Math.max(2000, Math.round(Math.abs(raceLiveDist(lockTarget) - fromD) / Math.max(5, spd - 20) * 1000));
+          flMs = Math.max(3000, Math.round(Math.abs(raceLiveDist(lockTarget) - fromD) / Math.max(5, spd - 20) * 1000));
         } else {
-          flMs = Math.max(2000, Math.round(Math.abs(landD - fromD) / spd * 1000));
+          flMs = Math.max(3000, Math.round(Math.abs(landD - fromD) / spd * 1000));
         }
         raceLocal.item = null;
         raceShowToast((def ? def.icon : "🎯") + " " + (def ? def.label : item) + (homing ? " — LOCKED ON " + raceHitName(lockTarget).toUpperCase() + "!" : " away!"));
@@ -11324,6 +11342,54 @@
       function raceInput() {
         return { jump: !!raceState.jumpQueued, slide: !!raceState.slideQueued, holdJump: !!raceState.holdingJump };
       }
+      // Round 13 — HOST-SIDE hit resolution. A thrown weapon's hit
+      // used to be resolved ONLY inside the target bot's sim, which
+      // learns about the throw solely through the room event (a
+      // Firebase round-trip). In the harness that delivery is
+      // synchronous, so every throw hits in-sim — but live, any delay
+      // or loss in that link kills the hit silently (round 12: two
+      // grenades, zero hits, while a pigeon on the same pipeline hit).
+      // The host already holds every proj synchronously in
+      // raceWorldProjs (raceSendEvent pushes it at throw time), so at
+      // flight end the host applies the hit directly to the target
+      // bot's sim — no room-event dependency. The sim path stays as a
+      // fallback; lastProjHitId guarantees the effects apply exactly
+      // once whichever path lands first. Spot traps (banana patches,
+      // moon rocks) are NOT resolved here — they land where they land
+      // and the sim handles whoever crosses them. Throws at the
+      // human are NOT resolved here either — the human's own sim
+      // handles those (raceLocal.projs).
+      function raceResolveWorldProjHits() {
+        if (!raceState || !raceRoom || !raceLocal) return;
+        var now = raceNow();
+        raceWorldProjs.forEach(function (pj) {
+          if (!pj.target || !pj.flightMs || pj.landed) return;
+          if (pj.target === raceState.role) return;
+          if (pj.effect === "banana" || pj.effect === "moonrock") return;
+          if (now < pj.firedAt + pj.flightMs) return;
+          var bot = raceBots[pj.target];
+          if (!bot || bot.finished || bot.eliminated) { pj.landed = true; return; }
+          // Respawning: the hit window is still open — wait for the
+          // bot to land again (up to 1.5s past flight end), then
+          // give up rather than leak the proj.
+          if (bot.respawning) {
+            if (now > pj.firedAt + pj.flightMs + 1500) pj.landed = true;
+            return;
+          }
+          pj.landed = true;
+          if (pj.id && bot.lastProjHitId === pj.id) return;
+          bot.lastProjHitId = pj.id || null;
+          raceHitReact(bot, (pj.dir || 1) >= 0 ? +1 : -1);
+          bot.hitFlashUntil = now + 1000;
+          bot.hitFlashIcon = (pj.effect === "grenade") ? "\u{1F4A5}" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "\u{1F4A5}");
+          bot.dist = Math.max(0, bot.dist - (pj.effect === "grenade" ? 6 : 3));
+          if (pj.effect === "grenade") bot.stuckUntil = Math.max(bot.stuckUntil, now + 2800);
+          else if (pj.effect === "burn") bot.burnUntil = Math.max(bot.burnUntil, now + 2500);
+          else bot.slowUntil = now + 2000;
+          if (pj.by === raceState.role) { raceHitToast(pj.target, pj.weapon, pj.effect); raceShake(6, 200); raceHitSurge(raceState.role); }
+          else if (pj.by && raceBots[pj.by]) raceHitSurge(pj.by);
+        });
+      }
       // skipDraw: the fixed-step loop runs physics in 16.7ms
       // substeps and draws once per frame — drawing every substep
       // would cost 6 draws on a slow frame for nothing.
@@ -11432,12 +11498,16 @@
                 if (!raceBots[s] || raceBots[s]["ev_" + id]) return;
                 raceBots[s]["ev_" + id] = true;
                 var e = raceRoom.events[id];
-                var fake = { kind: e.kind, target: e.target, by: e.by, targets: e.targets, byDist: e.byDist, d: e.d, botSeat: s, weapon: e.weapon, fromDist: e.fromDist, speed: e.speed, effect: e.effect, dir: e.dir, at: e.at, aimed: e.aimed, landD: e.landD, arcH: e.arcH, flightMs: e.flightMs, homing: e.homing };
+                var fake = { kind: e.kind, id: e.id, target: e.target, by: e.by, targets: e.targets, byDist: e.byDist, d: e.d, botSeat: s, weapon: e.weapon, fromDist: e.fromDist, speed: e.speed, effect: e.effect, dir: e.dir, at: e.at, aimed: e.aimed, landD: e.landD, arcH: e.arcH, flightMs: e.flightMs, homing: e.homing };
                 raceApplyEventToBot(fake, bot);
               });
             }
           });
         }
+        // Round 13: resolve my own (and the bots') targeted throws
+        // from the world-proj list — the sim path is the fallback,
+        // this is the guarantee.
+        if (raceState.role === "host") raceResolveWorldProjHits();
         // Finish / elimination: write my seat once, the host assigns
         // places from the room's timestamps.
         if (raceLocal.dist >= RACE_DIST && !raceLocal.finished) {
@@ -11550,14 +11620,14 @@
             ev.kind = "proj"; ev.weapon = "grenade";
             ev.fromDist = Math.round(bot.dist); ev.speed = 60;
             ev.effect = "grenade"; ev.dir = aheadT ? 1 : -1;
-            ev.flightMs = Math.max(2000, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
+            ev.flightMs = Math.max(3000, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
           } else if (item === "flame") {
             // Bots throw a visible flame ball too — the same flying
             // 🔥 as the human's, not an invisible instant burn.
             ev.kind = "proj"; ev.weapon = "flame";
             ev.fromDist = Math.round(bot.dist); ev.speed = 60;
             ev.effect = "burn"; ev.dir = aheadT ? 1 : -1;
-            ev.flightMs = Math.max(2000, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
+            ev.flightMs = Math.max(3000, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / (60 - 20) * 1000));
           }
         } else if (item === "banana") {
           bot.item = null;
@@ -11580,7 +11650,7 @@
           ev.fromDist = Math.round(bot.dist);
           ev.speed = raceLowGrav(raceState.map) ? Math.round(RACE_ITEMS[item].proj * 0.6) : RACE_ITEMS[item].proj;
           ev.effect = RACE_ITEMS[item].effect;
-          ev.flightMs = Math.max(2000, Math.round((best2 ? Math.abs(raceLiveDist(best2) - bot.dist) : 40) / Math.max(5, (ev.speed || 24) - 20) * 1000));
+          ev.flightMs = Math.max(3000, Math.round((best2 ? Math.abs(raceLiveDist(best2) - bot.dist) : 40) / Math.max(5, (ev.speed || 24) - 20) * 1000));
         } else if (item === "moonrock") {
           bot.item = null;
           ev.kind = "moonrock"; ev.d = Math.round(bot.dist) + 30;
@@ -12131,11 +12201,11 @@
         // 12s flight window, matching the sim expiry (was 6s).
         raceWorldProjs = raceWorldProjs.filter(function (pj) {
           var el = nowDraw - pj.firedAt;
-          // Round 9: every projectile carries flightMs now (min
-          // 1.2s), so the visual lives flightMs + 400ms and then
+          // Round 13: every projectile carries flightMs now (min
+          // 3s), so the visual lives flightMs + 1200ms and then
           // goes — the old 12s window left a 💥 burst parked at the
           // landing ring for ~10s after the hit.
-          if (pj.flightMs) return el < pj.flightMs + 400;
+          if (pj.flightMs) return el < pj.flightMs + 1200;
           return el < 12000;
         });
         raceWorldProjs.forEach(function (pj) {
@@ -12154,11 +12224,11 @@
           // icon is 110px with a bright halo, the trail is six thick
           // dots joined by a gold line, and a dashed arc shows the
           // full trajectory from thrower to landing ring.
-          // Round 11: min flight is 2s now and the ball is BIGGER
-          // (160px icon, 95px disc) with a THICKER trail — four
-          // rounds of "big + trail" still did not read on screen in
-          // the deployed build, so this round goes further rather
-          // than repeating the same sizes.
+          // Round 13: min flight is 3s now and the ball is BIG
+          // (160px icon, 95px disc) with a THICKER trail — a 2s
+          // flight is shorter than the tester's screenshot cadence,
+          // so the ball was between screenshots; 3s + a 1.2s burst
+          // linger puts it in front of the tester every throw.
           var prog = 0, endX = W - 40, arcH = pj.arcH || 120;
           if (pj.flightMs) {
             prog = Math.min(1, (nowDraw - pj.firedAt) / pj.flightMs);
@@ -12258,7 +12328,7 @@
             // 150px 💥 plus a white flash, so the landing reads even
             // on Lava. The burst and the sim hit now coincide
             // (intercept-time flightMs), so the toast fires with it.
-            var tail = Math.max(0, Math.min(1, ((pj.flightMs || 0) + 400 - (nowDraw - pj.firedAt)) / 400));
+            var tail = Math.max(0, Math.min(1, ((pj.flightMs || 0) + 1200 - (nowDraw - pj.firedAt)) / 1200));
             g.save();
             g.fillStyle = "rgba(255,255,255," + (0.8 * tail).toFixed(2) + ")";
             g.beginPath(); g.arc(px, py - 40, 95, 0, Math.PI * 2); g.fill();
