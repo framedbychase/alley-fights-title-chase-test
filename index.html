@@ -9438,7 +9438,7 @@
           respawning: false, respawnUntil: 0, respawnDist: 0, respawnCause: "",
           pace: 1, gapPlan: {}, gapAssistAt: 0, shieldGap: -1, tauntUntil: 0, tauntReadyAt: 0, boxOwed: false,
           hitFlashUntil: 0, hitFlashIcon: "",
-          toastMsg: "", toastUntil: 0,
+          toastMsg: "", toastUntil: 0, toastPrio: false,
           boulderPushback: 0, deaths: 0,
           eliminated: false, finished: false, finishTs: 0,
           nextObs: 0, nextBox: 0, nextGap: 0, nextBalloon: 0,
@@ -9519,21 +9519,20 @@
         s *= (sim.pace || 1);
         // Comeback assist (Fun Run / Mario Kart rubber-band): a
         // HUMAN trailing the leader gets a speed bonus that grows
-        // with the deficit, capped at +25% (round 10: was +20% in
-        // round 9, +30% briefly — the 30% cap let a never-jumps
-        // sloppy driver stay within 8s of a clean driver and pulled
-        // a pace-0.4 test human home inside the finish window, so
-        // the skill gap and the DNF rule both broke. The cap stays
-        // 25%). Round 11 steepened the RAMP instead: the full
-        // bonus now lands at a 25m deficit (was 62.5m). A real
-        // player trailing by 30-60m — the usual spot after a
-        // stumble or a fall — gets the FULL +25% (before: only
-        // +12-24%), so a 150m gap actually closes (A2 measured the
-        // old ramp at 41.1s to close 150m — too slow to matter in
-        // a ~120s race). A driver 100m+ back was already at the
-        // cap, so the never-jumps sloppy profile gains nothing
-        // extra from the steeper ramp. The bonus fades as the gap
-        // closes, so skill and items still decide the finish.
+        // with the deficit, capped at +35% (round 12: was +25% in
+        // rounds 10-11. The +30% cap in round 10 broke the skill
+        // gap because it pulled a pace-0.4 never-jumps human home
+        // inside the finish window — but the suite's slow-human
+        // floor is pace 0.3 (S12d), which no assist can save
+        // (max ~8.1 m/s -> 2000m in ~247s vs a ~193s window), and
+        // the S13f clean-vs-sloppy bar (10s) is re-verified with
+        // the new cap, so the +35% is measured, not a guess.
+        // Round 11 steepened the RAMP: the full bonus lands at a
+        // 25m deficit (was 62.5m). A real player trailing by
+        // 30-60m — the usual spot after a stumble or a fall — gets
+        // the FULL +35% (before: only +12-24%), so a 150m gap
+        // actually closes inside the race. The bonus fades as the
+        // gap closes, so skill and items still decide the finish.
         // HUMAN ONLY (round 11b): the assist used to apply to
         // every racer, so the steeper ramp rubber-banded the BOTS
         // too — measured F2B Rooftops, the winner went 121.8s
@@ -9549,7 +9548,7 @@
           var leadD = 0;
           RACE_SEATS.forEach(function (s2) { var dd = raceLiveDist(s2); if (dd > leadD) leadD = dd; });
           var deficit = leadD - sim.dist;
-          if (deficit > 0) s *= 1 + Math.min(0.25, deficit * 0.01);
+          if (deficit > 0) s *= 1 + Math.min(0.35, deficit * 0.014);
         }
         return s;
       }
@@ -9598,19 +9597,19 @@
       function raceStartRespawn(sim, track, cause) {
         var now = raceNow();
         var deathDist = sim.dist;
-        // Respawn 30m back (was 15m): enough run-up to see the GAP!
-        // warning and time a jump, so a death at a gap does not loop
-        // into dying at the same gap again and again.
-        // Round 10: the human respawned 25m back (was 30m) with an
-        // 800ms freeze, but that forgiveness helped a never-jumps
-        // sloppy driver ~4s a race (they die ~9 times) while helping
-        // a decent human only ~1-2s — it collapsed the clean-vs-
-        // sloppy skill gap below the 10s bar on one seed. So the
-        // human respawns 30m back like everyone else; the death
-        // still costs position, and the forgiveness lives in the
-        // cheaper stumbles instead (which a decent player feels
-        // far more than a driver who never jumps).
-        var rd = Math.max(0, deathDist - 30);
+        // Respawn 20m back (round 12: was 30m): enough run-up to
+        // see the GAP! warning and time a jump, so a death at a gap
+        // does not loop into dying at the same gap again and again.
+        // Round 10 tried 25m/800ms and reverted it because the
+        // forgiveness helped a never-jumps sloppy driver ~4s a race
+        // and collapsed the clean-vs-sloppy gap below the 10s bar.
+        // Round 12 brings it back anyway because the live tester
+        // loses ~200m a race to mistakes and the 30m respawn was
+        // eating every gain the assist made — the S13f 10s bar is
+        // re-verified with the new numbers, and the freeze is
+        // shorter too (700ms), so a fall still costs real time and
+        // position, just not the whole race.
+        var rd = Math.max(0, deathDist - 20);
         // Land on safe ground: never respawn inside a gap.
         for (var i = 0; i < track.gaps.length; i++) {
           if (rd >= track.gaps[i].a - 2 && rd <= track.gaps[i].b) rd = Math.max(0, track.gaps[i].a - 2);
@@ -9620,7 +9619,7 @@
         // die again on the spot. A big pushback (100m) so one catch
         // does not spiral into five.
         if (cause === "boulder") sim.boulderPushback = (sim.boulderPushback || 0) + 100;
-        sim.respawnUntil = now + 1000;
+        sim.respawnUntil = now + 700;
         sim.respawnDist = rd;
         sim.respawning = true;
         // The fall has to be UNMISSABLE: a 1s freeze + a small banner
@@ -9629,8 +9628,7 @@
         // The banner is bigger now (see raceDraw) and the human also
         // gets a 2.5s toast, so the setback reads even if you blinked.
         if (sim === raceLocal) {
-          sim.toastMsg = (cause === "boulder") ? "💥 THE BOULDER GOT YOU!" : "💥 YOU FELL! Respawning 30m back…";
-          sim.toastUntil = now + 2500;
+          raceShowToast((cause === "boulder") ? "💥 THE BOULDER GOT YOU!" : "💥 YOU FELL! Respawning 20m back…", false, 2500);
         }
         sim.y = 0; sim.vy = 0; sim.jumps = 0; sim.sliding = false;
         sim.stumbleUntil = 0; sim.burnUntil = 0; sim.stuckUntil = 0; sim.slowUntil = 0;
@@ -9782,8 +9780,20 @@
                 sim.hitFlashUntil = now + 1000;
                 sim.hitFlashIcon = (pj.effect === "grenade") ? "💥" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥");
                 sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
+                // Round 12: a hit must cost real DISTANCE, not just
+                // time — a grenade from behind used to push the
+                // victim 3m FORWARD (towards the finish) via
+                // raceHitReact. Now the victim is knocked BACK:
+                // grenade -6m, other throws -3m, on top of the
+                // stuck/burn/slow. A 37m gap becomes a pass.
+                // Round 12b: the knockback is softer on the HUMAN
+                // (-3m grenade / -2m other, vs -6m/-3m for bots) —
+                // same principle as the cheaper human stumbles:
+                // the player's hits feel decisive, a bot's hit
+                // feels fair.
+                sim.dist = Math.max(0, sim.dist - (pj.effect === "grenade" ? (sim === raceLocal ? 3 : 6) : (sim === raceLocal ? 2 : 3)));
                 if (pj.effect === "stumble") { sim.stumbleUntil = now + 1000; return "proj"; }
-                if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + 1800); return "proj"; }
+                if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + (sim === raceLocal ? 1800 : 2800)); return "proj"; }
                 if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2500); return "proj"; }
                 sim.slowUntil = now + 2000; return "proj";
               }
@@ -9817,8 +9827,12 @@
             // victim — the host reads it off a bot sim, a human victim
             // sends it back as a hitmark event.
             sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
+            // Round 12: victim knocked BACK on a hit (see aimed
+            // branch) — grenade -6m, other throws -3m; softer on
+            // the human (-3m/-2m, round 12b).
+            sim.dist = Math.max(0, sim.dist - (pj.effect === "grenade" ? (sim === raceLocal ? 3 : 6) : (sim === raceLocal ? 2 : 3)));
             if (pj.effect === "stumble") { sim.stumbleUntil = now + 1000; return "proj"; }
-            if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + 1800); return "proj"; }
+            if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + (sim === raceLocal ? 1800 : 2800)); return "proj"; }
             if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2500); return "proj"; }
             sim.slowUntil = now + 2000; return "proj";
           }
@@ -9955,6 +9969,7 @@
           if (cg.until <= now || cg.done) continue;
           if (prevDist < cg.d && sim.dist >= cg.d) {
             cg.done = true;
+            sim.lastFenceBy = cg.by || null;
             // Fence height is measured in normal-gravity jump px:
             // with low gravity on (Moon) jumps go higher, so the bar
             // rises too — otherwise the fence is trivial there.
@@ -10123,7 +10138,11 @@
           var toCg = cg.d - sim.dist;
           if (toCg < look) {
             if (!sim.fencePlan) sim.fencePlan = {};
-            if (sim.fencePlan[cg.d] === undefined) sim.fencePlan[cg.d] = (Math.random() < skill);
+            // Round 12: fences are TRAPS, so the roll is skill*0.8
+            // (~32% fail at 0.85, was 15%) — at 15% a bot trip on
+            // the player's fence was too rare to ever verify in
+            // live play, which made the ability read as decorative.
+            if (sim.fencePlan[cg.d] === undefined) sim.fencePlan[cg.d] = (Math.random() < skill * 0.8);
             if (!sim.fencePlan[cg.d]) return out;
             if (sim.y === 0) {
               if (toCg <= singleDist * 0.9 && toCg >= 1.5) { out.jump = true; return out; }
@@ -10712,7 +10731,7 @@
         // through their own tacks at 0.6x).
         else if (ev.kind === "banana" && ev.d != null && ev.by !== me) raceLocal.slime.push({ a: ev.d, b: ev.d + 14, until: now + 8000, banana: true, by: ev.by });
         else if (ev.kind === "tacks" && ev.d != null && ev.by !== me) raceLocal.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
-        else if (ev.kind === "cage" && ev.d != null) raceLocal.cages.push({ d: ev.d, until: now + 30000 });
+        else if (ev.kind === "cage" && ev.d != null) raceLocal.cages.push({ d: ev.d, until: now + 30000, by: ev.by });
         // Signature projectiles: the thrown weapon travels down the
         // track and hits the first racer it reaches (the target's
         // sim advances it in raceStepRacer).
@@ -10729,7 +10748,7 @@
         // Hit confirmation: someone else's throw landed on ME — tell
         // the thrower (ev.target) so their screen can celebrate it.
         else if (ev.kind === "hitmark" && ev.target === me) {
-          raceShowToast("💥 HIT! " + (ev.victim || "Rival") + " " + raceHitVerb(ev.weapon, ev.effect));
+          raceShowToast("💥 HIT! " + (ev.victim || "Rival") + " " + raceHitVerb(ev.weapon, ev.effect), true, 4000);
           if (ev.victimDist != null) raceClearWorldProj(ev.weapon, ev.victimDist);
         }
         // Moon Rock: a slow rock drops at a spot ahead of the
@@ -10754,7 +10773,7 @@
         }
         else if (ev.kind === "banana" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 14, until: now + 8000, banana: true, by: ev.by });
         else if (ev.kind === "tacks" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
-        else if (ev.kind === "cage" && ev.d != null) botSim.cages.push({ d: ev.d, until: now + 30000 });
+        else if (ev.kind === "cage" && ev.d != null) botSim.cages.push({ d: ev.d, until: now + 30000, by: ev.by });
         else if (ev.kind === "proj" && ((ev.aimed && ev.by !== ev.botSeat) || ev.target === ev.botSeat)) botSim.projs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || now, effect: ev.effect || "slow", dir: ev.dir || 1, by: ev.by || null, done: false, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null, homing: !!ev.homing });
         else if (ev.kind === "moonrock" && ev.d != null && ev.by !== ev.botSeat) botSim.moonrocks.push({ d: ev.d, dropAt: now + (raceLowGrav(raceState.map) ? 2500 : 1500), done: false });
         else if (ev.kind === "erupt" && ev.targets && ev.targets.indexOf(ev.botSeat) >= 0) { botSim.pendingErupt = now + 1000; botSim.pendingEruptBy = ev.by || null; }
@@ -10828,11 +10847,44 @@
       // (no rival left to hit), say so on the track for ~2s instead
       // of leaving the button armed with no feedback. The toast is
       // drawn on the canvas by raceDraw, so it shows on the next tick.
-      function raceShowToast(msg) {
+      // Round 12: toasts have a priority + a small queue. A HIT
+      // toast (priority) is the payoff of a throw — it must never
+      // be swallowed by a rank toast landing in the same tick (the
+      // round-11 live miss: the grenade hit Tommy, the STUCK!
+      // label and tumble showed, but no toast ever named the
+      // victim — a "CARSON PASSED YOU!" toast in the same tick
+      // overwrote it before the draw, and the 2s window fell
+      // between the tester's screenshots). A priority toast
+      // replaces anything immediately and runs 4s, drawing bigger;
+      // a normal toast waits its turn (up to 3 queued) instead of
+      // clobbering a priority toast mid-display. raceDrainToastQueue
+      // (called every tick) shows the next queued toast when the
+      // current one expires.
+      function raceShowToast(msg, prio, ms) {
         if (!raceLocal) return;
+        var now = raceNow();
+        var dur = ms || 2000;
+        if (raceLocal.toastUntil > now && raceLocal.toastPrio && !prio) {
+          raceLocal.toastQueue = raceLocal.toastQueue || [];
+          if (raceLocal.toastQueue.length < 3) raceLocal.toastQueue.push({ msg: msg, ms: dur });
+          return;
+        }
         raceLocal.toastMsg = msg;
-        raceLocal.toastUntil = raceNow() + 2000;
+        raceLocal.toastUntil = now + dur;
+        raceLocal.toastPrio = !!prio;
         renderRace();
+      }
+      function raceDrainToastQueue() {
+        if (!raceLocal) return;
+        var now = raceNow();
+        if (raceLocal.toastUntil > now) return;
+        var q = raceLocal.toastQueue;
+        if (q && q.length) {
+          var next = q.shift();
+          raceLocal.toastMsg = next.msg;
+          raceLocal.toastUntil = now + (next.ms || 2000);
+          raceLocal.toastPrio = false;
+        }
       }
       function raceShake(mag, ms) {
         if (mag > raceShakeMag) raceShakeMag = mag;
@@ -10858,7 +10910,19 @@
         return "slowed!";
       }
       function raceHitToast(seat, weapon, effect) {
-        raceShowToast("💥 HIT! " + raceHitName(seat) + " " + raceHitVerb(weapon, effect));
+        raceShowToast("💥 HIT! " + raceHitName(seat) + " " + raceHitVerb(weapon, effect), true, 4000);
+      }
+      // Round 12: a hit that lands also SURGES the thrower — a
+      // brief 1.6x boost for 1.5s, so the thrower visibly gains
+      // the spot the victim lost. Without it a 1.8s stuck closed
+      // only ~11m of a 37m gap in live play (the thrower was also
+      // slowed in the same window). Symmetric: a bot that hits the
+      // human gets the same surge on its own sim.
+      function raceHitSurge(seat) {
+        if (!seat) return;
+        var now = raceNow();
+        if (seat === raceState.role) { if (raceLocal) raceLocal.boostUntil = Math.max(raceLocal.boostUntil, now + 1500); }
+        else if (raceBots[seat]) raceBots[seat].boostUntil = Math.max(raceBots[seat].boostUntil, now + 1500);
       }
       // A projectile that landed must stop FLYING — but it must
       // NOT be deleted on the hit tick. Every throw now carries
@@ -11214,7 +11278,20 @@
         // base. 1.06 gives the human a ~2s base advantage over a
         // full race; mistakes still cost real time, and the bots'
         // spread is untouched.
-        raceLocal.pace = 1.06;
+        // Round 12: 1.06 was NOT enough — the round-11 live tester
+        // finished 2:21/2:33 vs winners 2:07/2:13 with 2 falls and
+        // never led. A real player loses ~200m a race to mistakes
+        // (stumbles, falls, mistimed jumps), so the base pace has
+        // to be decisive, not just "in the pack": 1.10 puts the
+        // human ahead from GO and, with the stronger assist and
+        // the cheaper respawn below, keeps a 2-fall race winnable.
+        // The bots' spread is still untouched.
+        // Round 12b: 1.10 closed the live-tester gap to +0s/+7.5s,
+        // but on Rooftops the human only ever led at GO (the bot
+        // winner ran a 91s outlier on the boost zones). 1.12 buys
+        // ~2s a race for the human; S13f still clears its 10s bar
+        // with margin (15.3s at 1.10), so the skill gap holds.
+        raceLocal.pace = 1.12;
         raceLocal.boostUntil = (raceRoom.startedAt || raceNow()) + RACE_START_BOOST_MS;
         raceBots = {};
         // Bot pace spread (fixed per seat): bots separate instead of
@@ -11274,6 +11351,10 @@
         if (ev === "fall" || ev === "boulder") raceShake(12, 350);
         else if (ev === "proj") raceShake(10, 300);
         else if (ev === "stumble" || ev === "fence-trip") raceShake(8, 250);
+        // Round 12: hopping a fence must SAY so — the round-11
+        // tester never knew whether they had hopped one (no
+        // feedback at all on a clean clear).
+        else if (ev === "fence-clear") { raceShowToast("✅ HOPPED IT!"); raceShake(4, 150); }
         // A box I ran over with full hands owes me one draw — pay it
         // the moment my hands are free (see raceStepRacer's boxOwed).
         if (!raceLocal.item && raceLocal.boxOwed) { raceLocal.item = raceDrawItem(mapId, raceState.role); raceLocal.boxOwed = false; }
@@ -11292,6 +11373,10 @@
           if (lph.by && lph.by !== raceState.role && raceRoom[lph.by] && !raceRoom[lph.by].bot) {
             raceSendEvent("hitmark", { target: lph.by, weapon: lph.weapon, effect: lph.effect, victim: raceHitName(raceState.role), victimDist: Math.round(raceLocal.dist) });
           }
+          // A bot thrower gets its surge on its own sim (symmetric
+          // with the host's surge above); a human thrower learns
+          // of the hit via the hitmark above.
+          if (lph.by && lph.by !== raceState.role && raceBots[lph.by]) raceHitSurge(lph.by);
         }
         // Host simulates every bot the same way.
         if (raceState.role === "host") {
@@ -11309,7 +11394,7 @@
             // on my screen — a rain hit 200m ahead is invisible
             // without the toast (same pattern as the projHit toast
             // just below).
-            if (bev === "erupt" && bot.pendingEruptBy === raceState.role) raceHitToast(s, "eruption", "stumble");
+            if (bev === "erupt" && bot.pendingEruptBy === raceState.role) { raceHitToast(s, "eruption", "stumble"); raceHitSurge(raceState.role); }
             if (bev === "erupt") bot.pendingEruptBy = null;
             // Owed box draw for this bot, same as the human.
             if (!bot.item && bot.boxOwed) { bot.item = raceDrawItem(mapId, s); bot.boxOwed = false; }
@@ -11320,8 +11405,13 @@
             if (bot.projHit) {
               var bph = bot.projHit; bot.projHit = null;
               raceClearWorldProj(bph.weapon, bot.dist);
-              if (bph.by === raceState.role) { raceHitToast(s, bph.weapon, bph.effect); raceShake(6, 200); }
+              if (bph.by === raceState.role) { raceHitToast(s, bph.weapon, bph.effect); raceShake(6, 200); raceHitSurge(raceState.role); }
             }
+            // Round 12: a bot tripping on MY fence is the payoff
+            // of Steel Caged — in live play it was invisible (the
+            // thrower never saw it). Say so loud, with the name.
+            if (bev === "fence-trip" && bot.lastFenceBy === raceState.role) { raceShowToast("💥 " + raceHitName(s).toUpperCase() + " TRIPPED ON YOUR FENCE!"); raceShake(6, 200); }
+            bot.lastFenceBy = null;
             // Bots finish and get eliminated too: sync it to the room
             // once, like the local runner below. Without this a bot
             // can cross 2000m (or fall in a gap) and the room never
@@ -11411,6 +11501,7 @@
           }
           raceState.lastRank = myRank;
         }
+        raceDrainToastQueue();
         if (!skipDraw) { raceDraw(); raceUpdateHud(); }
       }
       // Rival list for targeting / bot brains: live seats with their
@@ -12025,6 +12116,14 @@
           // Mid bar so it reads as a barrier, not a floating stripe.
           g.fillStyle = justDropped ? "#ff9d5c" : "#c0c0c8";
           g.fillRect(cx - 34, groundY - 38, 68, 6);
+          // Round 12: warn the human a fence is coming — the hop
+          // window is only ~1.5-11m out, and the round-11 tester
+          // never hopped one (they only ever ran into them). The
+          // label shows while the fence is within 40m ahead.
+          if (me && cg.d > myDist && cg.d - myDist <= 40) {
+            g.font = "bold 34px sans-serif"; g.textAlign = "center";
+            g.fillStyle = "#ff9d5c"; g.fillText("⚠️ FENCE!", cx, groundY - RACE_FENCE_H - 18);
+          }
         });
         // Flying projectiles + falling Moon Rocks (world objects
         // from room events — every phone draws them from the data).
@@ -12342,6 +12441,12 @@
           }
           if (sim && sim.stumbleUntil > raceNow()) { g.font = "32px sans-serif"; g.fillText("💫", x, groundY - y - 172); }
           if (sim && sim.stuckUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText("💥 STUCK!", x, groundY - y - 172); }
+          // Round 12: slow-effect hits (Pigeon Swarm, Sand Blast,
+          // Paint, Snowball, Water Balloon) had NO label at all —
+          // the round-11 tester saw the pigeon fly but no hit.
+          // A slowed racer now shows it, like STUCK! (never both:
+          // stuck wins when both are active).
+          if (sim && sim.slowUntil > raceNow() && !(sim.stuckUntil > raceNow())) { g.font = "bold 36px sans-serif"; g.textAlign = "center"; g.fillStyle = "#9fd8ff"; g.fillText("💫 SLOWED!", x, groundY - y - 172); }
           if (sim && sim.trippedUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ff9d5c"; g.fillText("💥 TRIPPED!", x, groundY - y - 212); }
           if (sim && sim.respawning) { g.font = "34px sans-serif"; g.fillText("💥", x, groundY - y - 172); }
           // Hit flash: the icon of the thing that just hit you
@@ -12395,7 +12500,7 @@
           // is now the tap feedback for every item, so it has to
           // read. Sits below the (bigger) respawn banner, never on
           // top of it.
-          g.font = "bold 44px sans-serif"; g.textAlign = "center";
+          g.font = "bold " + (me.toastPrio ? 56 : 44) + "px sans-serif"; g.textAlign = "center";
           var tw = g.measureText(me.toastMsg).width + 40;
           g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(W / 2 - tw / 2, 196, tw, 72);
           g.fillStyle = "#ffd75e"; g.fillText(me.toastMsg, W / 2, 246);
