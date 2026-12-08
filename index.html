@@ -9508,7 +9508,7 @@
         s *= (sim.pace || 1);
         // Comeback assist (Fun Run / Mario Kart rubber-band): a
         // racer trailing the leader gets a speed bonus that grows
-        // with the deficit, capped at +20% — the leader gets no
+        // with the deficit, capped at +25% — the leader gets no
         // free ride. The bonus is strong enough that a trailer
         // actually closes and passes (the old +12% cap let a
         // trailer stabilise ~100m back and never catch up, so the
@@ -9519,7 +9519,7 @@
           var leadD = 0;
           RACE_SEATS.forEach(function (s2) { var dd = raceLiveDist(s2); if (dd > leadD) leadD = dd; });
           var deficit = leadD - sim.dist;
-          if (deficit > 0) s *= 1 + Math.min(0.20, deficit * 0.0025);
+          if (deficit > 0) s *= 1 + Math.min(0.25, deficit * 0.003);
         }
         return s;
       }
@@ -9642,7 +9642,7 @@
         // always ends past it. Dlow, Dec 8: hold-to-climb is "not
         // clean" — one clean tap is the whole interaction.
         if (sim.climbing) {
-          var cProg = Math.min(1, (now - sim.climbStart) / 1000);
+          var cProg = Math.min(1, (now - sim.climbStart) / 1200);
           sim.dist += RACE_BASE_SPEED * 0.5 * dt;
           sim.y = Math.sin(cProg * Math.PI) * (RACE_CAGE_H + 60);
           if (cProg >= 1) {
@@ -9689,11 +9689,11 @@
         // no-input pin costs ~2s total, not ~3s (round 8: the
         // tester sat pinned ~3s while aiming and it read as stuck).
         if (sim.stoppedAtCage > 0 && !input.holdJump && !input.jump) {
-          if (now - sim.stoppedAtCage > 1000) { sim.stoppedAtCage = 0; sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1000; sim.climbCageD = sim.pinnedCageD || sim.dist; return ev; }
+          if (now - sim.stoppedAtCage > 1000) { sim.stoppedAtCage = 0; sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1200; sim.climbCageD = sim.pinnedCageD || sim.dist; if (sim === raceLocal) raceShowToast("🧗 CLIMBING OUT!"); return ev; }
           return ev;
         }
-        if (sim.stoppedAtCage > 0 && (input.holdJump || input.jump)) {
-          sim.stoppedAtCage = 0; sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1000; sim.climbCageD = sim.pinnedCageD || sim.dist; return ev;
+        if (sim.stoppedAtCage > 0 && (input.holdJump || input.jump || (sim.climbQueuedAt && now - sim.climbQueuedAt < 1500))) {
+          sim.stoppedAtCage = 0; sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1200; sim.climbCageD = sim.pinnedCageD || sim.dist; sim.climbQueuedAt = 0; if (sim === raceLocal) raceShowToast("🧗 CLIMBING OUT!"); return ev;
         }
         if (input.jump) raceDoJump(sim, mapId, false);
         if (input.slide) raceDoSlide(sim, mapId);
@@ -9798,8 +9798,8 @@
                 sim.hitFlashIcon = (pj.effect === "grenade") ? "💥" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥");
                 sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
                 if (pj.effect === "stumble") { sim.stumbleUntil = now + 1000; return "proj"; }
-                if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + 1200); return "proj"; }
-                if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2000); return "proj"; }
+                if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + 1800); return "proj"; }
+                if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2500); return "proj"; }
                 sim.slowUntil = now + 2000; return "proj";
               }
             }
@@ -9810,7 +9810,17 @@
           // it meets you from the front.
           var pjDir = pj.dir || 1;
           var pjDist = pj.fromDist + pjDir * pj.speed * (now - pj.firedAt) / 1000;
-          if ((pjDir >= 0 && pjDist >= sim.dist) || (pjDir < 0 && pjDist <= sim.dist)) {
+          // Round 9: a throw at a rival 4m away used to land in ~67ms
+          // — two frames, invisible. The flight is a SHOW now: the
+          // projectile stays in the air for flightMs (min 1.2s) and
+          // only THEN lands, so the thrower watches it fly the whole
+          // arc. The sim hit and the on-screen arrival coincide at
+          // flightMs — the proj closes at 40 m/s vs a 20 m/s target,
+          // so it has always passed the target by then.
+          var pjFlightMs = pj.flightMs || 0;
+          if (pjFlightMs && now - pj.firedAt < pjFlightMs) {
+            // Still flying — the hit lands when the flight ends.
+          } else if ((pjDir >= 0 && pjDist >= sim.dist) || (pjDir < 0 && pjDist <= sim.dist)) {
             pj.done = true;
             // Thrown from behind at you: fall forward (towards).
             // Thrown from ahead at you: fall back.
@@ -9823,8 +9833,8 @@
             // sends it back as a hitmark event.
             sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
             if (pj.effect === "stumble") { sim.stumbleUntil = now + 1000; return "proj"; }
-            if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + 1200); return "proj"; }
-            if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2000); return "proj"; }
+            if (pj.effect === "grenade") { sim.stuckUntil = Math.max(sim.stuckUntil, now + 1800); return "proj"; }
+            if (pj.effect === "burn") { sim.burnUntil = Math.max(sim.burnUntil, now + 2500); return "proj"; }
             sim.slowUntil = now + 2000; return "proj";
           }
           // 12s flight window (was 6s): a grenade thrown at a rival
@@ -9952,12 +9962,17 @@
         for (var c = 0; c < sim.cages.length; c++) {
           var cg = sim.cages[c];
           if (cg.until <= now) continue;
+          // A jump tap just before the cage queues the climb: the tap
+          // would otherwise fire a normal jump (which can't clear a
+          // cage) and be consumed, so the player pins with no input
+          // left and the climb only starts on the 1s auto-climb.
+          if (input.jump && cg.d > sim.dist && cg.d - sim.dist < 10) sim.climbQueuedAt = now;
           if (prevDist < cg.d && sim.dist >= cg.d) {
             // Cage height is measured in normal-gravity jump px: with
             // low gravity on (Moon) jumps go higher, so the bar rises
             // too — otherwise a plain double jump clears it there.
             if (sim.y > RACE_CAGE_H / raceGravity(mapId)) { ev = "cage-clear"; }
-            else if (input.holdJump || input.jump) { sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1000; sim.climbCageD = cg.d; ev = "cage-climb"; }
+            else if (input.holdJump || input.jump || (sim.climbQueuedAt && now - sim.climbQueuedAt < 1500)) { sim.climbing = true; sim.climbStart = now; sim.climbUntil = now + 1200; sim.climbCageD = cg.d; sim.climbQueuedAt = 0; if (sim === raceLocal) raceShowToast("🧗 CLIMBING OUT!"); ev = "cage-climb"; }
             else { sim.dist = cg.d - 0.5; sim.stoppedAtCage = now; sim.pinnedCageD = cg.d; ev = "cage-stop"; }
             break;
           }
@@ -10169,7 +10184,7 @@
           var ab = ability || null;
           if (ab === "dash" && !ob && !gp) out.useAbility = true;
           else if (ab === "shock" && near) out.useAbility = true;
-          else if (ab === "cage" && behind) out.useAbility = true;
+          else if (ab === "cage" && behind && (sim.dist - behind.dist) < 30) out.useAbility = true;
         }
         return out;
       }
@@ -10455,6 +10470,11 @@
         // Team mode: alternate seats red/blue so each team is two
         // racers (host + p3 red, p2 + p4 blue).
         var u = { phase: "rcount", countdownAt: raceNow() + RACE_COUNTDOWN_MS, startedAt: 0, finishWindowUntil: 0, winnerTeam: null };
+        // Round 9: zero every seat's distance at the start, and drop
+        // any stale sims from a previous race — otherwise the HUD can
+        // show the old race's distances during the countdown.
+        RACE_SEATS.forEach(function (s) { if (raceRoom[s]) u[s + "/dist"] = 0; });
+        raceLocal = null; raceBots = {};
         if ((raceRoom.mode || "ffa") === "team") {
           u["host/team"] = "red"; u["p2/team"] = "blue"; u["p3/team"] = "red"; u["p4/team"] = "blue";
         }
@@ -10475,6 +10495,7 @@
           u[s + "/ready"] = !!seat.bot;
         });
         raceState.overDone = false;
+        raceLocal = null; raceBots = {};
         raceRoomRef.update(u);
       }
       // ---- The room brain: runs on every snapshot. The host is the
@@ -10660,8 +10681,8 @@
         if (!ev || !raceLocal || !raceState) return;
         var now = raceNow();
         var me = raceState.role;
-        if (ev.kind === "flame" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.burnUntil = Math.max(raceLocal.burnUntil, now + 2000); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "🔥"; }
-        else if (ev.kind === "grenade" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.stuckUntil = Math.max(raceLocal.stuckUntil, now + 1200); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "💥"; }
+        if (ev.kind === "flame" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.burnUntil = Math.max(raceLocal.burnUntil, now + 2500); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "🔥"; }
+        else if (ev.kind === "grenade" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.stuckUntil = Math.max(raceLocal.stuckUntil, now + 1800); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "💥"; }
         else if (ev.kind === "shock") {
           // Your own shockwave never hits you — it slows rivals near
           // you, not you. (The old code had no thrower check, so the
@@ -10731,12 +10752,17 @@
         var id = raceState.role + "-" + (++raceEventSeq) + "-" + Math.floor(Math.random() * 1000000);
         var ev = { id: id, by: raceState.role, kind: kind, at: raceNow(), byDist: Math.round(raceLocal.dist) };
         if (data) for (var k in data) ev[k] = data[k];
+        // Round 9: mark the event seen BEFORE the room update.
+        // With a synchronous listener (fake ref / local echo) the
+        // update fires raceRoomChanged DURING update(), which saw the
+        // event as unseen and applied it a second time — one grenade
+        // throw produced two identical world projectiles.
+        raceAppliedEvents[id] = true;
         var u = {}; u["events/" + id] = ev;
         raceRoomRef.update(u);
         // I sent it, so I've already "seen" it — but the effect
         // never lands on me (items hit others), except world patches
         // which I still need in my own sim.
-        raceAppliedEvents[id] = true;
         if (kind === "banana" || kind === "tacks" || kind === "cage") raceApplyEvent(ev);
         if (kind === "proj") raceWorldProjs.push({ weapon: ev.weapon, fromDist: ev.fromDist || 0, speed: ev.speed || 24, firedAt: ev.at || raceNow(), dir: ev.dir || 1, aimed: !!ev.aimed, landD: ev.landD || 0, arcH: ev.arcH || 0, flightMs: ev.flightMs || 0, target: ev.target || null });
         if (kind === "moonrock") raceWorldRocks.push({ d: ev.d, dropAt: raceNow() + (raceLowGrav(raceState.map) ? 2500 : 1500) });
@@ -10851,7 +10877,10 @@
           if (!t) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceShowToast("🔥 Flame Ball!");
-          raceSendEvent("proj", { weapon: "flame", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "burn", target: t, dir: aheadF ? 1 : -1 });
+          // Round 9: the flight is a SHOW — min 1.2s on screen so the
+          // thrower watches it fly, whatever the true closing time.
+          var flF = Math.max(1200, Math.round(Math.abs(raceLiveDist(t) - raceLocal.dist) / 40 * 1000));
+          raceSendEvent("proj", { weapon: "flame", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "burn", target: t, dir: aheadF ? 1 : -1, flightMs: flF });
         } else if (item === "grenade") {
           // Grenade FLIES: a big visible 💣 that travels down the
           // track to the target and POOFs on impact. The old instant
@@ -10865,7 +10894,8 @@
           if (!tgt) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceShowToast("💣 Grenade away!");
-          raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "grenade", target: tgt, dir: ahead ? 1 : -1 });
+          var flG = Math.max(1200, Math.round(Math.abs(raceLiveDist(tgt) - raceLocal.dist) / 40 * 1000));
+          raceSendEvent("proj", { weapon: "grenade", fromDist: Math.round(raceLocal.dist), speed: 40, effect: "grenade", target: tgt, dir: ahead ? 1 : -1, flightMs: flG });
         } else if (item === "banana") {
           // The banana is a THROWN item now, not a drop at your
           // feet: a quick tap lobs it forward on a visible arc and
@@ -10875,7 +10905,7 @@
           var tgtB = raceNearestAhead();
           var landB = tgtB ? Math.round(raceLiveDist(tgtB)) + 12 : Math.round(raceLocal.dist) + 40;
           var fromB = Math.round(raceLocal.dist);
-          var flB = Math.max(300, Math.round(Math.abs(landB - fromB) / 40 * 1000));
+          var flB = Math.max(1200, Math.round(Math.abs(landB - fromB) / 40 * 1000));
           raceLocal.item = null;
           raceShowToast("🍌 Banana away!");
           raceSendEvent("proj", { weapon: "banana", fromDist: fromB, speed: 40, effect: "banana", dir: 1, aimed: true, landD: landB, arcH: raceLowGrav(raceState.map) ? 156 : 120, flightMs: flB });
@@ -10898,6 +10928,7 @@
           if (raceLowGrav(raceState.map)) sp = Math.round(sp * 0.6);
           var pd = { weapon: item, fromDist: Math.round(raceLocal.dist), speed: sp, effect: RACE_ITEMS[item].effect };
           if (t2) pd.target = t2;
+          pd.flightMs = Math.max(1200, Math.round((t2 ? Math.abs(raceLiveDist(t2) - raceLocal.dist) : 40) / sp * 1000));
           raceSendEvent("proj", pd);
         } else if (item === "moonrock") {
           raceLocal.item = null;
@@ -11110,6 +11141,17 @@
           if (seat && seat.bot) {
             var b = raceNewSim();
             b.pace = RACE_BOT_PACE[s] || 1;
+            // Dash-bot pace normalisation (round 9): a Turbo Dash bot
+            // boosts 3s on an 8s cooldown — 1.6x for 37.5% of the race,
+            // i.e. +22.5% average speed over a superjump/cage/shock bot
+            // at the same pace. Measured live in the real browser: dash
+            // bots ran ~25 m/s vs the human's 20 m/s base and won by
+            // 30s+. Divide the dash bot's base pace by 1.225 so its
+            // LONG-RUN average (bursts included) matches the other
+            // bots — it still surges and falls back (lead changes), it
+            // just doesn't bank a free ~20% all race.
+            if (seat.ability === "dash") b.pace = b.pace / 1.225;
+            b.abilityUses = 0; b.cageUses = 0;
             b.boostUntil = (raceRoom.startedAt || raceNow()) + RACE_START_BOOST_MS;
             raceBots[s] = b;
           }
@@ -11331,12 +11373,14 @@
             ev.kind = "proj"; ev.weapon = "grenade";
             ev.fromDist = Math.round(bot.dist); ev.speed = 40;
             ev.effect = "grenade"; ev.dir = aheadT ? 1 : -1;
+            ev.flightMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / 40 * 1000));
           } else if (item === "flame") {
             // Bots throw a visible flame ball too — the same flying
             // 🔥 as the human's, not an invisible instant burn.
             ev.kind = "proj"; ev.weapon = "flame";
             ev.fromDist = Math.round(bot.dist); ev.speed = 40;
             ev.effect = "burn"; ev.dir = aheadT ? 1 : -1;
+            ev.flightMs = Math.max(1200, Math.round(Math.abs(raceLiveDist(best) - bot.dist) / 40 * 1000));
           }
         } else if (item === "banana") {
           bot.item = null;
@@ -11359,6 +11403,7 @@
           ev.fromDist = Math.round(bot.dist);
           ev.speed = raceLowGrav(raceState.map) ? Math.round(RACE_ITEMS[item].proj * 0.6) : RACE_ITEMS[item].proj;
           ev.effect = RACE_ITEMS[item].effect;
+          ev.flightMs = Math.max(1200, Math.round((best2 ? Math.abs(raceLiveDist(best2) - bot.dist) : 40) / (ev.speed || 24) * 1000));
         } else if (item === "moonrock") {
           bot.item = null;
           ev.kind = "moonrock"; ev.d = Math.round(bot.dist) + 30;
@@ -11385,6 +11430,15 @@
         if (!seatData || !seatData.ability) return;
         if (bot.abilityReadyAt > now) return;
         var ab = seatData.ability;
+        // Round 9: bots are capped at 5 ability uses per race — a
+        // human presses the button when it matters, a bot on cooldown
+        // would otherwise use it ~15 times a race. Cages are capped
+        // tighter (3): the tester got caged 3 times in 2 races with
+        // no counterplay.
+        if ((bot.abilityUses || 0) >= 5) return;
+        if (ab === "cage" && (bot.cageUses || 0) >= 3) return;
+        bot.abilityUses = (bot.abilityUses || 0) + 1;
+        if (ab === "cage") bot.cageUses = (bot.cageUses || 0) + 1;
         bot.abilityReadyAt = now + RACE_ABILITY_CD_MS;
         if (ab === "dash") {
           bot.boostUntil = Math.max(bot.boostUntil, now + 3000);
@@ -11429,17 +11483,20 @@
           // while the human was still 110m short. Now the sim
           // advances in fixed 16.7ms steps from real elapsed time,
           // so game time == wall-clock time at ANY frame rate (up to
-          // a 250ms catch-up cap per frame, so a stalled tab never
+          // a 500ms catch-up cap per frame, so a stalled tab never
           // spirals). Draw + HUD run once per frame, not per step.
           var elapsed = raceLoopLast ? Math.max(0, now - raceLoopLast) : 16;
           raceLoopLast = now;
-          raceLoopAcc = Math.min(250, raceLoopAcc + elapsed);
+          raceLoopAcc = Math.min(500, raceLoopAcc + elapsed);
           if (raceState && (raceState.phase === "rcount" || raceState.phase === "rrace")) {
             if (raceState.phase === "rcount") {
               // No sim runs during the countdown, so no time is owed:
               // reset the accumulator or the first race frame would
               // burn up to 15 catch-up steps at once.
               raceLoopAcc = 0;
+              // Round 9: a previous race's sims must not survive into
+              // the countdown (their distances would show before GO).
+              if (raceLocal) { raceLocal = null; raceBots = {}; }
               // Countdown number, updated every frame (no rebuild).
               var cn = null;
               try { cn = document.getElementById("race-count-num"); } catch (e) {}
@@ -11459,13 +11516,13 @@
             }
             if (raceState.phase === "rrace") {
               var raceSteps = 0;
-              while (raceLoopAcc >= 16.7 && raceSteps < 15) {
+              while (raceLoopAcc >= 16.7 && raceSteps < 30) {
                 raceTick(16.7, true);
                 raceLoopAcc -= 16.7;
                 raceSteps++;
                 if (!raceState || raceState.phase !== "rrace") break;
               }
-              if (raceSteps >= 15) raceLoopAcc = 0;
+              if (raceSteps >= 30) raceLoopAcc = 0;
               raceDraw();
               raceUpdateHud();
             } else {
@@ -11884,7 +11941,11 @@
         // 12s flight window, matching the sim expiry (was 6s).
         raceWorldProjs = raceWorldProjs.filter(function (pj) {
           var el = nowDraw - pj.firedAt;
-          if (pj.aimed && pj.flightMs) return el < pj.flightMs + 400;
+          // Round 9: every projectile carries flightMs now (min
+          // 1.2s), so the visual lives flightMs + 400ms and then
+          // goes — the old 12s window left a 💥 burst parked at the
+          // landing ring for ~10s after the hit.
+          if (pj.flightMs) return el < pj.flightMs + 400;
           return el < 12000;
         });
         raceWorldProjs.forEach(function (pj) {
@@ -11897,8 +11958,22 @@
           // thrower (x=200) to the landing ring (right edge) — the
           // same mapping as the aim preview, so what you aimed is
           // what you watch fly. Big (72px), spinning, with a trail.
+          // Round 9: the flight is UNMISTAKABLE — every projectile
+          // flies on flightMs (min 1.2s, set at throw time), so prog
+          // is time-based for ALL throws, not just aimed ones. The
+          // icon is 110px with a bright halo, the trail is six thick
+          // dots joined by a gold line, and a dashed arc shows the
+          // full trajectory from thrower to landing ring.
           var prog = 0, endX = W - 40, arcH = pj.arcH || 120;
-          if (pj.aimed && pj.flightMs) {
+          if (pj.flightMs) {
+            prog = Math.min(1, (nowDraw - pj.firedAt) / pj.flightMs);
+            if (pj.aimed) endX = Math.min(200 + (pj.landD - pj.fromDist) * PX, W - 40);
+            else {
+              var tgtD2 = (pj.target && raceRoom && raceRoom[pj.target]) ? raceLiveDist(pj.target) : null;
+              var span2 = (tgtD2 !== null) ? (tgtD2 - pj.fromDist) * (pj.dir || 1) : 0;
+              endX = (pj.dir || 1) >= 0 ? Math.min(200 + Math.max(span2, 30) * PX, W - 40) : Math.max(200 - Math.max(span2, 30) * PX, 40);
+            }
+          } else if (pj.aimed && pj.flightMs) {
             prog = Math.min(1, (nowDraw - pj.firedAt) / pj.flightMs);
             endX = Math.min(200 + (pj.landD - pj.fromDist) * PX, W - 40);
           } else {
@@ -11914,27 +11989,57 @@
             } else {
               var px0 = toX(pj.fromDist + (pj.dir || 1) * pj.speed * (nowDraw - pj.firedAt) / 1000);
               if (px0 < -30 || px0 > W + 30) return;
-              g.font = "72px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", px0, groundY - 60);
+              g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", px0, groundY - 60);
               return;
             }
           }
           var px = 200 + (endX - 200) * prog;
           var py = (groundY - 30) + 30 * prog - 4 * arcH * prog * (1 - prog);
-          // Trail: three fading dots behind it along the arc.
-          for (var ti = 1; ti <= 3; ti++) {
-            var tp = Math.max(0, prog - ti * 0.06);
+          // Dashed trajectory arc: the whole flight path, so the
+          // player sees where it is going before it gets there.
+          g.save();
+          g.strokeStyle = "rgba(255,255,255,0.4)"; g.lineWidth = 3; g.setLineDash([10, 8]);
+          g.beginPath();
+          for (var ai = 0; ai <= 20; ai++) {
+            var ap = ai / 20;
+            var ax = 200 + (endX - 200) * ap;
+            var ay = (groundY - 30) + 30 * ap - 4 * arcH * ap * (1 - ap);
+            if (ai === 0) g.moveTo(ax, ay); else g.lineTo(ax, ay);
+          }
+          g.stroke(); g.restore();
+          // Trail: six thick fading dots joined by a gold line.
+          g.save();
+          g.strokeStyle = "rgba(255,215,94,0.8)"; g.lineWidth = 7; g.lineCap = "round";
+          g.beginPath();
+          for (var ti2 = 6; ti2 >= 0; ti2--) {
+            var tp2 = Math.max(0, prog - ti2 * 0.05);
+            var tx2 = 200 + (endX - 200) * tp2;
+            var ty2 = (groundY - 30) + 30 * tp2 - 4 * arcH * tp2 * (1 - tp2);
+            if (ti2 === 6) g.moveTo(tx2, ty2); else g.lineTo(tx2, ty2);
+          }
+          g.stroke();
+          for (var ti = 1; ti <= 6; ti++) {
+            var tp = Math.max(0, prog - ti * 0.05);
             var tx = 200 + (endX - 200) * tp;
             var ty = (groundY - 30) + 30 * tp - 4 * arcH * tp * (1 - tp);
-            g.fillStyle = "rgba(255,215,94," + (0.5 - ti * 0.12) + ")";
-            g.beginPath(); g.arc(tx, ty, 12 - ti * 2, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "rgba(255,215,94," + Math.max(0.15, 0.85 - ti * 0.12) + ")";
+            g.beginPath(); g.arc(tx, ty, 16 - ti * 1.5, 0, Math.PI * 2); g.fill();
           }
+          g.restore();
           if (prog >= 1) {
             // Landed: a big burst at the ring for the 400ms tail.
-            g.font = "72px sans-serif"; g.textAlign = "center"; g.fillText("💥", px, py);
+            g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText("💥", px, py);
             return;
           }
+          // Bright halo behind the icon — it must read at a glance.
+          g.save();
+          g.fillStyle = "rgba(255,215,94,0.35)";
+          g.beginPath(); g.arc(px, py, 72, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "rgba(255,255,255,0.25)";
+          g.beginPath(); g.arc(px, py, 52, 0, Math.PI * 2); g.fill();
+          g.restore();
           g.save(); g.translate(px, py); g.rotate((nowDraw - pj.firedAt) / 90);
-          g.font = "72px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", 0, 24);
+          g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", 0, 36);
           g.restore();
         });
         raceWorldRocks = raceWorldRocks.filter(function (rk) { return nowDraw < rk.dropAt + 2500; });
@@ -12099,10 +12204,10 @@
           // racer rises 320px but with no label the climb read as
           // "still stuck" in live play.
           if (s === raceState.role && sim && sim.climbing) {
-            g.font = "bold 44px sans-serif"; g.textAlign = "center";
+            g.font = "bold 56px sans-serif"; g.textAlign = "center";
             var clw = g.measureText("🧗 CLIMBING!").width + 36;
-            g.fillStyle = "rgba(0,0,0,0.7)"; g.fillRect(x - clw / 2, groundY - y - 222, clw, 56);
-            g.fillStyle = "#39d353"; g.fillText("🧗 CLIMBING!", x, groundY - y - 176);
+            g.fillStyle = "rgba(0,0,0,0.7)"; g.fillRect(x - clw / 2, groundY - y - 238, clw, 68);
+            g.fillStyle = "#39d353"; g.fillText("🧗 CLIMBING!", x, groundY - y - 182);
           }
           if (sim && sim.stumbleUntil > raceNow()) { g.font = "32px sans-serif"; g.fillText("💫", x, groundY - y - 172); }
           if (sim && sim.stuckUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText("💥 STUCK!", x, groundY - y - 172); }
@@ -12210,11 +12315,16 @@
         }
         if (!raceLocal) return;
         var els = raceHudEls;
+        // Round 9: ONE snapshot of my own distance per call — the dot
+        // label and the big "Xm / 2000m" number both read this exact
+        // variable, so the two displays provably cannot disagree (the
+        // 56m header-vs-bar split was two reads at two moments).
+        var myDist = raceLocal.dist;
         for (var i = 0; i < els.rows.length; i++) {
           var seat = els.rows[i].getAttribute("data-race-dot");
           var rm = raceRoom[seat];
           var d = 0;
-          if (seat === raceState.role && raceLocal) d = raceLocal.dist;
+          if (seat === raceState.role) d = myDist;
           else if (raceState.role === "host" && raceBots[seat]) d = raceBots[seat].dist;
           else if (rm) d = rm.dist || 0;
           var left = Math.min(100, Math.max(0, d / RACE_DIST * 100)) + "%";
@@ -12225,7 +12335,7 @@
           var dtxt = Math.floor(d) + "m";
           if (els.distEls[i] && els.lastDist[i] !== dtxt) { els.distEls[i].textContent = dtxt; els.lastDist[i] = dtxt; }
         }
-        var meTxt = Math.floor(raceLocal.dist) + "m / " + RACE_DIST + "m";
+        var meTxt = Math.floor(myDist) + "m / " + RACE_DIST + "m";
         if (els.me && els.lastMe !== meTxt) { els.me.textContent = meTxt; els.lastMe = meTxt; }
         if (els.cd) {
           var left2 = Math.max(0, Math.ceil((raceLocal.abilityReadyAt - raceNow()) / 1000));
