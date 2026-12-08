@@ -1243,15 +1243,19 @@
       .race-count { font-size: 4.5rem; font-weight: 900; text-align: center; margin: 8px 0; line-height: 1; }
       .race-bar { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 2px; width: 100%; }
       .race-bar-row { display: flex; align-items: center; gap: 6px; }
-      .race-bar-name { flex: 0 0 auto; width: 34%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; font-weight: 700; text-align: left; }
-      .race-bar-track { flex: 1 1 auto; position: relative; height: 8px; background: rgba(255,255,255,0.12); border-radius: 4px; }
-      .race-bar-dot { position: absolute; top: 50%; left: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--gold); border: 2px solid #fff; }
+      .race-bar-name { flex: 0 0 auto; width: 34%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; font-weight: 700; text-align: left; }
+      .race-bar-track { flex: 1 1 auto; position: relative; height: 10px; background: rgba(255,255,255,0.12); border-radius: 5px; }
+      .race-bar-dot { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--gold); border: 2px solid #fff; }
+      .race-bar-dot.me { background: #e0231c; }
       .race-me-line { font-size: 0.8rem; font-weight: 700; text-align: center; margin: 2px 0 6px; color: var(--muted); }
       #race-canvas { width: 100%; height: auto; display: block; border-radius: 8px; background: #000; touch-action: none; }
-      .race-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; width: 100%; }
+      .race-controls { display: flex; align-items: center; gap: 10px; margin-top: 8px; width: 100%; }
       .race-btn { min-height: 48px; border-radius: 10px; border: 2px solid #33333c; background: #1b1b22; color: #fff; font-family: inherit; font-size: 0.95rem; font-weight: 800; cursor: pointer; }
       .race-btn:active { background: #26262d; }
       .race-btn:disabled { opacity: 0.45; }
+      .race-circle-btn { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; border: 3px solid var(--gold); background: #1b1b22; color: #fff; font-size: 1.7rem; font-weight: 900; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+      .race-circle-btn:active { background: #e0231c; transform: scale(0.94); }
+      .race-controls .race-pill { flex: 1 1 0; min-height: 52px; font-size: 0.85rem; line-height: 1.15; padding: 4px 6px; }
       .race-lobby-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; width: 100%; }
       .race-lobby-row { position: relative; display: flex; align-items: center; gap: 8px; background: #1b1b22; border: 2px solid #33333c; border-radius: 10px; padding: 6px 8px; min-height: 56px; text-align: left; }
       .race-lobby-img { width: 40px; height: 56px; object-fit: contain; object-position: bottom center; flex: 0 0 auto; }
@@ -1273,6 +1277,18 @@
       .race-tier-img.small { width: 52px; height: 76px; }
       .race-tier-name { font-size: 0.75rem; font-weight: 800; line-height: 1.2; text-align: center; word-break: break-word; }
       .race-podium-bg { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0 10px; opacity: 0.85; }
+      /* ---- Chaos in the Alley theme: the race screens are their own
+         game — bold alley energy, not a copy of the base menu. Scoped
+         to #race-root so the base game never sees it. ---- */
+      #race-root .rps-kicker { color: var(--gold); letter-spacing: 0.14em; }
+      #race-root .rps-title { text-shadow: 0 2px 0 rgba(0,0,0,0.55); }
+      #race-root .race-count { color: var(--gold); text-shadow: 0 3px 0 rgba(0,0,0,0.6); }
+      #race-root .big-btn { background: linear-gradient(180deg, #e0231c, #a3120c); border: 2px solid #ff6b5e; }
+      #race-root .mode-btn { border-width: 3px; }
+      #race-root .mode-btn.on-voted, #race-root .race-map-btn.on-voted { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255,215,94,0.22); }
+      #race-root .race-bar-track { background: rgba(255,255,255,0.16); box-shadow: inset 0 1px 3px rgba(0,0,0,0.65); }
+      #race-root .race-btn { border-color: #44444e; }
+      #race-root .race-tier.first { border-top: 3px solid var(--gold); }
     </style>
   </head>
   <body>
@@ -9313,7 +9329,12 @@
         if (map.twist === "gaps" || map.twist === "lava" || map.twist === "moon") {
           var gd = 150;
           while (gd < 1900) {
-            var gw = 6 + rnd() * 6;
+            // Gaps are 5-8m: a single well-timed jump (~10.6m carry)
+            // clears any of them, and the gap assist below covers sloppy
+            // timing. The old 6-12m range made 10m+ gaps un-clearable
+            // without a frame-perfect double jump — a human tapping JUMP
+            // died in the same gap forever while bots sailed through.
+            var gw = 5 + rnd() * 3;
             gaps.push({ a: Math.round(gd), b: Math.round(gd + gw) });
             gd += 180 + rnd() * 80;
           }
@@ -9393,7 +9414,7 @@
           dist: 0, y: 0, vy: 0, jumps: 0, sliding: false, slideUntil: 0,
           stumbleUntil: 0, burnUntil: 0, stuckUntil: 0, slowUntil: 0,
           boostUntil: 0, item: null, abilityReadyAt: 0, holdingJump: false,
-          climbing: false, climbUntil: 0, stoppedAtCage: 0, airSpeed: 0,
+          climbing: false, climbUntil: 0, stoppedAtCage: 0, airSpeed: 0, queuedDouble: false,
           respawning: false, respawnUntil: 0, respawnDist: 0,
           boulderPushback: 0, deaths: 0,
           eliminated: false, finished: false, finishTs: 0,
@@ -9446,11 +9467,15 @@
           return true;
         }
         if (!superJump && sim.jumps < 2) {
+          // Double jump fires at the apex (vy <= 0). A tap while still
+          // rising queues it instead of cutting the first jump short —
+          // a fast double-tap no longer punishes you with a stub jump.
+          if (sim.vy > 0) { sim.queuedDouble = true; return true; }
           sim.vy = RACE_DOUBLE_JUMP_VEL;
           sim.jumps = 2;
           return true;
         }
-        if (superJump) { sim.vy = RACE_SUPER_JUMP_VEL; sim.jumps = 2; return true; }
+        if (superJump) { sim.vy = RACE_SUPER_JUMP_VEL; sim.jumps = 2; sim.queuedDouble = false; return true; }
         return false;
       }
       function raceDoSlide(sim, mapId) {
@@ -9490,7 +9515,7 @@
         sim.respawning = true;
         sim.y = 0; sim.vy = 0; sim.jumps = 0; sim.sliding = false;
         sim.stumbleUntil = 0; sim.burnUntil = 0; sim.stuckUntil = 0; sim.slowUntil = 0;
-        sim.airSpeed = 0;
+        sim.airSpeed = 0; sim.queuedDouble = false;
         sim.deaths = (sim.deaths || 0) + 1;
       }
       // One physics step for one racer. `input` is {jump, slide,
@@ -9519,10 +9544,27 @@
           if (now >= sim.climbUntil) { sim.climbing = false; sim.dist += 2; ev = "cage-climb"; }
           return ev;
         }
-        // Stopped at a cage without holding jump: stay pinned until
-        // jump is held (humans) — bots hold it themselves.
-        if (sim.stoppedAtCage > 0 && !input.holdJump) return ev;
-        if (sim.stoppedAtCage > 0 && input.holdJump) {
+        // Stopped at a cage: a TAP climbs it too, not just a hold.
+        // Hold-only was a trap — a quick tap can fall between two
+        // 60fps ticks, so a tapping player sat pinned at a cage
+        // forever with no idea why. The climb itself (1.2s) is the
+        // cost; bots hold it themselves as before.
+        // Pin expiry: cages only live 30s, and the cage check skips
+        // expired ones — so a pin with no live cage at your spot must
+        // release on its own. Otherwise a racer who never presses
+        // jump sits pinned forever, long after the cage is gone.
+        // (Suite run 2 caught this: S2's no-jump driver sat at 141m
+        // for 150 sim-seconds behind a bot's expired cage.)
+        if (sim.stoppedAtCage > 0) {
+          var liveCage = false;
+          for (var ci = 0; ci < sim.cages.length; ci++) {
+            var cgx = sim.cages[ci];
+            if (cgx.until > now && Math.abs(cgx.d - sim.dist) < 3) { liveCage = true; break; }
+          }
+          if (!liveCage) sim.stoppedAtCage = 0;
+        }
+        if (sim.stoppedAtCage > 0 && !input.holdJump && !input.jump) return ev;
+        if (sim.stoppedAtCage > 0 && (input.holdJump || input.jump)) {
           sim.stoppedAtCage = 0; sim.climbing = true; sim.climbUntil = now + 1200; return ev;
         }
         if (input.jump) raceDoJump(sim, mapId, false);
@@ -9534,6 +9576,27 @@
           sim.vy -= (sim.vy > 0 ? RACE_GRAVITY_RISE : RACE_GRAVITY_FALL) * g * dt;
           sim.y += sim.vy * dt;
           if (sim.y <= 0) { sim.y = 0; sim.vy = 0; sim.jumps = 0; }
+        }
+        // Queued double jump: fire at the apex (or while falling),
+        // never while still rising. Grounded clears the queue.
+        if (sim.queuedDouble && sim.y > 0 && sim.vy <= 0 && sim.jumps < 2) {
+          sim.queuedDouble = false; sim.vy = RACE_DOUBLE_JUMP_VEL; sim.jumps = 2;
+        }
+        if (sim.y <= 0) sim.queuedDouble = false;
+        // Gap assist: airborne over a gap at the apex with a double
+        // jump still in the pocket — fire it automatically. A single
+        // tap near a gap now always clears it; nobody has to nail a
+        // frame-perfect second tap to survive. (Bots already did this
+        // via raceBotThink's gpOver branch — now the physics does it
+        // for everyone, human or bot.) You still have to jump — run
+        // into a gap grounded and you fall in like before.
+        if (sim.y > 0 && sim.jumps === 1 && sim.vy <= 0) {
+          for (var gai = 0; gai < track.gaps.length; gai++) {
+            if (sim.dist >= track.gaps[gai].a && sim.dist <= track.gaps[gai].b) {
+              sim.vy = RACE_DOUBLE_JUMP_VEL; sim.jumps = 2; sim.queuedDouble = false;
+              break;
+            }
+          }
         }
         // Eruption: fireballs rain on you a second after the
         // event — stumble when they land, and fall out of the air.
@@ -9661,7 +9724,7 @@
             // low gravity on (Moon) jumps go higher, so the bar rises
             // too — otherwise a plain double jump clears it there.
             if (sim.y > RACE_CAGE_H / raceGravity(mapId)) { ev = "cage-clear"; }
-            else if (input.holdJump) { sim.climbing = true; sim.climbUntil = now + 1200; ev = "cage-climb"; }
+            else if (input.holdJump || input.jump) { sim.climbing = true; sim.climbUntil = now + 1200; ev = "cage-climb"; }
             else { sim.dist = cg.d - 0.5; sim.stoppedAtCage = now; ev = "cage-stop"; }
             break;
           }
@@ -10075,7 +10138,9 @@
         if (!raceState || !raceRoomRef || !raceRoom || !raceState.role) return;
         var me = raceRoom[raceState.role];
         if (!me) return;
-        var u = {}; u[raceState.role + "/ready"] = !me.ready;
+        // Cache the tap locally too — the room copy lags the round-trip.
+        raceState.myReadyTap = !me.ready;
+        var u = {}; u[raceState.role + "/ready"] = raceState.myReadyTap;
         raceRoomRef.update(u);
       }
       function raceSendEmoji(e) {
@@ -10094,17 +10159,26 @@
       function raceCanStart() {
         if (!raceRoom || !raceState || raceState.role !== "host") return { ok: false, why: "" };
         var racers = [];
-        RACE_SEATS.forEach(function (s) { if (raceRoom[s]) racers.push(raceRoom[s]); });
+        RACE_SEATS.forEach(function (s) { if (raceRoom[s]) racers.push({ seat: s, r: raceRoom[s] }); });
         var mode = raceRoom.mode || "ffa";
         if (mode === "1v1" && racers.length !== 2) return { ok: false, why: "1v1 needs exactly 2 racers." };
         if (mode === "ffa" && racers.length < 2) return { ok: false, why: "Need at least 2 racers — add a bot or wait for a friend." };
         if (mode === "team" && racers.length !== 4) return { ok: false, why: "Team 2v2 needs 4 racers — add bots or wait for friends." };
         for (var i = 0; i < racers.length; i++) {
-          var r = racers[i];
+          var r = racers[i].r;
           if (r.bot) continue;
-          if (!r.ready) return { ok: false, why: "Waiting for everyone to tap Ready." };
-          if (!r.wrestler) return { ok: false, why: "Everyone needs to pick a wrestler first." };
-          if (!r.ability) return { ok: false, why: "Everyone needs to pick an ability first." };
+          // My own seat: my taps are authoritative the moment I make
+          // them. The room copy lags the Firebase round-trip by a few
+          // hundred ms — without this, START stays disabled (and the
+          // first tap is swallowed) right after I pick a wrestler or
+          // ability, because the room still shows the old value.
+          var isMe = racers[i].seat === raceState.role;
+          var ready = r.ready || (isMe && raceState.myReadyTap === true);
+          var wrestler = r.wrestler || (isMe && raceState.myWrestler);
+          var ability = r.ability || (isMe && raceState.myAbility);
+          if (!ready) return { ok: false, why: "Waiting for everyone to tap Ready." };
+          if (!wrestler) return { ok: false, why: "Everyone needs to pick a wrestler first." };
+          if (!ability) return { ok: false, why: "Everyone needs to pick an ability first." };
         }
         return { ok: true, why: "" };
       }
@@ -10772,6 +10846,233 @@
         raceImages[id] = im;
         return im;
       }
+      // ---- Map backdrops: each race map gets its own look. Two styles:
+      // REALISTIC (grounded maps — real places, rich color, depth):
+      //   Red/Purple/Green Mat Arenas, Street, Rooftops, Beach Boardwalk,
+      //   Construction Site, Subway, CPW Arena.
+      // CARTOONISH (fantasy maps — bold, exaggerated, obviously not real,
+      //   but striking and fun, never cheap-looking): Space Moon, Lava
+      //   Volcano, Ice World, Jungle Temple, Carnival.
+      // Background only — nothing here ever sits on the track, and gaps,
+      // obstacles, and item boxes keep their own high-contrast drawing,
+      // so style never hides gameplay. All positions derive from a fixed
+      // per-map seed, so nothing shimmers or jumps between frames (the
+      // only motion is embers, aurora shimmer, and the CPW lightning,
+      // which are meant to move). ----
+      function raceDrawBackdrop(g, map, W, H, myDist, now) {
+        var groundY = 470;
+        function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+        function crowd(color, y0, y1, step) {
+          g.fillStyle = color;
+          for (var x = 8; x < W; x += step) {
+            var r = 7 + hash(x * 0.7 + y0) * 5;
+            g.beginPath(); g.arc(x, y0 + hash(x) * (y1 - y0), r, 0, Math.PI * 2); g.fill();
+          }
+        }
+        function skyline(color, baseY, minH, maxH, lit) {
+          var x = -20;
+          var i = 0;
+          while (x < W + 20) {
+            var w = 50 + hash(i * 3.1) * 70;
+            var h = minH + hash(i * 7.7) * (maxH - minH);
+            g.fillStyle = color;
+            g.fillRect(x, baseY - h, w, h);
+            if (lit) {
+              for (var wy = baseY - h + 12; wy < baseY - 14; wy += 18) {
+                for (var wx = x + 8; wx < x + w - 8; wx += 16) {
+                  if (hash(wx * 1.3 + wy) < 0.35) {
+                    g.fillStyle = "rgba(255,210,90,0.75)";
+                    g.fillRect(wx, wy, 6, 8);
+                  }
+                }
+              }
+            }
+            x += w + 6; i++;
+          }
+        }
+        var id = map.id;
+        if (id === "arena-red" || id === "arena-purple" || id === "arena-green") {
+          // Real arena: dark crowd, two spotlights.
+          crowd("rgba(0,0,0,0.55)", 400, 455, 26);
+          g.fillStyle = "rgba(255,255,255,0.05)";
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(180, 0); g.lineTo(W * 0.42, groundY); g.lineTo(W * 0.18, groundY); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(W, 0); g.lineTo(W - 180, 0); g.lineTo(W * 0.58, groundY); g.lineTo(W * 0.82, groundY); g.closePath(); g.fill();
+        } else if (id === "street") {
+          // Real street: skyline, moon, streetlight glow.
+          skyline("#05070d", groundY, 120, 260, true);
+          g.fillStyle = "rgba(230,230,200,0.9)";
+          g.beginPath(); g.arc(W - 90, 80, 32, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "rgba(230,230,200,0.25)";
+          g.beginPath(); g.arc(W - 90, 80, 48, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "rgba(255,210,90,0.8)";
+          g.fillRect(60, 330, 4, 140);
+          g.beginPath(); g.arc(62, 330, 10, 0, Math.PI * 2); g.fill();
+        } else if (id === "rooftops") {
+          // Real rooftops: taller skyline, big moon, blinking antenna.
+          skyline("#070b16", groundY, 180, 330, true);
+          g.fillStyle = "rgba(235,235,210,0.95)";
+          g.beginPath(); g.arc(W * 0.72, 92, 42, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "rgba(235,235,210,0.22)";
+          g.beginPath(); g.arc(W * 0.72, 92, 60, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "#0a0d18"; g.lineWidth = 3;
+          g.beginPath(); g.moveTo(W * 0.3, 200); g.lineTo(W * 0.3, 120); g.stroke();
+          g.beginPath(); g.moveTo(W * 0.3 - 22, 132); g.lineTo(W * 0.3 + 22, 132); g.stroke();
+          g.fillStyle = (now % 1200 < 600) ? "rgba(255,40,40,0.95)" : "rgba(255,40,40,0.25)";
+          g.beginPath(); g.arc(W * 0.3, 114, 5, 0, Math.PI * 2); g.fill();
+        } else if (id === "beach") {
+          // Real beach: sun, clouds, ocean at the horizon, palms.
+          g.fillStyle = "rgba(255,235,150,0.95)";
+          g.beginPath(); g.arc(92, 88, 38, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "rgba(255,235,150,0.3)";
+          g.beginPath(); g.arc(92, 88, 56, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "rgba(255,255,255,0.85)";
+          [[300, 70, 46], [520, 120, 36], [700, 60, 40]].forEach(function (c) {
+            g.beginPath(); g.ellipse(c[0], c[1], c[2], c[2] * 0.45, 0, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.ellipse(c[0] + 28, c[1] + 6, c[2] * 0.7, c[2] * 0.35, 0, 0, Math.PI * 2); g.fill();
+          });
+          g.fillStyle = "#2a7ab8"; g.fillRect(0, 424, W, 46);
+          g.fillStyle = "rgba(255,255,255,0.5)"; g.fillRect(0, 424, W, 3);
+          g.strokeStyle = "#1d5c2e"; g.lineWidth = 7;
+          [[40, 470], [W - 40, 470]].forEach(function (p) {
+            g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + (p[0] < W / 2 ? 16 : -16), 360); g.stroke();
+            g.lineWidth = 4;
+            for (var f = 0; f < 5; f++) {
+              var a = -Math.PI * (0.15 + f * 0.14) * (p[0] < W / 2 ? 1 : -1) + (p[0] < W / 2 ? 0 : Math.PI);
+              g.beginPath(); g.moveTo(p[0] + (p[0] < W / 2 ? 16 : -16), 360);
+              g.lineTo(p[0] + (p[0] < W / 2 ? 16 : -16) + Math.cos(a) * 52, 360 + Math.sin(a) * 52); g.stroke();
+            }
+            g.lineWidth = 7;
+          });
+        } else if (id === "construction") {
+          // Real construction: dusk bands, crane silhouettes, scaffold.
+          g.fillStyle = "rgba(255,140,60,0.16)"; g.fillRect(0, 100, W, 70);
+          g.fillStyle = "rgba(120,120,130,0.14)"; g.fillRect(0, 210, W, 60);
+          g.fillStyle = "#14141a";
+          g.fillRect(150, 180, 12, 290); g.fillRect(150, 180, 170, 8);
+          g.fillRect(150, 188, 2, 60); g.fillRect(146, 248, 10, 10);
+          g.fillRect(W - 260, 260, 10, 210); g.fillRect(W - 260, 260, 130, 7);
+          g.strokeStyle = "#1a1a20"; g.lineWidth = 3;
+          g.strokeRect(W - 90, 300, 70, 170);
+          g.beginPath(); g.moveTo(W - 90, 355); g.lineTo(W - 20, 355); g.moveTo(W - 90, 410); g.lineTo(W - 20, 410); g.stroke();
+        } else if (id === "subway") {
+          // Real subway: tunnel ribs, hanging lamps, platform edge.
+          g.fillStyle = "rgba(0,0,0,0.55)";
+          [0, 240, 480, 720].forEach(function (x) { g.fillRect(x, 0, 46, groundY); });
+          for (var lx = 70; lx < W; lx += 130) {
+            g.fillStyle = "rgba(255,210,90,0.25)";
+            g.beginPath(); g.arc(lx, 112, 16, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "rgba(255,220,120,0.95)";
+            g.beginPath(); g.arc(lx, 112, 6, 0, Math.PI * 2); g.fill();
+          }
+          g.fillStyle = "rgba(255,255,255,0.16)"; g.fillRect(0, 440, W, 4);
+          g.fillStyle = "rgba(255,215,94,0.5)"; g.fillRect(0, 452, W, 3);
+        } else if (id === "cpw") {
+          // Real CPW arena: purple-tinted crowd + purple glow (the
+          // ropes, CPW text, and lightning are drawn in raceDraw).
+          crowd("rgba(40,16,70,0.8)", 400, 455, 26);
+          g.fillStyle = "rgba(123,44,245,0.10)";
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(180, 0); g.lineTo(W * 0.42, groundY); g.lineTo(W * 0.18, groundY); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(W, 0); g.lineTo(W - 180, 0); g.lineTo(W * 0.58, groundY); g.lineTo(W * 0.82, groundY); g.closePath(); g.fill();
+        } else if (id === "moon") {
+          // Cartoon moon: huge Earth, sparkle stars, ground craters.
+          g.fillStyle = "#2a6fd8";
+          g.beginPath(); g.arc(W - 110, 110, 70, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#3da35a";
+          g.beginPath(); g.arc(W - 130, 90, 18, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(W - 88, 128, 14, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 4;
+          g.beginPath(); g.arc(W - 110, 110, 48, 0.4, 1.6); g.stroke();
+          g.beginPath(); g.arc(W - 110, 110, 58, 2.4, 3.4); g.stroke();
+          g.strokeStyle = "#0a2a5e"; g.lineWidth = 4;
+          g.beginPath(); g.arc(W - 110, 110, 70, 0, Math.PI * 2); g.stroke();
+          g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 2;
+          for (var st = 0; st < 14; st++) {
+            var sx = 30 + hash(st * 3.3) * (W - 260), sy = 30 + hash(st * 9.1) * 260, sr = 3 + hash(st * 5.5) * 5;
+            g.beginPath(); g.moveTo(sx - sr, sy); g.lineTo(sx + sr, sy); g.moveTo(sx, sy - sr); g.lineTo(sx, sy + sr); g.stroke();
+          }
+          g.fillStyle = "rgba(0,0,0,0.3)";
+          [[140, 505, 46], [480, 520, 60], [800, 500, 38]].forEach(function (c) {
+            g.beginPath(); g.ellipse(c[0], c[1], c[2], c[2] * 0.4, 0, 0, Math.PI * 2); g.fill();
+          });
+        } else if (id === "lava") {
+          // Cartoon lava: jagged volcano, glowing crater, lava glow
+          // band, rising embers.
+          g.fillStyle = "#1a0803";
+          g.beginPath(); g.moveTo(W * 0.18, groundY); g.lineTo(W * 0.32, 300); g.lineTo(W * 0.42, 220); g.lineTo(W * 0.5, 130); g.lineTo(W * 0.58, 220); g.lineTo(W * 0.68, 300); g.lineTo(W * 0.82, groundY); g.closePath(); g.fill();
+          var pulse = 0.65 + 0.25 * Math.sin(now / 350);
+          g.fillStyle = "rgba(255,110,0," + pulse.toFixed(2) + ")";
+          g.beginPath(); g.ellipse(W * 0.5, 132, 34, 12, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "rgba(255,90,0,0.55)"; g.fillRect(0, 440, W, 30);
+          g.fillStyle = "rgba(255,215,94,0.85)"; g.fillRect(0, 444, W, 4);
+          for (var em = 0; em < 10; em++) {
+            var ex = 60 + hash(em * 4.4) * (W - 120);
+            var ey = 470 - ((now / 42 + em * 53) % 420);
+            g.fillStyle = em % 2 ? "rgba(255,150,40,0.85)" : "rgba(255,215,94,0.85)";
+            g.beginPath(); g.arc(ex, ey, 2 + hash(em * 2.2) * 2.5, 0, Math.PI * 2); g.fill();
+          }
+        } else if (id === "ice") {
+          // Cartoon ice: aurora bands, big snowflakes, ice spikes.
+          g.strokeStyle = "rgba(80,255,170,0.20)"; g.lineWidth = 16;
+          g.beginPath(); g.moveTo(0, 120); g.quadraticCurveTo(W * 0.3, 70, W * 0.6, 120); g.quadraticCurveTo(W * 0.85, 160, W, 110); g.stroke();
+          g.strokeStyle = "rgba(170,120,255,0.16)"; g.lineWidth = 20;
+          g.beginPath(); g.moveTo(0, 190); g.quadraticCurveTo(W * 0.35, 140, W * 0.7, 190); g.quadraticCurveTo(W * 0.9, 220, W, 180); g.stroke();
+          g.strokeStyle = "rgba(255,255,255,0.7)"; g.lineWidth = 2;
+          for (var fl = 0; fl < 10; fl++) {
+            var fx = 40 + hash(fl * 6.6) * (W - 80), fy = 40 + hash(fl * 11.3) * 300, fr = 5 + hash(fl * 2.9) * 6;
+            for (var fa = 0; fa < 3; fa++) {
+              var ang = fa * Math.PI / 3;
+              g.beginPath(); g.moveTo(fx - Math.cos(ang) * fr, fy - Math.sin(ang) * fr); g.lineTo(fx + Math.cos(ang) * fr, fy + Math.sin(ang) * fr); g.stroke();
+            }
+          }
+          g.fillStyle = "rgba(200,235,255,0.5)";
+          for (var sp = 0; sp < 5; sp++) {
+            var sx2 = 60 + sp * 190;
+            g.beginPath(); g.moveTo(sx2, 0); g.lineTo(sx2 + 26, 0); g.lineTo(sx2 + 13, 46 + hash(sp * 4.1) * 30); g.closePath(); g.fill();
+          }
+        } else if (id === "jungle") {
+          // Cartoon jungle: giant leaves, hanging vines, temple
+          // columns, god rays.
+          g.fillStyle = "rgba(255,240,170,0.07)";
+          g.beginPath(); g.moveTo(W * 0.3, 0); g.lineTo(W * 0.45, 0); g.lineTo(W * 0.62, groundY); g.lineTo(W * 0.42, groundY); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(W * 0.65, 0); g.lineTo(W * 0.78, 0); g.lineTo(W * 0.9, groundY); g.lineTo(W * 0.74, groundY); g.closePath(); g.fill();
+          g.fillStyle = "#5a5a66";
+          g.fillRect(W * 0.18, 180, 34, 290); g.fillRect(W * 0.18 - 10, 168, 54, 16);
+          g.fillRect(W * 0.78, 180, 34, 290); g.fillRect(W * 0.78 - 10, 168, 54, 16);
+          g.strokeStyle = "#2a7a34"; g.lineWidth = 4;
+          [W * 0.1, W * 0.55, W * 0.92].forEach(function (vx, vi) {
+            g.beginPath(); g.moveTo(vx, 0); g.quadraticCurveTo(vx + 18, 150, vx - 8, 260 + vi * 30); g.stroke();
+            g.fillStyle = "#2a7a34";
+            g.beginPath(); g.arc(vx - 4, 190 + vi * 30, 9, 0, Math.PI * 2); g.fill();
+          });
+          g.fillStyle = "rgba(30,107,46,0.85)";
+          g.beginPath(); g.ellipse(30, 30, 90, 34, 0.5, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.ellipse(W - 30, 40, 100, 36, -0.5, 0, Math.PI * 2); g.fill();
+        } else if (id === "carnival") {
+          // Cartoon carnival: ferris wheel, string lights, tent peaks.
+          var cx = W * 0.22, cy = 210, cr = 95;
+          g.strokeStyle = "#ff5a8a"; g.lineWidth = 5;
+          g.beginPath(); g.arc(cx, cy, cr, 0, Math.PI * 2); g.stroke();
+          g.lineWidth = 3;
+          for (var spk = 0; spk < 6; spk++) {
+            var sa = spk * Math.PI / 3;
+            g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(sa) * cr, cy + Math.sin(sa) * cr); g.stroke();
+            g.fillStyle = "#ffd75e";
+            g.fillRect(cx + Math.cos(sa) * cr - 6, cy + Math.sin(sa) * cr - 6, 12, 12);
+          }
+          g.fillStyle = "#ff5a8a"; g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
+          for (var li = 0; li <= 14; li++) {
+            var t = li / 14;
+            var lx = W * 0.45 + t * (W * 0.5);
+            var ly = 60 + Math.sin(t * Math.PI) * 46;
+            g.fillStyle = ["#ffd75e", "#ff5a8a", "#39d353"][li % 3];
+            g.beginPath(); g.arc(lx, ly, 4, 0, Math.PI * 2); g.fill();
+          }
+          g.fillStyle = "#d83a3a";
+          g.beginPath(); g.moveTo(W - 150, groundY); g.lineTo(W - 75, 360); g.lineTo(W, groundY); g.closePath(); g.fill();
+          g.fillStyle = "rgba(255,255,255,0.85)";
+          g.beginPath(); g.moveTo(W - 112, 408); g.lineTo(W - 75, 360); g.lineTo(W - 38, 408); g.closePath(); g.fill();
+        }
+      }
       function raceDraw() {
         if (!raceState || !raceRoom) return;
         var cv = null;
@@ -10789,6 +11090,10 @@
         g.fillStyle = map.sky; g.fillRect(0, 0, W, H);
         g.fillStyle = map.ground; g.fillRect(0, groundY, W, H - groundY);
         g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(0, groundY, W, 4);
+        // Each map's own backdrop (two styles: realistic for grounded
+        // maps, cartoonish for fantasy maps). Background only — it never
+        // touches the track.
+        raceDrawBackdrop(g, map, W, H, myDist, raceNow());
         // CPW Arena: purple ropes, the CPW monogram on the mat, the
         // apron line, and a purple lightning flash every few seconds.
         if (map.twist === "cpw") {
@@ -10815,13 +11120,28 @@
         }
         if (!raceTrack || !me) return;
         function toX(d) { return 200 + (d - myDist) * PX; }
-        // Gaps: black pits in the ground.
-        g.fillStyle = "#000";
+        // Gaps: black pits in the ground, with a bright rim so they
+        // read on every ground color (especially dark lava). The next
+        // gap ahead gets a warning marker — you always see it coming.
         raceTrack.gaps.forEach(function (gp) {
           var x1 = toX(gp.a), x2 = toX(gp.b);
           if (x2 < -20 || x1 > W + 20) return;
+          g.fillStyle = "#000";
           g.fillRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
+          g.strokeStyle = "#ffd75e"; g.lineWidth = 3;
+          g.strokeRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
         });
+        if (me) {
+          var ng = raceTrack.gaps[me.nextGap];
+          if (ng && ng.a - myDist > 0 && ng.a - myDist < 45) {
+            var nx = toX((ng.a + ng.b) / 2);
+            g.font = "bold 26px sans-serif"; g.textAlign = "center";
+            g.fillStyle = "#ffd75e"; g.fillText("⚠️", nx, groundY - 46);
+            g.font = "bold 13px sans-serif";
+            g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(nx - 26, groundY - 40, 52, 16);
+            g.fillStyle = "#ffd75e"; g.fillText("GAP!", nx, groundY - 27);
+          }
+        }
         // Interactive zones: boost pads (green) and slow stretches
         // (red) drawn on the ground where they sit.
         if (raceTrack.boosts) raceTrack.boosts.forEach(function (bz) {
@@ -10906,6 +11226,7 @@
           var x = 200 + (d - myDist) * PX;
           if (x < -90 || x > W + 90) return;
           var img = raceImg(seat.wrestler);
+          var sliding = !!(sim && sim.sliding);
           var rh = 110, rw = 78;
           // While respawning you are off the track — hide the sprite,
           // show the 💥, then you pop back in behind where you died.
@@ -10913,12 +11234,32 @@
           else if (img && img.complete && img.naturalWidth) {
             var sc = rh / (img.naturalHeight || rh);
             rw = (img.naturalWidth || rw) * sc;
-            g.drawImage(img, x - rw / 2, groundY - y - rh, rw, rh);
+            // Sliding: squash the sprite low to the ground (same art,
+            // drawn short and wide) — a proper low slide pose.
+            var drawH = sliding ? 52 : rh;
+            g.drawImage(img, x - rw / 2, groundY - y - drawH, rw, drawH);
           } else {
             g.fillStyle = s === raceState.role ? "#e0231c" : "#888";
-            g.fillRect(x - 20, groundY - y - 90, 40, 90);
+            if (sliding) g.fillRect(x - 28, groundY - y - 40, 56, 40);
+            else g.fillRect(x - 20, groundY - y - 90, 40, 90);
           }
-          if (sim && sim.sliding) { g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(x - 30, groundY - 12, 60, 10); }
+          // Slide feel: dust puffs + speed lines trailing behind.
+          if (sliding) {
+            g.fillStyle = "rgba(255,255,255,0.45)";
+            for (var di = 0; di < 3; di++) {
+              g.beginPath(); g.arc(x - rw / 2 - 8 - di * 12, groundY - 6 - (di % 2) * 4, 5 - di, 0, Math.PI * 2); g.fill();
+            }
+            g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = 2;
+            g.beginPath(); g.moveTo(x - rw / 2 - 46, groundY - 22); g.lineTo(x - rw / 2 - 10, groundY - 22); g.stroke();
+            g.beginPath(); g.moveTo(x - rw / 2 - 40, groundY - 36); g.lineTo(x - rw / 2 - 12, groundY - 36); g.stroke();
+          }
+          // Pinned at a cage: tell the player what to do, right over
+          // their wrestler — never leave them guessing at a wall.
+          if (s === raceState.role && sim && sim.stoppedAtCage > 0) {
+            g.font = "bold 15px sans-serif"; g.textAlign = "center";
+            g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(x - 78, groundY - y - 168, 156, 20);
+            g.fillStyle = "#ffd75e"; g.fillText("TAP ↑ TO CLIMB!", x, groundY - y - 153);
+          }
           if (sim && sim.stumbleUntil > raceNow()) { g.font = "22px sans-serif"; g.fillText("💫", x, groundY - y - 118); }
           if (sim && sim.stuckUntil > raceNow()) { g.font = "22px sans-serif"; g.fillText("💨", x, groundY - y - 118); }
           if (sim && sim.respawning) { g.font = "26px sans-serif"; g.fillText("💥", x, groundY - y - 118); }
@@ -11311,18 +11652,18 @@
           var st = "";
           if (seat.finished) st = " · 🏁 " + (seat.place || "?") + (seat.place === 1 ? "st" : seat.place === 2 ? "nd" : seat.place === 3 ? "rd" : "th");
           else if (seat.eliminated) st = " · 💀 DNF";
-          h += '<div class="race-bar-row"><span class="race-bar-name">' + onEsc(raceSeatName(s)) + st + '</span><span class="race-bar-track"><span class="race-bar-dot" data-race-dot="' + s + '"></span></span></div>';
+          h += '<div class="race-bar-row"><span class="race-bar-name">' + onEsc(raceSeatName(s)) + st + '</span><span class="race-bar-track"><span class="race-bar-dot' + (s === raceState.role ? " me" : "") + '" data-race-dot="' + s + '"></span></span></div>';
         });
         h += '</div>';
         h += '<p class="race-me-line"><span id="race-me-dist">0m / 2000m</span></p>';
         h += '<canvas id="race-canvas" width="960" height="540" aria-label="Race track"></canvas>';
         h += '<div class="race-controls">' +
-          '<button type="button" class="race-btn" id="race-jump-btn">⬆️ JUMP</button>' +
-          '<button type="button" class="race-btn" id="race-slide-btn">⬇️ SLIDE</button>' +
-          '<button type="button" class="race-btn" id="race-item-btn" disabled>🎁 No item</button>' +
-          '<button type="button" class="race-btn" id="race-ability-btn" disabled>Ability</button>' +
+          '<button type="button" class="race-circle-btn" id="race-jump-btn" aria-label="Jump">⬆</button>' +
+          '<button type="button" class="race-circle-btn" id="race-slide-btn" aria-label="Slide">⬇</button>' +
+          '<button type="button" class="race-btn race-pill" id="race-item-btn" disabled>🎁 No item</button>' +
+          '<button type="button" class="race-btn race-pill" id="race-ability-btn" disabled>Ability</button>' +
           "</div>";
-        h += '<p class="rps-note">Tap the track to jump · swipe down to slide · I = item · A = ability</p>';
+        h += '<p class="rps-note">↑ jump · ↓ slide · tap the track to jump · I = item · A = ability</p>';
         h += '<button type="button" class="ghost-btn" data-race-leave="1">✕ Leave</button>';
         return h;
       }
