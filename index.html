@@ -9422,6 +9422,7 @@
           respawning: false, respawnUntil: 0, respawnDist: 0, respawnCause: "",
           pace: 1, gapPlan: {}, gapAssistAt: 0, shieldGap: -1, tauntUntil: 0, tauntReadyAt: 0,
           hitFlashUntil: 0, hitFlashIcon: "",
+          toastMsg: "", toastUntil: 0,
           boulderPushback: 0, deaths: 0,
           eliminated: false, finished: false, finishTs: 0,
           nextObs: 0, nextBox: 0, nextGap: 0, nextBalloon: 0,
@@ -10559,6 +10560,16 @@
         });
         return best;
       }
+      // A tap must never vanish silently: when an item can't fire
+      // (no rival left to hit), say so on the track for ~2s instead
+      // of leaving the button armed with no feedback. The toast is
+      // drawn on the canvas by raceDraw, so it shows on the next tick.
+      function raceShowToast(msg) {
+        if (!raceLocal) return;
+        raceLocal.toastMsg = msg;
+        raceLocal.toastUntil = raceNow() + 2000;
+        renderRace();
+      }
       function raceUseItem() {
         if (!raceState || raceState.phase !== "rrace" || !raceLocal || !raceLocal.item) return;
         var item = raceLocal.item;
@@ -10568,7 +10579,7 @@
         // it only stays in your hands when the race is empty.
         if (item === "flame" || item === "grenade") {
           var t = raceNearestAhead() || raceNearestBehind();
-          if (!t) return;
+          if (!t) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceSendEvent(item, { target: t });
         } else if (item === "banana") {
@@ -10597,7 +10608,7 @@
           raceSendEvent("moonrock", { d: Math.round(raceLocal.dist) + 30 });
         } else if (item === "eruption") {
           var aheads = raceRivalsFor(raceState.role).map(function (r) { return r.seat; });
-          if (!aheads.length) return;
+          if (!aheads.length) { raceShowToast("No rival to hit!"); return; }
           raceLocal.item = null;
           raceSendEvent("erupt", { targets: aheads });
         } else if (item === "rocket") {
@@ -11474,6 +11485,14 @@
           g.fillStyle = "#ffd75e"; g.fillText(fellMsg, W / 2, 92);
           g.font = "bold 18px sans-serif"; g.fillStyle = "#fff"; g.fillText("Back in a sec…", W / 2, 122);
         }
+        // No-target toast: an item tap that couldn't fire says so
+        // here, big, instead of the button just sitting there.
+        if (me && me.toastMsg && me.toastUntil > raceNow()) {
+          g.font = "bold 24px sans-serif"; g.textAlign = "center";
+          var tw = g.measureText(me.toastMsg).width + 36;
+          g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(W / 2 - tw / 2, 150, tw, 48);
+          g.fillStyle = "#ffd75e"; g.fillText(me.toastMsg, W / 2, 184);
+        }
         // Jungle boulder rolling behind me.
         if (map.twist === "boulder" && me) {
           var bx2 = 200 + (me.boulderDist - myDist) * PX;
@@ -11556,12 +11575,15 @@
         return raceState.phase + "|" + (raceState.error || "") + "|" + (raceState.copyNote || "");
       }
       var raceLastKey = "";
-      // Finish time, Fun Run style: seconds:hundredths (56:57).
+      // Finish time: M:SS.cc (3:00.90) — raw seconds:centiseconds
+      // (180:90) read wrong, 180 seconds is 3 minutes.
       function raceFmtTime(ms) {
         if (!ms || ms <= 0) return "";
-        var s = Math.floor(ms / 1000);
-        var h = Math.floor((ms % 1000) / 10);
-        return s + ":" + (h < 10 ? "0" + h : String(h));
+        var cs = Math.floor(ms / 10);
+        var m = Math.floor(cs / 6000);
+        var sec = Math.floor((cs % 6000) / 100);
+        var rem = cs % 100;
+        return m + ":" + (sec < 10 ? "0" + sec : String(sec)) + "." + (rem < 10 ? "0" + rem : String(rem));
       }
       function raceStandings() {
         var out = [];
