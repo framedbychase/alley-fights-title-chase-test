@@ -943,6 +943,12 @@
       .on-invite-btn:active { transform: scale(0.97); }
       .on-copy-note { margin: 0.35rem 0 0; color: var(--green); font-weight: 800; font-size: 0.9rem; min-height: 1.2em; }
       .on-last-room { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+      /* Winner-screen voting: the status line says plainly what each
+         player voted and whether you're waiting; the button you voted
+         for gets a gold outline + check so you can see your vote landed.
+         Rematch needs you both — Change wrestlers needs just one. */
+      .on-vote-note { margin: 0.5rem 0 0; color: var(--ink); font-weight: 700; font-size: 0.95rem; line-height: 1.4; min-height: 1.3em; max-width: 28rem; }
+      .on-voted { outline: 3px solid var(--gold); outline-offset: 2px; }
       /* Both parts of the name, every time — nickname on its own gold
          line above the name. The block reserves the same fixed height on
          both halves, so a long nickname can never push the layout or
@@ -7872,6 +7878,9 @@
          not, same as local 2-Player) -> both throw in secret, picks stay
          hidden until BOTH are in, then the same ROCK... PAPER...
          SCISSORS... SHOOT! reveal as local. Ties replay the round.
+         After the match, what happens next is a vote: Rematch needs
+         BOTH players to vote it, Change Wrestlers needs just ONE —
+         a single "change" vote beats a Rematch vote and beats waiting.
          Rematch keeps the format; Change Wrestlers goes back through
          the format menu. The host is the round manager: only the host
          flips the chant flag, advances rounds and closes the match, so
@@ -8053,7 +8062,7 @@
         if (!onRoom || onRoom[onrps.role]) return;
         if (onrps.phase !== "lobby" && onrps.phase !== "format" && onrps.phase !== "pick" && onrps.phase !== "battle") return;
         onrps.reclaiming = true;
-        var seat = { wrestler: onrps.myWrestler || null, pick: null, wins: onrps.myWins || 0, next: false, alive: true, lastSeen: onServerTs() };
+        var seat = { wrestler: onrps.myWrestler || null, pick: null, wins: onrps.myWins || 0, next: false, vote: null, alive: true, lastSeen: onServerTs() };
         if (onrps.role === "guest") {
           onDb.ref(onRoomPath(onrps.code) + "/guest").transaction(function (cur) {
             return cur ? undefined : seat;
@@ -8079,10 +8088,13 @@
       // Absence watchdog: a friend only counts as gone after 15 seconds
       // of continuous absence. A blip, an app switch, or a dead zone
       // never ends the match — the other phone just waits, then carries
-      // on when they return.
+      // on when they return. It runs on the winner screen too ("over"):
+      // a player waiting on a vote must not sit there forever if the
+      // friend left instead of voting — after the same 15s grace they
+      // land on the friend-left screen with a way back.
       function onGoneCheck() {
         if (!onrps || !onRoomRef) return;
-        if (onrps.phase === "gone" || onrps.phase === "over" || onrps.phase === "home" || onrps.phase === "noconfig" || onrps.phase === "creating" || onrps.phase === "joining" || onrps.phase === "join") return;
+        if (onrps.phase === "gone" || onrps.phase === "home" || onrps.phase === "noconfig" || onrps.phase === "creating" || onrps.phase === "joining" || onrps.phase === "join") return;
         if (!onrps.sawFriend) return;
         var opp = onOpp();
         if (opp && opp.alive !== false) { onrps.oppMissingSince = null; return; }
@@ -8178,8 +8190,8 @@
               onRememberRoom(code);
               onResetMatchFlags();
               db.ref(onRoomPath(code)).set({
-                created: Date.now(), phase: "lobby", target: null, round: 1, chant: false, scored: null,
-                host: { wrestler: null, pick: null, wins: 0, next: false, alive: true },
+                created: Date.now(), phase: "lobby", target: null, round: 1, chant: false, scored: null, voteDone: null,
+                host: { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true },
                 guest: null
               }).then(function () {
                 try { db.ref(onRoomPath(code) + "/host").onDisconnect().update({ alive: false }); } catch (e) {}
@@ -8214,7 +8226,7 @@
             // Claim the guest seat in one transaction, so two friends
             // typing the same code at the same moment can't both get in.
             db.ref(onRoomPath(code) + "/guest").transaction(function (cur) {
-              return cur ? undefined : { wrestler: null, pick: null, wins: 0, next: false, alive: true };
+              return cur ? undefined : { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true };
             }, function (err, committed) {
               if (err || !committed) { onrps.phase = "join"; onrps.error = "That room is already full — ask your friend for a new code."; renderOnline(); return; }
               try { db.ref(onRoomPath(code) + "/guest").onDisconnect().update({ alive: false }); } catch (e) {}
@@ -8262,13 +8274,16 @@
       // The room brain: runs on every snapshot from Firebase. The host
       // drives the shared phase machine (lobby -> format -> pick ->
       // battle -> over); only the host writes those, so the two phones
-      // can never fight over them. The winner screen ("over") is left
-      // alone if a friend leaves after the match — the result stands.
+      // can never fight over them. The winner screen ("over") votes on
+      // what's next (see below); a friend who leaves instead of voting
+      // is called after the same 15s grace, so the waiting player lands
+      // on the friend-left screen with a way back instead of sitting
+      // on "Waiting for your friend…" forever.
       function onRoomChanged() {
         if (!onrps || !onRoomRef) return;
         // The room is gone (the host left and removed it).
         if (!onRoom) {
-          if (onrps.phase === "lobby" || onrps.phase === "format" || onrps.phase === "pick" || onrps.phase === "battle") {
+          if (onrps.phase === "lobby" || onrps.phase === "format" || onrps.phase === "pick" || onrps.phase === "battle" || onrps.phase === "over") {
             onrps.phase = "gone"; onrps.goneReason = "closed";
           }
           renderOnline(); return;
@@ -8304,6 +8319,37 @@
             onRoomRef.update({ round: (onRoom.round || 1) + 1, chant: false, scored: null, "host/pick": null, "guest/pick": null, "host/next": false, "guest/next": false });
           }
         }
+        // Winner-screen agreement — Rematch needs BOTH, Change needs
+        // ONE. A single "change" vote from either seat beats a Rematch
+        // vote and beats waiting: if you voted Rematch and your friend
+        // then votes Change, the match goes to change wrestlers right
+        // away. Host only: `voteDone` is the durable receipt (same
+        // pattern as `scored`) — once the host applies the agreed
+        // action, the phase moves, the votes are cleared and voteDone
+        // is set, so a re-delivered snapshot or a second phone can
+        // never apply it twice. The guest never writes the phase; it
+        // just follows the room's phase below.
+        if (onRoom.phase === "over" && onrps.role === "host" && !onRoom.voteDone) {
+          var hv = onRoom.host && onRoom.host.vote, gv = onRoom.guest && onRoom.guest.vote;
+          if (hv === "change" || gv === "change") {
+            onRoomRef.update({
+              voteDone: "change", phase: "format", target: null, round: 1, chant: false, scored: null,
+              "host/wrestler": null, "guest/wrestler": null,
+              "host/pick": null, "guest/pick": null,
+              "host/wins": 0, "guest/wins": 0,
+              "host/next": false, "guest/next": false,
+              "host/vote": null, "guest/vote": null
+            });
+          } else if (hv === "rematch" && gv === "rematch") {
+            onRoomRef.update({
+              voteDone: "rematch", phase: "battle", round: 1, chant: false, scored: null,
+              "host/pick": null, "guest/pick": null,
+              "host/wins": 0, "guest/wins": 0,
+              "host/next": false, "guest/next": false,
+              "host/vote": null, "guest/vote": null
+            });
+          }
+        }
         // A fresh round started (picks cleared, chant off): reset the
         // local reveal guards so the next round can chant again.
         if (onRoom.phase === "battle" && !onRoom.chant && onRoom.host && !onRoom.host.pick && onRoom.guest && !onRoom.guest.pick && onrps.revealed) {
@@ -8312,7 +8358,13 @@
         // Keep my screen on the room's phase (the host writes it).
         if (onRoom.phase && onrps.phase !== onRoom.phase && (onRoom.phase === "format" || onRoom.phase === "pick" || onRoom.phase === "battle" || onRoom.phase === "over")) {
           onrps.phase = onRoom.phase;
-          if (onRoom.phase !== "battle") { onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; }
+          // Reset the winner-screen guard on a new match setup, too.
+          // After change-wrestlers the other phone's `revealed` was
+          // already cleared by this same sync, so the fresh-round block
+          // below never fires for it — without this, `overScheduled`
+          // would stay true from the last match and the next match's
+          // winner screen would never schedule.
+          if (onRoom.phase !== "battle") { onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.overScheduled = false; }
         }
         // The room's score is the only score: keep my local "decided"
         // in step with it. A guest whose reveal ran before the host's
@@ -8372,7 +8424,10 @@
           if (!onRoomRef || !onrps || onrps.phase !== "battle" || !onRoom) return;
           var t2 = onRoom.target || 2;
           var hw2 = (onRoom.host && onRoom.host.wins) || 0, gw2 = (onRoom.guest && onRoom.guest.wins) || 0;
-          if (hw2 >= t2 || gw2 >= t2) onRoomRef.update({ phase: "over" });
+          // A fresh winner screen starts with no votes and the receipt
+          // cleared — a stale vote from the last match can never fire
+          // the next one.
+          if (hw2 >= t2 || gw2 >= t2) onRoomRef.update({ phase: "over", voteDone: null, "host/vote": null, "guest/vote": null });
         });
       }
       function onRevealRound() {
@@ -8449,33 +8504,19 @@
         var u = {}; u[onrps.role + "/next"] = true;
         onRoomRef.update(u);
       }
-      function onRematch() {
+      // Winner-screen vote: records MY vote in my seat — nothing
+      // executes on one tap any more. Rematch needs both players to
+      // vote it; Change Wrestlers needs just one (a single "change"
+      // beats a Rematch vote and beats waiting — the host applies the
+      // agreed action in onRoomChanged). Tapping the other button
+      // changes my vote. Leaving is still one tap, no vote needed.
+      function onVote(action) {
         if (!onrps || onrps.phase !== "over" || !onRoomRef || !onRoom) return;
-        if (!onOpp()) { onrps.phase = "gone"; onrps.goneReason = "left"; renderOnline(); return; }
-        // Idempotent full reset — either phone can call it, and two
-        // calls landing together write the same values. Wrestlers and
-        // the format stay, so the rematch starts right in the battle.
-        onRoomRef.update({
-          phase: "battle", round: 1, chant: false, scored: null,
-          "host/pick": null, "guest/pick": null,
-          "host/wins": 0, "guest/wins": 0,
-          "host/next": false, "guest/next": false
-        });
-        onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; onrps.overScheduled = false;
-      }
-      function onChangeWrestlers() {
-        if (!onrps || onrps.phase !== "over" || !onRoomRef) return;
-        if (!onOpp()) { onrps.phase = "gone"; onrps.goneReason = "left"; renderOnline(); return; }
-        // Back through the format menu, like local RPS: the host picks
-        // the format again, then both pick wrestlers again.
-        onRoomRef.update({
-          phase: "format", target: null, round: 1, chant: false, scored: null,
-          "host/wrestler": null, "guest/wrestler": null,
-          "host/pick": null, "guest/pick": null,
-          "host/wins": 0, "guest/wins": 0,
-          "host/next": false, "guest/next": false
-        });
-        onrps.revealed = false; onrps.decided = false; onrps.chantKey = ""; onrps.wroteKey = ""; onrps.note = ""; onrps.overScheduled = false;
+        if (action !== "rematch" && action !== "change") return;
+        var me = onMe();
+        if (!me || me.vote === action) return;
+        var u = {}; u[onrps.role + "/vote"] = action;
+        onRoomRef.update(u);
       }
       // One battle half: the friend on top, me on the bottom — each phone
       // is upright for its own owner, so nothing is flipped (unlike
@@ -8656,13 +8697,32 @@
           var iWon = onMyWins() >= onTarget();
           var winId = iWon ? (onMe() && onMe().wrestler) : (onOpp() && onOpp().wrestler);
           var ww = winId ? rpsWrestler(winId) : null;
+          // Mutual agreement: Rematch needs you BOTH, Change wrestlers
+          // needs just ONE of you. Show each player's vote plainly, so
+          // two phones with no chat or voice can still agree.
+          var meV = onMe(), oppV = onOpp();
+          var myVote = meV && meV.vote, oppVote = oppV && oppV.vote;
+          var voteLabel = function (v) { return v === "rematch" ? "Rematch" : v === "change" ? "Change wrestlers" : ""; };
+          var voteNote = "";
+          if (myVote && oppVote && myVote !== oppVote) {
+            voteNote = "You want " + voteLabel(myVote) + " — your friend wants " + voteLabel(oppVote) + ".";
+          } else if (myVote === "rematch" && !oppVote) {
+            voteNote = "You voted Rematch. ⏳ Waiting for your friend…";
+          } else if (myVote === "change" && !oppVote) {
+            voteNote = "You voted Change wrestlers — that only needs you.";
+          } else if (!myVote && oppVote) {
+            voteNote = "Your friend wants " + voteLabel(oppVote) + ". Tap a button to vote.";
+          } else {
+            voteNote = "What happens next? Rematch needs you both — Change wrestlers needs just one of you.";
+          }
           html =
             '<p class="rps-kicker">🌐 Play Online</p>' +
             (ww ? '<img class="rps-winner-img" src="' + ww.src + '" alt="' + ww.name + '" />' + onNameLines(ww.name, true) : "") +
             '<h2 class="rps-winner-title' + (iWon ? "" : " lost") + '">' + (iWon ? "🏆 YOU WIN!" : "😤 FRIEND WINS") + "</h2>" +
             '<p class="rps-note">Final score — You: ' + onMyWins() + " · Friend: " + onOppWins() + "</p>" +
-            '<button type="button" class="big-btn" data-on-rematch="1">↻ Rematch</button>' +
-            '<button type="button" class="ghost-btn" data-on-change="1">🎭 Change Wrestlers</button>' +
+            '<p class="on-vote-note">' + voteNote + "</p>" +
+            '<button type="button" class="big-btn' + (myVote === "rematch" ? " on-voted" : "") + '" data-on-vote="rematch">' + (myVote === "rematch" ? "✓ " : "") + "↻ Rematch</button>" +
+            '<button type="button" class="ghost-btn' + (myVote === "change" ? " on-voted" : "") + '" data-on-vote="change">' + (myVote === "change" ? "✓ " : "") + "🎭 Change Wrestlers</button>" +
             '<button type="button" class="ghost-btn" data-on-menu="1">← Menu</button>';
         } else if (onrps.phase === "gone") {
           var goneMsg = onrps.goneReason === "closed"
@@ -8700,10 +8760,7 @@
         rpsRoot.querySelectorAll("[data-on-throw]").forEach(function (b) { b.addEventListener("click", function () { onThrow(b.getAttribute("data-on-throw")); }); });
         var onx = rpsRoot.querySelector("[data-on-next]");
         if (onx) onx.addEventListener("click", onNextRound);
-        var onrm = rpsRoot.querySelector("[data-on-rematch]");
-        if (onrm) onrm.addEventListener("click", onRematch);
-        var onch = rpsRoot.querySelector("[data-on-change]");
-        if (onch) onch.addEventListener("click", onChangeWrestlers);
+        rpsRoot.querySelectorAll("[data-on-vote]").forEach(function (b) { b.addEventListener("click", function () { onVote(b.getAttribute("data-on-vote")); }); });
         rpsRoot.querySelectorAll("[data-on-cancel-create]").forEach(function (b) { b.addEventListener("click", function () { if (!onrps) return; onrps.phase = "home"; onrps.error = ""; renderOnline(); }); });
         rpsRoot.querySelectorAll("[data-on-cancel-join]").forEach(function (b) { b.addEventListener("click", function () { if (!onrps) return; onrps.phase = "join"; onrps.error = ""; renderOnline(); }); });
         rpsRoot.querySelectorAll("[data-on-invite]").forEach(function (b) { b.addEventListener("click", onInviteFriend); });
