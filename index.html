@@ -1262,9 +1262,57 @@
          without scrolling on EVERY map (round 8: Lava rendered as a
          short strip while Rooftops filled the screen — same HTML, so
          the fix is one map-independent rule, not a per-map hack). */
-      #race-canvas { width: min(100%, calc((100dvh - 300px) * 640 / 880)); height: auto; display: block; margin: 0 auto; border-radius: 8px; background: #000; touch-action: none; }
+      #race-screen:not(.race-landscape) #race-canvas { width: min(100%, calc((100dvh - 300px) * 640 / 880)); height: auto; display: block; margin: 0 auto; border-radius: 8px; background: #000; touch-action: none; }
       .race-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; width: 100%; }
       .race-controls-left, .race-controls-right { display: flex; align-items: center; gap: 10px; }
+      /* ---------- Round 19 — LANDSCAPE race stage (phone-first).
+         The race is landscape, full-screen, edge to edge — the base
+         game stays portrait. The stage fills the whole viewport
+         (100dvw x 100dvh, dark so any letterbox bars blend in) and
+         the canvas is centered in it preserving 960:440, so on a
+         phone turned sideways (~844x390) it fills the screen, and
+         on a 16:9 desktop it letterboxes top/bottom (desktop is
+         not the target). The canvas is FULL-BLEED under the notch
+         (it is just track art); the HUD and controls sit INSIDE
+         the safe area via env(safe-area-inset-*) so nothing is ever
+         hidden behind the notch, the home indicator, or the Safari
+         toolbar. Controls are SPLIT Fun Run style: jump/slide
+         bottom-left, item/ability/taunt bottom-right — big thumb
+         circles, no five-in-a-row bar (that overflowed and cut the
+         5th button off in portrait). ---------- */
+      #race-screen.race-landscape { align-items: stretch; }
+      #race-screen.race-landscape #race-root { width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; overflow: hidden; padding: 0; gap: 0; }
+      .race-stage { position: relative; width: 100%; height: 100dvh; overflow: hidden; background: #000; }
+      #race-screen.race-landscape #race-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100dvh * 960 / 440)); height: auto; max-height: 100dvh; margin: 0; border-radius: 0; background: #000; touch-action: none; }
+      .race-top-hud { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); pointer-events: none; }
+      .race-top-hud .race-leave-btn { pointer-events: auto; flex: 0 0 auto; min-height: 40px; padding: 6px 12px; font-size: 0.85rem; }
+      .race-top-spacer { flex: 0 0 auto; width: 76px; }
+      .race-progress { flex: 1 1 auto; max-width: 340px; margin: 0 auto; pointer-events: none; }
+      .race-prog-track { position: relative; height: 10px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.35); border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+      .race-prog-flag { position: absolute; right: -4px; top: -14px; font-size: 1rem; line-height: 1; }
+      .race-landscape .race-bar-dot { background: #e0231c; width: 13px; height: 13px; margin: -6px 0 0 -6px; border-width: 2px; }
+      .race-landscape .race-bar-dot.me { background: #39d353; }
+      .race-prog-labels { display: flex; justify-content: space-between; gap: 4px; margin-top: 3px; }
+      .race-prog-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.68rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.8); text-align: center; }
+      .race-prog-label.me { color: #7dff9e; }
+      .race-prog-label .race-bar-dist { color: rgba(255,255,255,0.85); font-weight: 700; }
+      .race-landscape .race-me-line { color: rgba(255,255,255,0.9); text-shadow: 0 1px 2px rgba(0,0,0,0.8); margin: 2px 0 0; }
+      .race-stage .race-controls { position: absolute; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: flex-end; justify-content: space-between; margin: 0; padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); pointer-events: none; }
+      .race-stage .race-controls-left, .race-stage .race-controls-right { pointer-events: auto; gap: 12px; }
+      .race-landscape .race-circle-btn { width: 76px; height: 76px; font-size: 2.1rem; background: rgba(27,27,34,0.85); }
+      .race-landscape .race-circle-btn.race-taunt-small { width: 56px; height: 56px; font-size: 1.5rem; }
+      .race-hint { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 4; margin: 0; font-size: 0.72rem; font-weight: 700; color: rgba(255,255,255,0.75); text-shadow: 0 1px 2px rgba(0,0,0,0.8); white-space: nowrap; pointer-events: none; }
+      .race-count-overlay { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; text-align: center; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); pointer-events: none; }
+      .race-count-overlay .race-count { font-size: 7rem; margin: 0; }
+      .race-count-overlay .ghost-btn { pointer-events: auto; }
+      .race-count-overlay .rps-title { font-size: 1.4rem; }
+      /* Chaos identity (round 19): a CSS-only hero wordmark on the
+         race menus — CHAOS is unmistakably its own game from the
+         moment you open it, distinct from the base game. */
+      .chaos-hero { width: 100%; text-align: center; padding: 10px 8px 8px; border-bottom: 3px solid var(--gold); background: repeating-linear-gradient(-45deg, rgba(224,35,28,0.16) 0 14px, transparent 14px 28px); border-radius: 10px 10px 0 0; }
+      .chaos-hero-word { font-size: 2.4rem; font-weight: 900; letter-spacing: 0.08em; line-height: 1; color: #fff; text-shadow: 0 3px 0 rgba(224,35,28,0.9), 0 6px 14px rgba(0,0,0,0.6); }
+      .chaos-hero-sub { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.28em; color: var(--gold); margin-top: 2px; }
+      .chaos-hero-tag { font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-top: 4px; }
       .race-btn { min-height: 48px; border-radius: 10px; border: 2px solid #33333c; background: #1b1b22; color: #fff; font-family: inherit; font-size: 0.95rem; font-weight: 800; cursor: pointer; }
       .race-btn:active { background: #26262d; }
       .race-btn:disabled { opacity: 0.45; }
@@ -9177,7 +9225,7 @@
       var RACE_START_BOOST_MS = 3000;
       var RACE_DIST_WRITE_MS = 500;
       var RACE_ABILITY_CD_MS = 8000;
-      var RACE_FINISH_WINDOW_MS = 75000; // 75s after the first finisher: back markers who died a few times still get to finish instead of DNFing on a 45s window now that bots separate.
+      var RACE_FINISH_WINDOW_MS = 90000; // 90s after the first finisher (was 75s): the round-19 track is busier (58 obstacles, 5 platforms, hills), so back markers who died a few times need more time to finish instead of DNFing — the window exists so stragglers finish.
       var RACE_EMOJI_MS = 4000;
       var RACE_COUNTDOWN_MS = 3000;
       var RACE_GRACE_MS = 15000;     // same 15s grace as Online RPS
@@ -9336,11 +9384,27 @@
       // ---- Track: one seeded layout per (room code, map), so every
       // phone simulates the SAME obstacles, gaps, and boxes without
       // syncing the layout itself. ----
+      // Round 19 — HILLS + PLATFORMS (landscape rebuild, Dlow Dec 8):
+      // the track is no longer flat ground you just run forward on.
+      // Hills: gentle raised-cosine bumps the ground rises and falls
+      // over (a grounded racer follows the ground; a jump is measured
+      // from the local ground, so timing never changes). Platforms:
+      // raised decks (top 110px — a single jump peaks ~122px, so one
+      // jump mounts them) with a ROUTE CHOICE: jump ONTO the deck
+      // (high route — an item box sits on ~half the decks) or SLIDE
+      // UNDER it (low route — the deck underside is 92px, a slide is
+      // 62px, so a slide passes clean underneath). Every platform and
+      // hill is placed on flat, clear ground: never over a gap, never
+      // overlapping each other, never within 25m of a gap, never in
+      // the first 100m or the last 100m, and no ground obstacle sits
+      // inside a platform span or within 12m before its front edge
+      // (the approach has to be clean or the choice is a trap).
       function raceBuildTrack(mapId, code) {
         var rnd = raceRng(raceHash(code + ":" + mapId));
         var map = raceMapById(mapId);
         var obstacles = [], gaps = [], boxes = [], zones = [], waves = [], balloons = [];
-        var boosts = [], slows = [];
+        var boosts = [], slows = [], hills = [], platforms = [];
+        var deckBoxAt = {};
         // Gaps first: an obstacle right before a gap is an
         // un-clearable trap — the jump over the weapon carries you
         // into the hole (or the double jump you need for the gap
@@ -9365,16 +9429,84 @@
           }
           return false;
         }
+        // Hills first (before obstacles, so the obstacle / platform
+        // placement below can steer clear of them): 4-6 gentle bumps,
+        // 70-120m long, 25-40px high, raised-cosine profile (slope 0
+        // at both ends, max ~1.6px/m — a grounded racer follows it
+        // without ever leaving the ground). Never over a gap, never
+        // in the first 100m or the last 100m.
+        (function () {
+          // A rejected slot NUDGES forward 40m and retries instead of
+          // skipping the hill entirely — with 5-8m gaps every ~220m,
+          // a 70-120m hill almost always clips some gap's +/-15m
+          // zone, and the old skip-advance left 1 hill per race.
+          var hd = 160 + rnd() * 120;
+          var nHills = 0;
+          while (nHills < 6 && hd < 1700) {
+            var hLen = 70 + rnd() * 50, hAmp = 25 + rnd() * 15;
+            var okH = true;
+            for (var gi2 = 0; gi2 < gaps.length; gi2++) {
+              if (hd < gaps[gi2].b + 15 && hd + hLen > gaps[gi2].a - 15) { okH = false; break; }
+            }
+            if (okH) { hills.push({ a: Math.round(hd), b: Math.round(hd + hLen), amp: Math.round(hAmp) }); nHills++; hd += hLen + 130 + rnd() * 130; }
+            else hd += 40;
+          }
+        })();
+        function raceOnHill(d) {
+          for (var hi2 = 0; hi2 < hills.length; hi2++) {
+            if (d >= hills[hi2].a - 5 && d <= hills[hi2].b + 5) return true;
+          }
+          return false;
+        }
+        // Platforms: 3-5 raised decks, 18-30m long, top 90px.
+        // (Round 19 fix: a single jump's ACTUAL apex is ~106px, not
+        // the 122px the design assumed — the Euler integration loses
+        // ~half a step per tick. A 110px deck was unmountable. 90px
+        // mounts with 16px margin; underside 72px still clears the
+        // 62px slide height.) Flat
+        // ground only (no hill under a deck), no gap within 25m
+        // before the front edge or inside the span, at least 150m
+        // apart, first one after 200m, last one before 1850m.
+        (function () {
+          var pd = 220 + rnd() * 120;
+          var nPlat = 0;
+          while (nPlat < 5 && pd < 1800) {
+            var pLen = 18 + rnd() * 12;
+            var okP = true;
+            for (var gj = 0; gj < gaps.length; gj++) {
+              if (pd < gaps[gj].b + 25 && pd + pLen > gaps[gj].a - 25) { okP = false; break; }
+            }
+            if (okP && raceOnHill(pd)) okP = false;
+            if (okP && raceOnHill(pd + pLen)) okP = false;
+            if (okP) { platforms.push({ a: Math.round(pd), b: Math.round(pd + pLen), top: 90 }); nPlat++; pd += pLen + 160 + rnd() * 140; }
+            else pd += 40;
+          }
+        })();
+        function raceNearPlatform(d) {
+          for (var pj2 = 0; pj2 < platforms.length; pj2++) {
+            // No ground obstacle inside the span, or within 12m
+            // before the front edge (the approach must be clean).
+            if (d >= platforms[pj2].a - 12 && d <= platforms[pj2].b) return true;
+          }
+          return false;
+        }
         var d = 60;
         while (d < 1920) {
-          if (!raceNearGap(d)) {
+          // Round 19: denser than the old ~40/race — the track has to
+          // stay busy. ~22-36m spacing lands ~50 obstacles a race.
+          // Still no weapon within 25m before a gap, and none inside
+          // a platform span or on its approach. The distance is
+          // ROUNDED before the checks — a float 0.4m either side of
+          // the stored integer used to slip past the guards.
+          var od = Math.round(d);
+          if (!raceNearGap(od) && !raceNearPlatform(od)) {
             var w = RACE_WEAPONS[Math.floor(rnd() * RACE_WEAPONS.length)];
             // Carnival: a quarter of the track obstacles are bumper
             // cars — same jump/slide rules as the wrestling weapons.
-            if (map.twist === "balloons" && rnd() < 0.25) obstacles.push({ d: Math.round(d), kind: "bumper", h: 70, slide: false });
-            else obstacles.push({ d: Math.round(d), kind: w.kind, h: w.h, slide: w.slide });
+            if (map.twist === "balloons" && rnd() < 0.25) obstacles.push({ d: od, kind: "bumper", h: 70, slide: false });
+            else obstacles.push({ d: od, kind: w.kind, h: w.h, slide: w.slide });
           }
-          d += 35 + rnd() * 25;
+          d += 22 + rnd() * 14;
         }
         // Per-map interactives: boost zones you run over (vent, hook,
         // train, geyser, vine), a slick stretch you slide across
@@ -9408,6 +9540,18 @@
         if (map.twist === "ice") raceAddBoost("pond", 140, 200, 60);
         if (map.twist === "boulder") { raceAddBoost("vine", 140, 220, 10); raceAddSlow("quicksand", 220, 260, 35); }
         for (var b = 140; b < 1950; b += 100) boxes.push(Math.round(b + rnd() * 15));
+        // Deck boxes: the high route pays. ~Half the decks carry an
+        // item box at deck level (tracked in deckBoxAt so the draw and
+        // the pickup both know it is a deck box, not a ground box — a
+        // ground runner passing underneath must NOT collect it).
+        platforms.forEach(function (pf) {
+          if (rnd() < 0.5) {
+            var db = Math.round((pf.a + pf.b) / 2);
+            boxes.push(db);
+            deckBoxAt[db] = true;
+          }
+        });
+        boxes.sort(function (x, y) { return x - y; });
         if (map.twist === "waves") {
           var wd = 160;
           while (wd < 1900) { waves.push({ a: Math.round(wd), b: Math.round(wd + 20) }); wd += 160 + rnd() * 60; }
@@ -9423,7 +9567,31 @@
           var bd = 200;
           while (bd < 1900) { balloons.push({ d: Math.round(bd), y: 100 + rnd() * 60 }); bd += 180 + rnd() * 80; }
         }
-        return { mapId: mapId, obstacles: obstacles, gaps: gaps, boxes: boxes, zones: zones, waves: waves, balloons: balloons, boosts: boosts, slows: slows };
+        return { mapId: mapId, obstacles: obstacles, gaps: gaps, boxes: boxes, zones: zones, waves: waves, balloons: balloons, boosts: boosts, slows: slows, hills: hills, platforms: platforms, deckBoxAt: deckBoxAt };
+      }
+      // Ground height (px above the flat base) at a distance: the sum
+      // of every hill's raised-cosine bump covering that spot. 0 on
+      // flat ground. Pure function of the track — the draw, the
+      // physics, and the suite all read this one source.
+      function raceGroundOffset(track, d) {
+        if (!track || !track.hills) return 0;
+        var off = 0;
+        for (var i = 0; i < track.hills.length; i++) {
+          var h = track.hills[i];
+          if (d >= h.a && d <= h.b) off += h.amp * 0.5 * (1 - Math.cos(2 * Math.PI * (d - h.a) / (h.b - h.a)));
+        }
+        return off;
+      }
+      // The platform covering a distance, or null. Platforms sit on
+      // flat ground, so the deck top is a fixed height above the
+      // local ground (110px).
+      function racePlatformAt(track, d) {
+        if (!track || !track.platforms) return null;
+        for (var i = 0; i < track.platforms.length; i++) {
+          var p = track.platforms[i];
+          if (d >= p.a && d <= p.b) return p;
+        }
+        return null;
       }
       // ---- Runner sim: one per racer. Pure numbers — no DOM, no
       // canvas — so the harness can run full races in Node. `y` is
@@ -9436,7 +9604,13 @@
           boostUntil: 0, item: null, abilityReadyAt: 0, holdingJump: false,
           obsPlan: {}, airSpeed: 0, queuedDouble: false, trippedUntil: 0,
           respawning: false, respawnUntil: 0, respawnDist: 0, respawnCause: "",
-          pace: 1, gapPlan: {}, gapAssistAt: 0, shieldGap: -1, tauntUntil: 0, tauntReadyAt: 0, boxOwed: false,
+          pace: 1, gapPlan: {}, gapAssistAt: 0, shieldGap: -1, tauntUntil: 0, tauntReadyAt: 0, boxOwed: 0,
+          // Round 19: support = height of the surface the racer is
+          // standing on above the local ground (0 = the track, 110 =
+          // a platform deck). y stays "height above the current
+          // support", so every y === 0 check (jump, slide, gap,
+          // fence) keeps working on a deck exactly as on the ground.
+          support: 0, platPlan: {}, underDeckSince: 0, lastJumpFenceD: null,
           hitFlashUntil: 0, hitFlashIcon: "", lastProjHitId: null,
           toastMsg: "", toastUntil: 0, toastPrio: false,
           boulderPushback: 0, deaths: 0,
@@ -9614,6 +9788,14 @@
         for (var i = 0; i < track.gaps.length; i++) {
           if (rd >= track.gaps[i].a - 2 && rd <= track.gaps[i].b) rd = Math.max(0, track.gaps[i].a - 2);
         }
+        // Round 19: never respawn UNDER a platform deck either — a
+        // grounded racer standing under a low deck bonks it. Land
+        // just before the deck instead and approach it fresh.
+        if (track.platforms) {
+          for (var pi2 = 0; pi2 < track.platforms.length; pi2++) {
+            if (rd >= track.platforms[pi2].a - 2 && rd <= track.platforms[pi2].b) rd = Math.max(0, track.platforms[pi2].a - 2);
+          }
+        }
         // The boulder keeps rolling while you respawn — push it back
         // when it catches you, or you would respawn behind it and
         // die again on the spot. A big pushback (100m) so one catch
@@ -9631,6 +9813,7 @@
           raceShowToast((cause === "boulder") ? "💥 THE BOULDER GOT YOU!" : "💥 YOU FELL! Respawning 20m back…", false, 2500);
         }
         sim.y = 0; sim.vy = 0; sim.jumps = 0; sim.sliding = false;
+        sim.support = 0; sim.lastJumpFenceD = null; sim.underDeckSince = 0;
         sim.stumbleUntil = 0; sim.burnUntil = 0; sim.stuckUntil = 0; sim.slowUntil = 0;
         sim.airSpeed = 0; sim.queuedDouble = false; sim.lastLandDist = null;
         sim.deaths = (sim.deaths || 0) + 1;
@@ -9671,7 +9854,33 @@
         var dt = dtMs / 1000;
         var map = raceMapById(mapId);
         var ev = "";
-        if (input.jump) raceDoJump(sim, mapId, false);
+        if (input.jump) {
+          var jumpedNow = raceDoJump(sim, mapId, false);
+          if (jumpedNow) {
+            // Round 19 (fix 3): which fence, if any, was this jump
+            // aimed at? Only the NEAREST hazard ahead within 17m
+            // counts — a gap or weapon nearer than the fence means
+            // the jump was for THAT, not the fence.
+            sim.lastJumpFenceD = null;
+            var nf = null;
+            for (var cf = 0; cf < sim.cages.length; cf++) {
+              var cgf = sim.cages[cf];
+              if (!cgf.done && cgf.until > now && cgf.d > sim.dist && cgf.d - sim.dist <= 17 && (nf === null || cgf.d < nf)) nf = cgf.d;
+            }
+            if (nf !== null) {
+              var nearer = false;
+              for (var gf = 0; gf < track.gaps.length; gf++) {
+                if (track.gaps[gf].a > sim.dist && track.gaps[gf].a < nf) { nearer = true; break; }
+              }
+              if (!nearer) {
+                for (var of = sim.nextObs; of < track.obstacles.length; of++) {
+                  if (track.obstacles[of].d > sim.dist && track.obstacles[of].d < nf) { nearer = true; break; }
+                }
+              }
+              if (!nearer) sim.lastJumpFenceD = nf;
+            }
+          }
+        }
         if (input.slide) raceDoSlide(sim, mapId);
         if (sim.sliding && now >= sim.slideUntil) sim.sliding = false;
         // Vertical physics (same gravity/jump feel as the main game).
@@ -9868,7 +10077,12 @@
             // Banana: slip and fall flat on your back (once per patch),
             // like tripping on a kendo stick — not just a slow patch.
             // You ran into it, so you fall back.
-            if (sim.slime[s].banana && !sim.slime[s].tripped) { sim.slime[s].tripped = true; sim.stumbleUntil = Math.max(sim.stumbleUntil, now + raceStumbleMs(sim, 1000)); raceHitReact(sim, -1); sim.projHit = { weapon: "banana", by: sim.slime[s].by || null, effect: "stumble", at: now }; }
+            // Round 19 (fix 2): NO projHit here — a banana slip is
+            // a patch, not a throw. The old projHit made raceTick
+            // toast "HIT! <name> tripped!" for a banana slip, which
+            // clobbered the pigeon swarm's "slowed!" caption on the
+            // live path. The TRIPPED! label + tumble show the slip.
+            if (sim.slime[s].banana && !sim.slime[s].tripped) { sim.slime[s].tripped = true; sim.stumbleUntil = Math.max(sim.stumbleUntil, now + raceStumbleMs(sim, 1000)); raceHitReact(sim, -1); }
             break;
           }
         }
@@ -9906,6 +10120,79 @@
         sim.speedNow = speed;
         var prevDist = sim.dist;
         sim.dist += speed * dt;
+        // Round 19 — HILLS: the ground under the racer moves with
+        // the distance. A GROUNDED racer follows it (stays y = 0, so
+        // every y === 0 check keeps working on a slope); an AIRBORNE
+        // racer keeps their absolute height, so their height above
+        // the new ground shifts by the ground's rise/fall — rising
+        // ground can land them, falling ground leaves them briefly
+        // higher above it. (Gaps never sit on hills, so the gap
+        // landing prediction below always reads flat ground.)
+        // (pWasAir is captured here because wasAir is declared
+        // below this block — the original landing code sets
+        // lastLandDist from it, and so does this block.)
+        var pWasAir = sim.y > 0;
+        var gPrev = raceGroundOffset(track, prevDist), gNow = raceGroundOffset(track, sim.dist);
+        if (sim.y === 0 && sim.vy === 0) {
+          // Grounded: glued to the ground, up or down the slope.
+        } else {
+          sim.y += (gPrev - gNow);
+          if (sim.y <= 0) {
+            sim.y = 0; sim.vy = 0; sim.jumps = 0;
+            if (pWasAir) sim.lastLandDist = sim.dist;
+          }
+        }
+        // Round 19 — PLATFORMS: the deck is a second support surface.
+        // Absolute feet height = local ground + support + y. Decks
+        // sit on flat ground, so the deck top is a fixed 110px above
+        // the local ground at the deck.
+        var myPlat = racePlatformAt(track, sim.dist);
+        if ((sim.support || 0) > 0) {
+          // On a deck: ran off the end -> the support is gone, fall
+          // to the track (feet keep their absolute height, so y
+          // becomes the deck height above the ground).
+          if (!myPlat) { sim.y = (sim.support || 0) + sim.y; sim.support = 0; }
+        } else if (sim.y > 0 && sim.vy <= 0 && myPlat) {
+          // Descending onto a deck with feet at/above its top ->
+          // land ON it (support = deck top, y re-based to the deck).
+          // (A descending racer below the top is caught by the
+          // front-edge wall check below instead — they hit the face.)
+          if (sim.y >= myPlat.top) {
+            sim.support = myPlat.top;
+            sim.y = sim.y - myPlat.top;
+            sim.vy = 0; sim.jumps = 0;
+            if (pWasAir) sim.lastLandDist = sim.dist;
+          }
+        }
+        // Under a deck, a slide lasts until you exit (you stay low
+        // the whole way under — otherwise a 20m deck outlasts a
+        // 620ms slide and you stand up into the deck).
+        if (sim.sliding && myPlat && (sim.support || 0) === 0) {
+          sim.slideUntil = Math.max(sim.slideUntil, now + 100);
+        }
+        // Grounded under a deck, not sliding: you bonk it — but only
+        // after 400ms standing under it, so a racer who just landed
+        // under a deck (or respawned there) gets a beat to slide out
+        // instead of an instant stumble. The bonk bounces you back
+        // to just before the deck's front edge (so you cannot get
+        // stuck bonking in a loop under the same deck).
+        if ((sim.support || 0) === 0 && sim.y === 0 && myPlat && !sim.sliding) {
+          if (!sim.underDeckSince) sim.underDeckSince = now;
+          else if (now - sim.underDeckSince > 400) {
+            sim.underDeckSince = 0;
+            raceHitReact(sim, -1);
+            sim.dist = Math.max(0, myPlat.a - 1);
+            sim.stumbleUntil = now + raceStumbleMs(sim, 1000);
+            sim.trippedUntil = now + 1200;
+            // Round 19: the bonk clears the bot's platform plan
+            // too (like the wall hit) — a bot that bonked under a
+            // deck and kept plan "mount" jumped weakly, landed
+            // under the deck, and bonked again forever (subway p4:
+            // 167s stuck at 306m). Re-rolling lets it slide under.
+            if (sim.platPlan) delete sim.platPlan[myPlat.a];
+            ev = "stumble";
+          }
+        } else sim.underDeckSince = 0;
         // Jungle boulder: rolls behind you at 85% of base speed from
         // the start. Stumble and it catches you — under 8m and you
         // die (and respawn: the boulder falls back when it catches
@@ -9982,7 +10269,12 @@
         for (var c = 0; c < sim.cages.length; c++) {
           var cg = sim.cages[c];
           if (cg.until <= now || cg.done) continue;
-          if (prevDist < cg.d && sim.dist >= cg.d) {
+          // Round 19 — CATCH-UP (ghost-hole fix): a fence up to 2m
+          // behind you still counts, so a moonrock / projectile hit
+          // that skipped the fence loop on the crossing substep
+          // cannot make the fence vanish (round 18: a bot trip on
+          // your fence never toasted on the live path).
+          if ((prevDist < cg.d && sim.dist >= cg.d) || (cg.d <= sim.dist && cg.d > sim.dist - 2)) {
             cg.done = true;
             sim.lastFenceBy = cg.by || null;
             // Round 16: ANY air clears the fence — if you are off
@@ -10000,7 +10292,21 @@
             // before the fence). A jump started further out still
             // trips: you ran into the fence on the ground, and the
             // fence is a hurdle, not a wall.
-            if (sim.y > 0 || (sim.lastLandDist != null && sim.dist - sim.lastLandDist >= 0 && sim.dist - sim.lastLandDist <= 4)) {
+            // Round 19 — DECK: a racer standing on a platform deck
+            // (feet 110px up) clears a ground fence silently — the
+            // fence top is 70px, far below their feet. ev is
+            // "fence-deck" (not "fence-clear") so raceTick does NOT
+            // toast HOPPED IT! for a deck ride.
+            if ((sim.support || 0) > 0) {
+              ev = "fence-deck";
+            }
+            // Round 19 — MARKER-GATED GRACE (fix 3): the landing
+            // grace only counts when the jump that landed was AIMED
+            // at THIS fence (lastJumpFenceD, set when the jump
+            // fired). A gap jump that happens to land within 4m of
+            // a fence is NOT a hop — round 18 live: HOPPED IT!
+            // fired once with no jump tapped.
+            else if (sim.y > 0 || (sim.lastJumpFenceD === cg.d && sim.lastLandDist != null && sim.dist - sim.lastLandDist >= 0 && sim.dist - sim.lastLandDist <= 4)) {
               ev = "fence-clear";
               // Round 14: toast HERE, not only via the raceTick
               // branch — a rank toast ("YOU PASSED ...!") landing
@@ -10023,10 +10329,44 @@
               if (sim === raceLocal) raceShowToast("💥 TRIPPED ON THE FENCE!");
               ev = "fence-trip";
             }
+            // The jump marker is spent once its fence is crossed.
+            sim.lastJumpFenceD = null;
             break;
           }
         }
         if (ev === "fence-trip") return ev;
+        // Round 19 — PLATFORM FRONT EDGE: a deck is a wall to a
+        // racer who cannot get on top of it. Crossing the front edge
+        // grounded, or airborne with a projected apex below the deck
+        // top, bounces you off (stumble, back to the front edge).
+        // Sliding under passes clean; a jump whose projected apex
+        // clears the top mounts the deck (the deck-landing check in
+        // the distance block catches you on the way down).
+        if (track.platforms) {
+          for (var pf = 0; pf < track.platforms.length; pf++) {
+            var p = track.platforms[pf];
+            if (prevDist < p.a && sim.dist >= p.a && (sim.support || 0) === 0 && !sim.sliding) {
+              var apex = sim.y + (sim.vy > 0 ? (sim.vy * sim.vy) / (2 * RACE_GRAVITY_RISE * g) : 0);
+              if (apex < p.top) {
+                raceHitReact(sim, -1);
+                sim.dist = p.a;
+                sim.stumbleUntil = now + raceStumbleMs(sim, 1000);
+                sim.trippedUntil = now + 1200;
+                if (sim === raceLocal) raceShowToast("💥 BONKED THE PLATFORM!");
+                // Round 19: a bot that bonks the deck RE-ROLLS its
+                // platform plan — the old "one decision per platform"
+                // left a "fail" bot running into the same wall,
+                // stumbling, and running in again forever (p4 stuck
+                // at a front edge for 110 sim-seconds in the
+                // diagnostic). A bot standing AT the front edge
+                // slides under on the next approach, so it always
+                // gets past after ~1 wall hit instead of never.
+                if (sim.platPlan) delete sim.platPlan[p.a];
+                return "stumble";
+              }
+            }
+          }
+        }
         // Weapon obstacles: jumped over (y above the weapon), slid
         // under (slide kinds), or you stumble.
         while (sim.nextObs < track.obstacles.length && track.obstacles[sim.nextObs].d < sim.dist - 2) sim.nextObs++;
@@ -10085,8 +10425,15 @@
           var bx = track.boxes[sim.nextBox];
           if (prevDist < bx && sim.dist >= bx) {
             sim.nextBox++;
-            if (!sim.item) { sim.item = raceDrawItem(mapId, seat); return "box"; }
-            sim.boxOwed = true;
+            // Deck box: only a racer standing ON the deck collects
+            // it — a ground runner passing underneath runs past.
+            if (track.deckBoxAt && track.deckBoxAt[bx] && !(sim.support > 0)) { /* deck box, not for ground runners */ }
+            else if (!sim.item) { sim.item = raceDrawItem(mapId, seat); return "box"; }
+            // Round 19: owed draws ACCUMULATE (capped at 3) — every
+            // box crossed with full hands is paid, one per item use.
+            // The old boolean owed one draw no matter how many boxes
+            // you crossed full-handed, which starved grenades.
+            else sim.boxOwed = Math.min(3, (sim.boxOwed || 0) + 1);
           }
         }
         return ev;
@@ -10195,6 +10542,53 @@
               if (toCg <= singleDist * 0.9 && toCg >= 1.5) { out.jump = true; return out; }
               if (toCg < 1.5) { out.jump = true; return out; }
             } else if (sim.jumps < 2 && toCg <= singleDist * 0.9) { out.jump = true; return out; }
+          }
+        }
+        // Round 19 — PLATFORMS: a deck is a route choice, not a
+        // wall. One decision per platform, made once: mount it
+        // (jump, timed so the apex is over the deck) or slide under
+        // it (the low route). A mount jumps only inside 9.5m — a
+        // jump at 10-13m lands UNDER the deck and bonks, so a bot
+        // that missed the mount window slides under instead of
+        // running in grounded. Bots already ON a deck skip this
+        // (they are past the choice).
+        if (track.platforms && (sim.support || 0) === 0 && sim.y === 0) {
+          var pf2 = null;
+          for (var pfi = 0; pfi < track.platforms.length; pfi++) {
+            if (track.platforms[pfi].b > sim.dist) { pf2 = track.platforms[pfi]; break; }
+          }
+          if (pf2) {
+            var toPf = pf2.a - sim.dist;
+            if (toPf < look && toPf > -2) {
+              if (!sim.platPlan) sim.platPlan = {};
+              if (sim.platPlan[pf2.a] === undefined) {
+                var pr = Math.random();
+                sim.platPlan[pf2.a] = pr < skill * 0.7 ? "mount" : (pr < skill ? "slide" : "fail");
+              }
+              var plan = sim.platPlan[pf2.a];
+              // Round 19: a stumbling or slow bot cannot mount — its
+              // jump is too short (a slow effect halves the carry),
+              // so it would bonk under the deck. Slide under instead;
+              // the low route does not depend on jump distance.
+              if ((sim.stumbleUntil || 0) > now || (sim.speedNow && sim.speedNow < 15)) plan = "slide";
+              if (plan === "fail") return out; // runs in grounded, bonks the deck face
+              if (plan === "mount") {
+                // Round 19: jump at <=8m (was <=9.5m) — a jump at
+                // 9.5m puts the apex 2.9m before the front edge and
+                // the racer has already descended to ~115px there
+                // (borderline vs the 110px deck top), so any slow
+                // effect bonks the deck face. At <=8m the apex is
+                // ~1.4m before the edge and the racer crosses at
+                // ~120px, with real margin.
+                if (toPf <= 8 && toPf >= 0.5) { out.jump = true; return out; }
+                if (toPf < 0.5) { out.slide = true; return out; } // missed the window: slide under
+                // Too far out yet — wait for the window (fall through;
+                // the obstacle check below still fires for a nearer
+                // obstacle, so a far platform never steals a jump).
+              } else if (plan === "slide") {
+                if (toPf <= 8 && toPf >= 0) { out.slide = true; return out; }
+              }
+            }
           }
         }
         // Next weapon: slide under slide kinds, jump the rest — timed
@@ -10969,6 +11363,18 @@
         raceLocal.toastMsg = msg;
         raceLocal.toastUntil = now + dur;
         raceLocal.toastPrio = !!prio;
+        // Round 19 — EVENT FEED (Fun Run style, Dlow's subtle
+        // captions): every caption is also logged to a short
+        // persistent feed (last 4, 6s each) so a caption is never
+        // lost when the next toast replaces it on screen — the
+        // live path showed a fence-trip toast replaced by a HIT
+        // toast before the tester ever saw it.
+        raceLocal.feedLines = raceLocal.feedLines || [];
+        var lastFeed = raceLocal.feedLines.length ? raceLocal.feedLines[raceLocal.feedLines.length - 1] : null;
+        if (!lastFeed || lastFeed.msg !== msg) {
+          raceLocal.feedLines.push({ msg: msg, until: now + 6000 });
+          while (raceLocal.feedLines.length > 4) raceLocal.feedLines.shift();
+        }
         renderRace();
       }
       function raceDrainToastQueue() {
@@ -11559,7 +11965,7 @@
         else if (ev === "fence-clear") { raceShowToast("✅ HOPPED IT!", true, 4000); raceShake(4, 150); }
         // A box I ran over with full hands owes me one draw — pay it
         // the moment my hands are free (see raceStepRacer's boxOwed).
-        if (!raceLocal.item && raceLocal.boxOwed) { raceLocal.item = raceDrawItem(mapId, raceState.role); raceLocal.boxOwed = false; }
+        if (!raceLocal.item && raceLocal.boxOwed) { raceLocal.item = raceDrawItem(mapId, raceState.role); raceLocal.boxOwed = Math.max(0, (raceLocal.boxOwed || 0) - 1); }
         // Eruption landed on ME: tell the human who threw it, the
         // same way a projectile hit sends a hitmark — otherwise a
         // rain item's hit is invisible to its thrower.
@@ -11601,7 +12007,7 @@
             if (bev === "erupt" && bot.pendingEruptBy) { raceHitToast(s, "eruption", "stumble"); if (bot.pendingEruptBy === raceState.role) raceHitSurge(raceState.role); else if (raceBots[bot.pendingEruptBy]) raceHitSurge(bot.pendingEruptBy); }
             if (bev === "erupt") bot.pendingEruptBy = null;
             // Owed box draw for this bot, same as the human.
-            if (!bot.item && bot.boxOwed) { bot.item = raceDrawItem(mapId, s); bot.boxOwed = false; }
+            if (!bot.item && bot.boxOwed) { bot.item = raceDrawItem(mapId, s); bot.boxOwed = Math.max(0, (bot.boxOwed || 0) - 1); }
             // This bot was hit by a thrown weapon: clear the ghost
             // projectile at the bot, and if *I* threw it, say so on
             // my screen — a hit on a rival 200m ahead is invisible
@@ -12215,12 +12621,35 @@
         var PX = 10; // px per metre (round 17: was 12 — the window
         // showed only ~36.7m ahead, so a fence at 35m sat half-clipped
         // at the right edge and read as "at the player's feet". At 10
-        // the window shows 44m ahead and a 35m fence sits fully on
-        // screen at 86% across. Draw-only: the sim works in metres.
+        // the window shows 44m ahead in portrait; in landscape
+        // (960 wide, player at x=200) it shows 76m ahead and a 35m
+        // fence sits fully on screen at 57% across — visible early
+        // enough to react, and the jump cue is the fence itself at
+        // ~10-17m out. Draw-only: the sim works in metres.
+        // Round 19 — LANDSCAPE: the ground rises and falls with the
+        // hills, and a racer can stand on a platform deck. Every draw
+        // position below reads the LOCAL ground (toGy) — never the
+        // flat base groundY — so the art follows the track.
+        // (raceTrack may be null during the countdown; raceGround-
+        // Offset returns 0 then, so the ground is flat until the
+        // race starts.)
+        function toGy(d) { return groundY - raceGroundOffset(raceTrack, d); }
         // Sky + ground.
         g.fillStyle = map.sky; g.fillRect(0, 0, W, H);
-        g.fillStyle = map.ground; g.fillRect(0, groundY, W, H - groundY);
-        g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(0, groundY, W, 4);
+        // The ground follows the hills: a polygon along the hill
+        // curve (sampled every 20px), not a flat rect — plus the
+        // white top line following the same curve.
+        g.fillStyle = map.ground;
+        g.beginPath(); g.moveTo(0, H);
+        for (var gx = 0; gx <= W; gx += 20) { g.lineTo(gx, groundY - raceGroundOffset(raceTrack, myDist + (gx - 200) / PX)); }
+        g.lineTo(W, H); g.closePath(); g.fill();
+        g.strokeStyle = "rgba(255,255,255,0.25)"; g.lineWidth = 4;
+        g.beginPath();
+        for (var gx2 = 0; gx2 <= W; gx2 += 20) {
+          var gy2 = groundY - raceGroundOffset(raceTrack, myDist + (gx2 - 200) / PX);
+          if (gx2 === 0) g.moveTo(gx2, gy2); else g.lineTo(gx2, gy2);
+        }
+        g.stroke();
         // Each map's own backdrop (two styles: realistic for grounded
         // maps, cartoonish for fantasy maps). Background only — it never
         // touches the track.
@@ -12244,10 +12673,11 @@
         // Finish line.
         var fx = 200 + (RACE_DIST - myDist) * PX;
         if (fx > -40 && fx < W + 40) {
+          var fgy = toGy(RACE_DIST);
           g.fillStyle = "#fff";
-          for (var f = 0; f < 8; f++) { g.fillStyle = (f % 2 === 0) ? "#111" : "#fff"; g.fillRect(fx - 6, groundY - 90 + f * 11, 12, 11); }
+          for (var f = 0; f < 8; f++) { g.fillStyle = (f % 2 === 0) ? "#111" : "#fff"; g.fillRect(fx - 6, fgy - 90 + f * 11, 12, 11); }
           g.fillStyle = "#ffd75e"; g.font = "bold 28px sans-serif"; g.textAlign = "center";
-          g.fillText("🏁 FINISH", fx, groundY - 110);
+          g.fillText("🏁 FINISH", fx, fgy - 110);
         }
         if (!raceTrack || !me) { g.restore(); return; }
         function toX(d) { return 200 + (d - myDist) * PX; }
@@ -12257,6 +12687,7 @@
         raceTrack.gaps.forEach(function (gp) {
           var x1 = toX(gp.a), x2 = toX(gp.b);
           if (x2 < -20 || x1 > W + 20) return;
+          var gy = toGy((gp.a + gp.b) / 2);
           if (map.twist === "lava") {
             // Lava pools ARE the gaps here — they have to read as
             // lava, not as black pits. Glowing orange pool with a
@@ -12265,30 +12696,47 @@
             // are gaps", but nothing on the track looked like one).
             var bw = Math.max(2, x2 - x1);
             g.fillStyle = "#ff6a00";
-            g.fillRect(x1, groundY, bw, H - groundY);
+            g.fillRect(x1, gy, bw, H - gy);
             g.fillStyle = "#ffd75e";
-            g.fillRect(x1, groundY, bw, 6);
+            g.fillRect(x1, gy, bw, 6);
             g.fillStyle = "rgba(255,215,94,0.9)";
-            g.beginPath(); g.arc(x1 + bw * 0.3, groundY + 22, 4, 0, Math.PI * 2); g.fill();
-            g.beginPath(); g.arc(x1 + bw * 0.7, groundY + 38, 5, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(x1 + bw * 0.3, gy + 22, 4, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(x1 + bw * 0.7, gy + 38, 5, 0, Math.PI * 2); g.fill();
             g.strokeStyle = "#ffd75e"; g.lineWidth = 3;
-            g.strokeRect(x1, groundY, bw, H - groundY);
+            g.strokeRect(x1, gy, bw, H - gy);
           } else {
             g.fillStyle = "#000";
-            g.fillRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
+            g.fillRect(x1, gy, Math.max(2, x2 - x1), H - gy);
             g.strokeStyle = "#ffd75e"; g.lineWidth = 3;
-            g.strokeRect(x1, groundY, Math.max(2, x2 - x1), H - groundY);
+            g.strokeRect(x1, gy, Math.max(2, x2 - x1), H - gy);
           }
+        });
+        // Round 19 — PLATFORMS: raised decks with a striped top
+        // edge and posts at both ends, so the high route (jump ONTO
+        // the deck) and the low route (slide UNDER it) both read at
+        // a glance. The deck top is 110px above the local ground,
+        // the slab is 18px thick, the underside is 92px up.
+        if (raceTrack.platforms) raceTrack.platforms.forEach(function (pf) {
+          var px1 = toX(pf.a), px2 = toX(pf.b);
+          if (px2 < -20 || px1 > W + 20) return;
+          var pgy = toGy(pf.a);
+          g.fillStyle = "#3a3a44"; g.fillRect(px1, pgy - pf.top, Math.max(2, px2 - px1), 18);
+          g.fillStyle = "#ffd75e";
+          for (var pi = 0; pi < 6; pi++) { g.fillRect(px1 + (px2 - px1) * pi / 6, pgy - pf.top, Math.max(2, (px2 - px1) / 12), 5); }
+          g.fillStyle = "#2b2b33";
+          g.fillRect(px1 + 2, pgy - pf.top + 18, 8, pf.top - 18);
+          g.fillRect(px2 - 10, pgy - pf.top + 18, 8, pf.top - 18);
         });
         if (me) {
           var ng = raceTrack.gaps[me.nextGap];
           if (ng && ng.a - myDist > 0 && ng.a - myDist < 45) {
             var nx = toX((ng.a + ng.b) / 2);
+            var ngy = toGy((ng.a + ng.b) / 2);
             g.font = "bold 36px sans-serif"; g.textAlign = "center";
-            g.fillStyle = "#ffd75e"; g.fillText("⚠️", nx, groundY - 52);
+            g.fillStyle = "#ffd75e"; g.fillText("⚠️", nx, ngy - 52);
             g.font = "bold 22px sans-serif";
-            g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(nx - 44, groundY - 46, 88, 28);
-            g.fillStyle = "#ffd75e"; g.fillText(map.twist === "lava" ? "LAVA!" : "GAP!", nx, groundY - 24);
+            g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(nx - 44, ngy - 46, 88, 28);
+            g.fillStyle = "#ffd75e"; g.fillText(map.twist === "lava" ? "LAVA!" : "GAP!", nx, ngy - 24);
           }
         }
         // Interactive zones: boost pads (green) and slow stretches
@@ -12296,18 +12744,20 @@
         if (raceTrack.boosts) raceTrack.boosts.forEach(function (bz) {
           var x1 = toX(bz.a), x2 = toX(bz.b);
           if (x2 < -20 || x1 > W + 20) return;
+          var bgy = toGy((bz.a + bz.b) / 2);
           g.fillStyle = bz.stretch ? "rgba(120,200,255,0.4)" : "rgba(57,211,83,0.45)";
-          g.fillRect(x1, groundY - 4, Math.max(4, x2 - x1), 8);
+          g.fillRect(x1, bgy - 4, Math.max(4, x2 - x1), 8);
           var bi = RACE_INTERACTS[bz.kind];
-          g.font = "26px sans-serif"; g.fillText(bi ? bi.icon : "⚡", (x1 + x2) / 2, groundY - 12);
+          g.font = "26px sans-serif"; g.fillText(bi ? bi.icon : "⚡", (x1 + x2) / 2, bgy - 12);
         });
         if (raceTrack.slows) raceTrack.slows.forEach(function (sz) {
           var x1 = toX(sz.a), x2 = toX(sz.b);
           if (x2 < -20 || x1 > W + 20) return;
+          var sgy = toGy((sz.a + sz.b) / 2);
           g.fillStyle = "rgba(224,35,28,0.4)";
-          g.fillRect(x1, groundY - 4, Math.max(4, x2 - x1), 8);
+          g.fillRect(x1, sgy - 4, Math.max(4, x2 - x1), 8);
           var si = RACE_INTERACTS[sz.kind];
-          g.font = "26px sans-serif"; g.fillText(si ? si.icon : "⚡", (x1 + x2) / 2, groundY - 12);
+          g.font = "26px sans-serif"; g.fillText(si ? si.icon : "⚡", (x1 + x2) / 2, sgy - 12);
         });
         // Slime patches (tacks) + banana slips.
         raceLocal.slime.forEach(function (p) {
@@ -12315,7 +12765,7 @@
           var x1 = toX(p.a), x2 = toX(p.b);
           if (x2 < -20 || x1 > W + 20) return;
           g.fillStyle = p.banana ? "#ffe135" : "#39d353";
-          g.beginPath(); g.ellipse((x1 + x2) / 2, groundY + 8, Math.max(6, (x2 - x1) / 2), 10, 0, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.ellipse((x1 + x2) / 2, toGy((p.a + p.b) / 2) + 8, Math.max(6, (x2 - x1) / 2), 10, 0, 0, Math.PI * 2); g.fill();
         });
         // My own drops (banana/tacks): drawn from the world list so
         // I can SEE what I just dropped — my sim never trips on
@@ -12325,7 +12775,7 @@
           var x1 = toX(p.a), x2 = toX(p.b);
           if (x2 < -20 || x1 > W + 20) return;
           g.fillStyle = p.banana ? "#ffe135" : "#39d353";
-          g.beginPath(); g.ellipse((x1 + x2) / 2, groundY + 8, Math.max(6, (x2 - x1) / 2), 10, 0, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.ellipse((x1 + x2) / 2, toGy((p.a + p.b) / 2) + 8, Math.max(6, (x2 - x1) / 2), 10, 0, 0, Math.PI * 2); g.fill();
         });
         // Eruption fireballs: rain at the targets' spots for the
         // second before they land — the thrower sees the sky fall.
@@ -12334,7 +12784,7 @@
           var ex = toX(e.d);
           if (ex < -30 || ex > W + 30) return;
           var fallT = 1 - (e.until - raceNow()) / 1000;
-          g.font = "48px sans-serif"; g.fillText("🔥", ex, groundY - 160 + fallT * 140);
+          g.font = "48px sans-serif"; g.fillText("🔥", ex, toGy(e.d) - 160 + fallT * 140);
         });
         // Steel Caged fences: a SHORT hurdle on the track — one
         // jump hops it. Big and readable: thick posts + a bold
@@ -12344,20 +12794,21 @@
           if (cg.until <= raceNow() || cg.done) return;
           var cx = toX(cg.d);
           if (cx < -20 || cx > W + 20) return;
+          var cgy = toGy(cg.d);
           var justDropped = (raceNow() - (cg.until - 30000)) < 1500;
           // Two thick posts.
           g.fillStyle = justDropped ? "#ff9d5c" : "#2b2b33";
-          g.fillRect(cx - 34, groundY - RACE_FENCE_H, 10, RACE_FENCE_H);
-          g.fillRect(cx + 24, groundY - RACE_FENCE_H, 10, RACE_FENCE_H);
+          g.fillRect(cx - 34, cgy - RACE_FENCE_H, 10, RACE_FENCE_H);
+          g.fillRect(cx + 24, cgy - RACE_FENCE_H, 10, RACE_FENCE_H);
           // Bold striped top bar (orange/white) — the hurdle itself.
           var segW = 68 / 6;
           for (var i = 0; i < 6; i++) {
             g.fillStyle = (i % 2 === 0) ? (justDropped ? "#ff9d5c" : "#ff5f2e") : "#ffffff";
-            g.fillRect(cx - 34 + i * segW, groundY - RACE_FENCE_H, segW, 14);
+            g.fillRect(cx - 34 + i * segW, cgy - RACE_FENCE_H, segW, 14);
           }
           // Mid bar so it reads as a barrier, not a floating stripe.
           g.fillStyle = justDropped ? "#ff9d5c" : "#c0c0c8";
-          g.fillRect(cx - 34, groundY - 38, 68, 6);
+          g.fillRect(cx - 34, cgy - 38, 68, 6);
           // Round 17: warn the human a fence is coming EARLY — the
           // label shows while the fence is within 35m ahead (~1.75s
           // out), so the player sees it coming and can time the jump
@@ -12371,7 +12822,7 @@
           // jumping any obstacle far too early.
           if (me && cg.d > myDist && cg.d - myDist <= 35) {
             g.font = "bold 34px sans-serif"; g.textAlign = "center";
-            g.fillStyle = "#ff9d5c"; g.fillText("⚠️ FENCE!", cx, groundY - RACE_FENCE_H - 18);
+            g.fillStyle = "#ff9d5c"; g.fillText("⚠️ FENCE!", cx, cgy - RACE_FENCE_H - 18);
           }
         });
         // Flying projectiles + falling Moon Rocks (world objects
@@ -12389,6 +12840,10 @@
         });
         raceWorldProjs.forEach(function (pj) {
           var it2 = RACE_ITEMS[pj.weapon];
+          // Round 19: the flight baseline is the thrower's LOCAL
+          // ground (hills move it) — the flight, arc and trail all
+          // read from flyGy below.
+          var flyGy = toGy(pj.fromDist);
           // The flight is drawn COMPRESSED into the visible window:
           // the camera shows only ~37m ahead (PX=12), so a throw
           // aimed 120m out left the screen in under a second and the
@@ -12441,12 +12896,16 @@
             } else {
               var px0 = toX(pj.fromDist + (pj.dir || 1) * pj.speed * (nowDraw - pj.firedAt) / 1000);
               if (px0 < -30 || px0 > W + 30) return;
-              g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", px0, groundY - 60);
+              g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText(it2 ? it2.icon : "🎯", px0, flyGy - 60);
               return;
             }
           }
+          // The landing ring sits on the ground under where it
+          // is DRAWN (the clamped endX), not under the true landing
+          // point — the ring is what the eye reads.
+          var landGy = toGy(pj.fromDist + (endX - 200) / PX);
           var px = 200 + (endX - 200) * prog;
-          var py = (groundY - 30) + 30 * prog - 4 * arcH * prog * (1 - prog);
+          var py = (flyGy - 30) + 30 * prog - 4 * arcH * prog * (1 - prog);
           // Dashed trajectory arc: the whole flight path, so the
           // player sees where it is going before it gets there.
           g.save();
@@ -12455,7 +12914,7 @@
           for (var ai = 0; ai <= 20; ai++) {
             var ap = ai / 20;
             var ax = 200 + (endX - 200) * ap;
-            var ay = (groundY - 30) + 30 * ap - 4 * arcH * ap * (1 - ap);
+            var ay = (flyGy - 30) + 30 * ap - 4 * arcH * ap * (1 - ap);
             if (ai === 0) g.moveTo(ax, ay); else g.lineTo(ax, ay);
           }
           g.stroke(); g.restore();
@@ -12471,7 +12930,7 @@
           for (var ti2 = 8; ti2 >= 0; ti2--) {
             var tp2 = Math.max(0, prog - ti2 * 0.06);
             var tx2 = 200 + (endX - 200) * tp2;
-            var ty2 = (groundY - 30) + 30 * tp2 - 4 * arcH * tp2 * (1 - tp2);
+            var ty2 = (flyGy - 30) + 30 * tp2 - 4 * arcH * tp2 * (1 - tp2);
             if (ti2 === 8) g.moveTo(tx2, ty2); else g.lineTo(tx2, ty2);
           }
           g.stroke();
@@ -12481,14 +12940,14 @@
           for (var ti2b = 8; ti2b >= 0; ti2b--) {
             var tp2b = Math.max(0, prog - ti2b * 0.06);
             var tx2b = 200 + (endX - 200) * tp2b;
-            var ty2b = (groundY - 30) + 30 * tp2b - 4 * arcH * tp2b * (1 - tp2b);
+            var ty2b = (flyGy - 30) + 30 * tp2b - 4 * arcH * tp2b * (1 - tp2b);
             if (ti2b === 8) g.moveTo(tx2b, ty2b); else g.lineTo(tx2b, ty2b);
           }
           g.stroke();
           for (var ti = 1; ti <= 8; ti++) {
             var tp = Math.max(0, prog - ti * 0.06);
             var tx = 200 + (endX - 200) * tp;
-            var ty = (groundY - 30) + 30 * tp - 4 * arcH * tp * (1 - tp);
+            var ty = (flyGy - 30) + 30 * tp - 4 * arcH * tp * (1 - tp);
             g.fillStyle = "rgba(255,215,94," + Math.max(0.15, 0.85 - ti * 0.1) + ")";
             g.beginPath(); g.arc(tx, ty, 26 - ti * 2, 0, Math.PI * 2); g.fill();
           }
@@ -12498,14 +12957,14 @@
           g.save();
           var ringR = 22 + 6 * Math.sin(nowDraw / 120);
           g.strokeStyle = "rgba(255,215,94,0.95)"; g.lineWidth = 5;
-          g.beginPath(); g.arc(endX, groundY, ringR, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.arc(endX, landGy, ringR, 0, Math.PI * 2); g.stroke();
           g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 2;
-          g.beginPath(); g.arc(endX, groundY, ringR + 6, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.arc(endX, landGy, ringR + 6, 0, Math.PI * 2); g.stroke();
           // Round 18: label the landing distance so the flight's
           // target is readable at a glance (same small gold style
           // as the aim preview's "LOCKED ON" line).
           var spanM = pj.aimed ? Math.round(Math.abs((pj.landD || 0) - (pj.fromDist || 0))) : (pj.target ? Math.round(Math.abs(raceLiveDist(pj.target) - (pj.fromDist || 0))) : 0);
-          if (spanM > 0) { g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText(spanM + "m", endX, groundY - ringR - 16); }
+          if (spanM > 0) { g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText(spanM + "m", endX, landGy - ringR - 16); }
           g.restore();
           if (prog >= 1) {
             // Landed: a BIG burst at the ring for the 400ms tail —
@@ -12515,9 +12974,9 @@
             var tail = Math.max(0, Math.min(1, ((pj.flightMs || 0) + 1200 - (nowDraw - pj.firedAt)) / 1200));
             g.save();
             g.fillStyle = "rgba(255,255,255," + (0.8 * tail).toFixed(2) + ")";
-            g.beginPath(); g.arc(px, py - 40, 95, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(px, landGy - 40, 95, 0, Math.PI * 2); g.fill();
             g.restore();
-            g.font = "150px sans-serif"; g.textAlign = "center"; g.fillText("💥", px, py - 40);
+            g.font = "150px sans-serif"; g.textAlign = "center"; g.fillText("💥", px, landGy - 40);
             return;
           }
           // The icon must read at a glance on ANY map: a dark disc
@@ -12542,7 +13001,7 @@
           var rx = toX(rk.d);
           if (rx < -30 || rx > W + 30) return;
           var dropT = Math.min(1, Math.max(0, (nowDraw - (rk.dropAt - 1500)) / 1500));
-          g.font = "36px sans-serif"; g.fillText("🪨", rx, groundY - 120 + dropT * 100);
+          g.font = "36px sans-serif"; g.fillText("🪨", rx, toGy(rk.d) - 120 + dropT * 100);
         });
         // Item boxes.
         g.textAlign = "center";
@@ -12550,22 +13009,27 @@
           var x = toX(bx);
           if (x < -20 || x > W + 20) return;
           var bob = Math.sin(raceNow() / 300 + bx) * 4;
-          g.fillStyle = "#ffd75e"; g.fillRect(x - 26, groundY - 78 + bob, 52, 52);
-          g.strokeStyle = "#fff"; g.lineWidth = 3; g.strokeRect(x - 26, groundY - 78 + bob, 52, 52);
-          g.fillStyle = "#7a4d00"; g.font = "bold 36px sans-serif"; g.fillText("?", x, groundY - 38 + bob);
+          // Round 19: a deck box sits ON the deck (110px up) — a
+          // ground box sits on the local ground.
+          var isDeckBox = !!(raceTrack.deckBoxAt && raceTrack.deckBoxAt[bx]);
+          var bgy = toGy(bx) - (isDeckBox ? 110 : 0);
+          g.fillStyle = "#ffd75e"; g.fillRect(x - 26, bgy - 78 + bob, 52, 52);
+          g.strokeStyle = "#fff"; g.lineWidth = 3; g.strokeRect(x - 26, bgy - 78 + bob, 52, 52);
+          g.fillStyle = "#7a4d00"; g.font = "bold 36px sans-serif"; g.fillText("?", x, bgy - 38 + bob);
         });
         // Obstacles: a base + the weapon's emoji.
         raceTrack.obstacles.forEach(function (ob) {
           var x = toX(ob.d);
           if (x < -30 || x > W + 30) return;
+          var ogy = toGy(ob.d);
           if (ob.kind === "bumper") {
-            g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 39, groundY - 124, 78, 124);
-            g.font = "56px sans-serif"; g.fillText("🚗", x, groundY - 132);
+            g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 39, ogy - 124, 78, 124);
+            g.font = "56px sans-serif"; g.fillText("🚗", x, ogy - 132);
             return;
           }
           var w = raceWeaponByKind(ob.kind);
-          g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 32, groundY - ob.h, 64, ob.h);
-          g.font = "52px sans-serif"; g.fillText(w.icon, x, groundY - ob.h - 8);
+          g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 32, ogy - ob.h, 64, ob.h);
+          g.font = "52px sans-serif"; g.fillText(w.icon, x, ogy - ob.h - 8);
         });
         // Aim preview: while the item button is held, a dotted
         // trajectory arc shows EXACTLY where the throw will land —
@@ -12582,7 +13046,8 @@
         if (raceState.aim && raceLocal && raceLocal.item === raceState.aim.weapon && raceNow() - raceState.aim.startedAt > 150) {
           var aLand = raceAimLandD(raceState.aim.lob);
           var aArc = raceAimArcH(raceState.aim.lob);
-          var aX0 = 200, aY0 = groundY - 30;
+          var aGy0 = toGy(myDist), aGy1 = toGy(aLand);
+          var aX0 = 200, aY0 = aGy0 - 30;
           // The landing ring must stay ON SCREEN: at PX=12 a 120m
           // lob lands 1440px right — off the 640px canvas, so the
           // arc and the ring vanished for any real lob (round 8: the
@@ -12595,28 +13060,30 @@
           for (var ai = 0; ai <= 16; ai++) {
             var at = ai / 16;
             var ax = aX0 + (aX1 - aX0) * at;
-            var ay = aY0 + (groundY - aY0) * at - 4 * aArc * at * (1 - at);
+            var ay = aY0 + (aGy1 - aY0) * at - 4 * aArc * at * (1 - at);
             if (ai === 0) g.moveTo(ax, ay); else g.lineTo(ax, ay);
           }
           g.stroke(); g.setLineDash([]);
           g.strokeStyle = "#ffd75e"; g.lineWidth = 5;
-          g.beginPath(); g.arc(aX1, groundY - 8, 16, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.arc(aX1, aGy1 - 8, 16, 0, Math.PI * 2); g.stroke();
           g.font = "34px sans-serif"; g.textAlign = "center";
-          g.fillText(RACE_ITEMS[raceState.aim.weapon] ? RACE_ITEMS[raceState.aim.weapon].icon : "🎯", aX1, groundY - 30);
+          g.fillText(RACE_ITEMS[raceState.aim.weapon] ? RACE_ITEMS[raceState.aim.weapon].icon : "🎯", aX1, aGy1 - 30);
           g.font = "bold 24px sans-serif"; g.fillStyle = "#ffd75e";
-          g.fillText(Math.round(aLand - myDist) + "m", aX1, groundY - 58);
+          g.fillText(Math.round(aLand - myDist) + "m", aX1, aGy1 - 58);
         }
         // Rival bumps: two racers within a body width of each
         // other get a tiny lift + a 💥 spark where they touch —
         // you race AGAINST rivals, not four dots on a bar.
         // Visual only, no physics change.
         var raceXs = {};
+        var raceDs = {};
         RACE_SEATS.forEach(function (s2) {
           var seat2 = raceRoom[s2];
           if (!seat2 || !seat2.wrestler) return;
           var sim2 = (s2 === raceState.role) ? raceLocal : raceBots[s2];
           var d2 = sim2 ? sim2.dist : (seat2.dist || 0);
           raceXs[s2] = 200 + (d2 - myDist) * PX;
+          raceDs[s2] = d2;
         });
         var raceBump = {};
         RACE_SEATS.forEach(function (a) {
@@ -12626,7 +13093,7 @@
             if (Math.abs(raceXs[a] - raceXs[b]) < 50) {
               raceBump[a] = 8; raceBump[b] = 8;
               g.font = "28px sans-serif"; g.textAlign = "center";
-              g.fillText("💥", (raceXs[a] + raceXs[b]) / 2, groundY - 60);
+              g.fillText("💥", (raceXs[a] + raceXs[b]) / 2, toGy((raceDs[a] + raceDs[b]) / 2) - 60);
             }
           });
         });
@@ -12638,6 +13105,10 @@
           var d = sim ? sim.dist : (seat.dist || 0);
           var y = (sim ? sim.y : 0) + (raceBump[s] || 0);
           var x = 200 + (d - myDist) * PX;
+          // Round 19: the racer's feet sit on the LOCAL ground
+          // (hill) plus the deck they stand on (support) — fY is
+          // the canvas Y of their feet; every Y below reads fY.
+          var fY = groundY - raceGroundOffset(raceTrack, d) - (sim && sim.support || 0) - y;
           if (x < -90 || x > W + 90) return;
           var img = raceImg(seat.wrestler);
           var sliding = !!(sim && sim.sliding);
@@ -12652,8 +13123,8 @@
           // a power-up firing is VISIBLE, not just a number.
           if (sim && ((sim.boostUntil || 0) > raceNow() || (sim.speedBoostUntil || 0) > raceNow())) {
             g.font = "28px sans-serif"; g.textAlign = "center";
-            g.fillText("🔥", x - rw / 2 - 18, groundY - y - 48);
-            g.fillText("🔥", x - rw / 2 - 40, groundY - y - 34);
+            g.fillText("🔥", x - rw / 2 - 18, fY - 48);
+            g.fillText("🔥", x - rw / 2 - 40, fY - 34);
           }
           // While respawning you are off the track — hide the sprite,
           // show the 💥, then you pop back in behind where you died.
@@ -12671,43 +13142,43 @@
             else if (sim && sim.burnUntil > raceNow()) rot = Math.sin(raceNow() / 60) * 0.15;
             if (rot) {
               g.save();
-              g.translate(x, groundY - y - drawH / 2);
+              g.translate(x, fY - drawH / 2);
               g.rotate(rot);
               g.drawImage(img, -rw / 2, -drawH / 2, rw, drawH);
               g.restore();
             } else {
-              g.drawImage(img, x - rw / 2, groundY - y - drawH, rw, drawH);
+              g.drawImage(img, x - rw / 2, fY - drawH, rw, drawH);
             }
           } else {
             g.fillStyle = s === raceState.role ? "#e0231c" : "#888";
-            if (sliding) g.fillRect(x - 34, groundY - y - 48, 68, 48);
-            else g.fillRect(x - 24, groundY - y - 108, 48, 108);
+            if (sliding) g.fillRect(x - 34, fY - 48, 68, 48);
+            else g.fillRect(x - 24, fY - 108, 48, 108);
           }
           // Slide feel: dust puffs + speed lines trailing behind.
           if (sliding) {
             g.fillStyle = "rgba(255,255,255,0.45)";
             for (var di = 0; di < 3; di++) {
-              g.beginPath(); g.arc(x - rw / 2 - 8 - di * 12, groundY - 6 - (di % 2) * 4, 5 - di, 0, Math.PI * 2); g.fill();
+              g.beginPath(); g.arc(x - rw / 2 - 8 - di * 12, fY - 6 - (di % 2) * 4, 5 - di, 0, Math.PI * 2); g.fill();
             }
             g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = 2;
-            g.beginPath(); g.moveTo(x - rw / 2 - 46, groundY - 22); g.lineTo(x - rw / 2 - 10, groundY - 22); g.stroke();
-            g.beginPath(); g.moveTo(x - rw / 2 - 40, groundY - 36); g.lineTo(x - rw / 2 - 12, groundY - 36); g.stroke();
+            g.beginPath(); g.moveTo(x - rw / 2 - 46, fY - 22); g.lineTo(x - rw / 2 - 10, fY - 22); g.stroke();
+            g.beginPath(); g.moveTo(x - rw / 2 - 40, fY - 36); g.lineTo(x - rw / 2 - 12, fY - 36); g.stroke();
           }
-          if (sim && sim.stumbleUntil > raceNow()) { g.font = "32px sans-serif"; g.fillText("💫", x, groundY - y - 172); }
-          if (sim && sim.stuckUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText("💥 STUCK!", x, groundY - y - 172); }
+          if (sim && sim.stumbleUntil > raceNow()) { g.font = "32px sans-serif"; g.fillText("💫", x, fY - 172); }
+          if (sim && sim.stuckUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ffd75e"; g.fillText("💥 STUCK!", x, fY - 172); }
           // Round 12: slow-effect hits (Pigeon Swarm, Sand Blast,
           // Paint, Snowball, Water Balloon) had NO label at all —
           // the round-11 tester saw the pigeon fly but no hit.
           // A slowed racer now shows it, like STUCK! (never both:
           // stuck wins when both are active).
-          if (sim && sim.slowUntil > raceNow() && !(sim.stuckUntil > raceNow())) { g.font = "bold 36px sans-serif"; g.textAlign = "center"; g.fillStyle = "#9fd8ff"; g.fillText("💫 SLOWED!", x, groundY - y - 172); }
-          if (sim && sim.trippedUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ff9d5c"; g.fillText("💥 TRIPPED!", x, groundY - y - 212); }
-          if (sim && sim.respawning) { g.font = "34px sans-serif"; g.fillText("💥", x, groundY - y - 172); }
+          if (sim && sim.slowUntil > raceNow() && !(sim.stuckUntil > raceNow())) { g.font = "bold 36px sans-serif"; g.textAlign = "center"; g.fillStyle = "#9fd8ff"; g.fillText("💫 SLOWED!", x, fY - 172); }
+          if (sim && sim.trippedUntil > raceNow()) { g.font = "bold 40px sans-serif"; g.textAlign = "center"; g.fillStyle = "#ff9d5c"; g.fillText("💥 TRIPPED!", x, fY - 212); }
+          if (sim && sim.respawning) { g.font = "34px sans-serif"; g.fillText("💥", x, fY - 172); }
           // Hit flash: the icon of the thing that just hit you
           // (🔥 flame, 💥 grenade, ⚡ shock, the projectile's
           // icon) shows big over you for a second — you SEE what
           // happened instead of just slowing down.
-          if (sim && sim.hitFlashUntil > raceNow() && sim.hitFlashIcon) { g.font = "44px sans-serif"; g.fillText(sim.hitFlashIcon, x, groundY - y - 172); }
+          if (sim && sim.hitFlashUntil > raceNow() && sim.hitFlashIcon) { g.font = "44px sans-serif"; g.fillText(sim.hitFlashIcon, x, fY - 172); }
           // Taunt must be UNMISTAKABLE at phone size: the canvas is
           // 960px wide but displays at ~374-544px, so the old 44px
           // emoji / 20px label read as ~18px / ~8px on a phone — the
@@ -12715,11 +13186,14 @@
           // 88px emoji, 44px bold label on a dark pill, stacked with
           // clearance above the nameplate. The sprite grows 25%.
           if (taunting) {
-            g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText("😎", x, groundY - y - 195);
+            g.font = "110px sans-serif"; g.textAlign = "center"; g.fillText("😎", x, fY - 195);
             g.font = "bold 56px sans-serif";
             var tw2 = g.measureText("TAUNT!").width + 36;
-            g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(x - tw2 / 2, groundY - y - 386, tw2, 66);
-            g.fillStyle = "#ffd75e"; g.fillText("TAUNT!", x, groundY - y - 330);
+            // Round 19: the label sat at fY - 386 — off the top of
+            // a 440px landscape canvas. Clamp it inside the canvas.
+            var tauntTop = Math.max(8, fY - 386);
+            g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(x - tw2 / 2, tauntTop, tw2, 66);
+            g.fillStyle = "#ffd75e"; g.fillText("TAUNT!", x, tauntTop + 56);
           }
           // Nameplates: 18px bold on a chip sized to the name.
           // (13px on a 960px canvas scaled to a ~390px phone read
@@ -12727,8 +13201,14 @@
           g.font = "bold 22px sans-serif"; g.textAlign = "center";
           var plateName = raceSeatName(s).slice(0, 12);
           var plateW = g.measureText(plateName).width + 20;
-          g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(x - plateW / 2, groundY - y - 160, plateW, 30);
-          g.fillStyle = "#fff"; g.fillText(plateName, x, groundY - y - 136);
+          // Round 19: a colored marker above the nameplate (green
+          // triangle = you, red = rivals) + a matching chip border.
+          var markerCol = (s === raceState.role) ? "#39d353" : "#e0231c";
+          g.fillStyle = markerCol;
+          g.beginPath(); g.moveTo(x, fY - 162); g.lineTo(x - 7, fY - 172); g.lineTo(x + 7, fY - 172); g.closePath(); g.fill();
+          g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(x - plateW / 2, fY - 160, plateW, 30);
+          g.strokeStyle = markerCol; g.lineWidth = 2; g.strokeRect(x - plateW / 2, fY - 160, plateW, 30);
+          g.fillStyle = "#fff"; g.fillText(plateName, x, fY - 136);
         });
         // Respawn banner: when you fall, say so BIG — never leave
         // the player staring at an empty track wondering what
@@ -12747,42 +13227,40 @@
           g.fillStyle = "#ffd75e"; g.fillText(fellMsg, W / 2, 110);
           g.font = "bold 34px sans-serif"; g.fillStyle = "#fff"; g.fillText("Back in a sec…", W / 2, 162);
         }
-        // Race captions (round 16-17, Dlow): hit/throw captions are
-        // SUBTLE — small, not bold, off to the side (top-left),
-        // never big bold center-screen. They still name the victim /
-        // thrower and stay up ~4s so they can be read and verified.
-        // Queued captions stack below, dimmer, so a caption is never
-        // lost when another one replaces it. The fall banner above
-        // stays BIG — that one is not a caption.
-        // LIVE-PATH NOTE (round 17): this canvas pill is the ONLY
-        // caption rendering in the whole file — grep finds no DOM
-        // toast element and no second draw path, and raceDraw is the
-        // only draw function. The round-16 live report ("still large
-        // bold center-screen") cannot come from this code: the tester
-        // almost certainly played a cached pre-round-16 build (the
-        // deploy landed minutes before the test; GitHub Pages + Safari
-        // cache the old file). Before the round-17 live test, force-
-        // close Safari and reopen the test link so the new build loads.
-        if (me && me.toastMsg && me.toastUntil > raceNow()) {
-          g.font = "22px sans-serif"; g.textAlign = "left";
-          var tw = g.measureText(me.toastMsg).width + 28;
-          g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(8, 200, tw, 34);
-          g.fillStyle = "rgba(255,255,255,0.85)"; g.fillText(me.toastMsg, 16, 223);
-          // Queued captions, dimmer, stacked below the current one.
-          var tq = me.toastQueue || [];
-          for (var qi = 0; qi < Math.min(2, tq.length); qi++) {
-            g.font = "18px sans-serif";
-            var qw = g.measureText(tq[qi].msg).width + 24;
-            g.fillStyle = "rgba(0,0,0,0.30)"; g.fillRect(8, 242 + qi * 38, qw, 30);
-            g.fillStyle = "rgba(255,255,255,0.60)"; g.fillText(tq[qi].msg, 16, 264 + qi * 38);
+        // Round 19 — EVENT FEED (Fun Run style, Dlow's subtle
+        // captions): captions live in a small feed at the top-RIGHT
+        // (the DOM HUD is top-center, Leave is top-left), starting
+        // below the HUD so they never overlap it. Newest first,
+        // small and not bold, each line up to 6s — a caption is
+        // never lost when the next one arrives (the old top-left
+        // pill was replaced wholesale by the next toast, which is
+        // how a fence-trip caption vanished live in round 18).
+        // The fall banner above stays BIG — that one is not a
+        // caption. This feed is the ONLY caption rendering in the
+        // whole file — raceDraw is the only draw function.
+        if (me) {
+          var feed = (me.feedLines || []).filter(function (fl) { return fl.until > raceNow(); });
+          if (!feed.length && me.toastMsg && me.toastUntil > raceNow()) feed = [{ msg: me.toastMsg, until: me.toastUntil }];
+          feed = feed.slice(-4).reverse();
+          g.textAlign = "right";
+          for (var fi = 0; fi < feed.length; fi++) {
+            var fmsg = feed[fi].msg;
+            g.font = fi === 0 ? "20px sans-serif" : "18px sans-serif";
+            var fw2 = g.measureText(fmsg).width + 24;
+            var fy2 = 48 + fi * 32;
+            g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(W - fw2 - 8, fy2, fw2, 28);
+            g.fillStyle = fi === 0 ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.6)";
+            g.fillText(fmsg, W - 20, fy2 + 20);
           }
+          g.textAlign = "center";
         }
         // Jungle boulder rolling behind me.
         if (map.twist === "boulder" && me) {
           var bx2 = 200 + (me.boulderDist - myDist) * PX;
           if (bx2 > -60 && bx2 < W + 60) {
-            g.fillStyle = "#6b6b6b"; g.beginPath(); g.arc(bx2, groundY - 36, 36, 0, Math.PI * 2); g.fill();
-            g.fillStyle = "#4a4a4a"; g.beginPath(); g.arc(bx2 - 11, groundY - 44, 11, 0, Math.PI * 2); g.fill();
+            var bgy2 = toGy(me.boulderDist);
+            g.fillStyle = "#6b6b6b"; g.beginPath(); g.arc(bx2, bgy2 - 36, 36, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "#4a4a4a"; g.beginPath(); g.arc(bx2 - 11, bgy2 - 44, 11, 0, Math.PI * 2); g.fill();
           }
         }
         // Hit flash: when YOU get hit, the whole screen flashes red
@@ -12949,6 +13427,14 @@
       }
       function renderRace() {
         if (!raceState || !raceRoot) return;
+        // Round 19: the race (countdown + race) is LANDSCAPE, the
+        // whole screen; every other phase keeps the portrait column.
+        // Toggled here, before the early return, so it applies even
+        // when the root is not rebuilt mid-race.
+        try {
+          var rsEl = document.getElementById("race-screen");
+          if (rsEl) rsEl.classList.toggle("race-landscape", raceState.phase === "rrace" || raceState.phase === "rcount");
+        } catch (e) {}
         var key = raceScreenKey();
         // During the race the root is NOT rebuilt — the canvas, the
         // progress bar, and the player's scroll position all survive.
@@ -12976,7 +13462,7 @@
             '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
         } else if (raceState.phase === "rhome") {
           html =
-            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<div class="chaos-hero"><div class="chaos-hero-word">CHAOS</div><div class="chaos-hero-sub">IN THE ALLEY</div><div class="chaos-hero-tag">2000m · up to 4 racers · first across wins</div></div>' +
             '<h2 class="rps-title">Race friends</h2>' +
             '<p class="rps-note">2000m, up to 4 racers, first across the line wins. Throw stuff, drop stuff, pick an ability — bots fill any empty spots.</p>' +
             (onMyName()
@@ -12994,7 +13480,7 @@
             '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
         } else if (raceState.phase === "rsetup") {
           html =
-            '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
+            '<div class="chaos-hero"><div class="chaos-hero-word">CHAOS</div><div class="chaos-hero-sub">IN THE ALLEY</div><div class="chaos-hero-tag">2000m · up to 4 racers · first across wins</div></div>' +
             '<h2 class="rps-title">Set up the race</h2>' +
             '<p class="rps-note">Pick a mode, then a map. 2000m, no coins — first across wins.</p>' +
             '<p class="rps-note"><b>Mode</b></p><div class="rps-format-list">' +
@@ -13036,13 +13522,19 @@
         } else if (raceState.phase === "rcount") {
           var cdLeft = raceRoom && raceRoom.countdownAt ? Math.max(0, raceRoom.countdownAt - raceNow()) : 0;
           var cdNum = cdLeft > 2000 ? "3" : cdLeft > 1000 ? "2" : cdLeft > 0 ? "1" : "GO!";
+          // Round 19: the countdown is the landscape stage too —
+          // the canvas (map backdrop) behind a big centered number.
           html =
+            '<div class="race-stage">' +
+            '<canvas id="race-canvas" width="960" height="440" aria-label="Race track"></canvas>' +
+            '<div class="race-count-overlay">' +
             '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
             '<h2 class="rps-title">' + onEsc(raceMapById(raceState.map).name) + " — 2000m</h2>" +
             '<p class="rps-note">Everyone starts together — get ready…</p>' +
             '<p class="race-count" id="race-count-num">' + cdNum + "</p>" +
             '<p class="rps-note">🏁 ' + raceRacersLine() + "</p>" +
-            '<button type="button" class="ghost-btn" data-race-leave="1">✕ Leave</button>';
+            '<button type="button" class="ghost-btn" data-race-leave="1">✕ Leave</button>' +
+            '</div></div>';
         } else if (raceState.phase === "rrace") {
           html = raceRaceHtml();
         } else if (raceState.phase === "rover") {
@@ -13245,22 +13737,44 @@
         RACE_SEATS.forEach(function (s) { if (raceRoom[s]) n++; });
         return n;
       }
+      // Round 19 — LANDSCAPE race stage (960x440 canvas, Fun Run
+      // split controls). The top HUD is ONE shared progress track
+      // with a dot per seat (green = you, red = rivals) plus tiny
+      // name+dist labels — the dots and dist labels are emitted in
+      // seat order so raceUpdateHud's index pairing (dot i <-> dist
+      // label i) and the S12e agreement check keep working. Leave
+      // sits top-left, fully visible (it was half cut off at the
+      // bottom in portrait). The hint is one short line, bottom
+      // center. Button ids and the circle-button classes are
+      // unchanged (S9/S12f depend on them).
       function raceRaceHtml() {
         var map = raceMapById(raceState.map);
         var h = "";
-        h += '<p class="rps-kicker">🏁 ' + onEsc(map.name) + " — 2000m</p>";
-        h += '<div class="race-bar" id="race-bar">';
+        h += '<div class="race-stage">';
+        h += '<div class="race-top-hud">';
+        h += '<button type="button" class="ghost-btn race-leave-btn" data-race-leave="1">✕ Leave</button>';
+        h += '<div class="race-progress"><div class="race-bar" id="race-bar"><div class="race-prog-track">';
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom ? raceRoom[s] : null;
+          if (!seat) return;
+          h += '<span class="race-bar-dot' + (s === raceState.role ? " me" : "") + '" data-race-dot="' + s + '"></span>';
+        });
+        h += '<span class="race-prog-flag">🏁</span></div>';
+        h += '<div class="race-prog-labels">';
         RACE_SEATS.forEach(function (s) {
           var seat = raceRoom ? raceRoom[s] : null;
           if (!seat) return;
           var st = "";
-          if (seat.finished) st = " · 🏁 " + (seat.place || "?") + (seat.place === 1 ? "st" : seat.place === 2 ? "nd" : seat.place === 3 ? "rd" : "th");
-          else if (seat.eliminated) st = " · 💀 DNF";
-          h += '<div class="race-bar-row"><span class="race-bar-name">' + onEsc(raceSeatName(s)) + st + '</span><span class="race-bar-track"><span class="race-bar-dot' + (s === raceState.role ? " me" : "") + '" data-race-dot="' + s + '"></span></span><span class="race-bar-dist" data-race-dist="' + s + '">0m</span></div>';
+          if (seat.finished) st = " 🏁" + (seat.place || "?");
+          else if (seat.eliminated) st = " 💀";
+          h += '<span class="race-prog-label' + (s === raceState.role ? " me" : "") + '">' + onEsc(raceSeatName(s)) + st + ' <span class="race-bar-dist" data-race-dist="' + s + '">0m</span></span>';
         });
         h += '</div>';
         h += '<p class="race-me-line"><span id="race-me-dist">0m / 2000m</span></p>';
-        h += '<canvas id="race-canvas" width="640" height="880" aria-label="Race track"></canvas>';
+        h += '</div></div>';
+        h += '<div class="race-top-spacer"></div>';
+        h += '</div>';
+        h += '<canvas id="race-canvas" width="960" height="440" aria-label="Race track"></canvas>';
         h += '<div class="race-controls">' +
           '<div class="race-controls-left">' +
           '<button type="button" class="race-circle-btn" id="race-jump-btn" aria-label="Jump">⬆</button>' +
@@ -13269,11 +13783,11 @@
           '<div class="race-controls-right">' +
           '<button type="button" class="race-circle-btn" id="race-item-btn" aria-label="Use item" disabled>🎁</button>' +
           '<button type="button" class="race-circle-btn" id="race-ability-btn" aria-label="Use ability" disabled>⚡</button>' +
-          '<button type="button" class="race-circle-btn" id="race-taunt-btn" aria-label="Taunt">😎</button>' +
+          '<button type="button" class="race-taunt-small race-circle-btn" id="race-taunt-btn" aria-label="Taunt">😎</button>' +
           '</div>' +
           "</div>";
-        h += '<p class="rps-note">↑ jump · ↓ slide · tap the track to jump · I = item · A = ability</p>';
-        h += '<button type="button" class="ghost-btn" data-race-leave="1">✕ Leave</button>';
+        h += '<p class="race-hint">↑ jump · ↓ slide · tap the track to jump</p>';
+        h += '</div>';
         return h;
       }
       // ---- Podium: 1st highest in the middle, 2nd and 3rd lower on
