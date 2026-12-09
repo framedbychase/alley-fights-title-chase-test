@@ -1313,10 +1313,132 @@
       #race-screen.race-landscape.race-rotated #race-root { height: 100%; max-height: none; }
       #race-screen.race-landscape.race-rotated .race-stage { height: 100%; }
       #race-screen.race-landscape.race-rotated #race-canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; max-height: none; }
-      /* Menus (setup / lobby / podium) in landscape: a wide column,
-         not the narrow portrait one — scrollable, full height. */
-      #race-screen.race-landscape.race-menus #race-root { overflow-y: auto; padding: 18px 20px; max-width: 960px; margin: 0 auto; }
-      #race-screen.race-landscape.race-menus .race-map-grid { grid-template-columns: repeat(2, 1fr); }
+      /* ---------- Round 21 — menus NEVER rotate; landscape menus are
+         a NATIVE one-screen layout. Round 20 rotated the whole race
+         screen 90deg for every phase, so the portrait menu column
+         (taller than the landscape viewport is wide) was cut off on
+         the left and CREATE ROOM could never be reached. Now only the
+         race STAGE (rrace/rcount) rotates; setup / lobby / podium
+         render natively for the real viewport, and in a landscape
+         viewport (.race-land) they fit on ONE 844x390 screen — clean
+         two-column grids, proper spacing, nothing cramped, nothing
+         scrolling. ---------- */
+      #race-screen.race-menus.race-land #race-root {
+        width: 100%; max-width: none; height: 100dvh; max-height: 100dvh;
+        overflow: hidden;
+        padding: calc(6px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+        gap: 6px; align-items: stretch;
+      }
+      #race-screen.race-menus.race-land #race-root > * { flex-shrink: 1; min-height: 0; }
+      /* Round 21 fix 2 — portrait menus MUST scroll: round 20's
+         #race-screen.race-landscape #race-root { overflow: hidden }
+         also catches portrait menus (race-landscape is set for every
+         race phase), so a real touch swipe did nothing at all — the
+         page could not scroll, wheel or finger. Restore normal
+         scrolling for portrait menus only; landscape menus stay
+         overflow:hidden because they fit on one screen. */
+      #race-screen.race-menus:not(.race-land) #race-root { overflow-y: auto; overflow-x: hidden; gap: 0.5rem; padding-bottom: 1.5rem; }
+      /* Slim hero in landscape: one row, CHAOS + IN THE ALLEY. */
+      #race-screen.race-menus.race-land .chaos-hero { display: flex; align-items: baseline; justify-content: center; gap: 10px; padding: 6px 10px; flex: 0 0 auto; }
+      #race-screen.race-menus.race-land .chaos-hero-word { font-size: 1.5rem; }
+      #race-screen.race-menus.race-land .chaos-hero-sub { font-size: 0.7rem; margin-top: 0; }
+      #race-screen.race-menus.race-land .chaos-hero-tag { display: none; }
+      #race-screen.race-menus.race-land .rps-title { font-size: 1.2rem; }
+      #race-screen.race-menus.race-land .rps-note { font-size: 0.82rem; max-width: none; }
+      #race-screen.race-menus.race-land .big-btn { min-width: 0; }
+      #race-screen.race-menus.race-land .ghost-btn { min-width: 0; }
+      #race-screen.race-menus.race-land .race-emo-row { margin: 0; gap: 6px; }
+      #race-screen.race-menus.race-land .race-emo-btn { width: 40px; height: 40px; font-size: 1.3rem; }
+      /* Bottom action bar: always visible, never scrolls away. */
+      .race-action-bar { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; align-items: center; }
+      #race-screen.race-menus.race-land .race-action-bar {
+        flex-direction: row; flex: 0 0 auto; align-items: center; justify-content: center; gap: 10px;
+        padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.12);
+      }
+      #race-screen.race-menus.race-land .race-action-bar .big-btn { min-height: 3rem; padding: 0.55rem 1.9rem; font-size: 1.12rem; }
+      #race-screen.race-menus.race-land .race-action-bar .ghost-btn { min-height: 3rem; padding: 0.55rem 1.4rem; font-size: 0.98rem; }
+      #race-screen.race-menus.race-land .race-action-bar .on-err { margin: 0; min-height: 0; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+      #race-screen.race-menus.race-land .race-action-bar .on-wait { margin: 0; }
+      /* Setup: two clean columns — modes left, maps right. */
+      .race-setup-cols { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+      .race-setup-col { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+      #race-screen.race-menus.race-land .race-setup-cols { flex: 1 1 auto; min-height: 0; flex-direction: row; gap: 16px; align-items: stretch; }
+      #race-screen.race-menus.race-land .race-setup-modes { flex: 0 0 280px; }
+      #race-screen.race-menus.race-land .race-setup-maps { flex: 1 1 auto; }
+      #race-screen.race-menus.race-land .race-setup-modes .rps-format-list { max-width: none; margin-top: 0; }
+      #race-screen.race-menus.race-land .race-setup-modes .mode-btn { min-height: 3rem; padding: 0.45rem 0.75rem; }
+      #race-screen.race-menus.race-land .race-setup-modes .mode-btn .mode-main { font-size: 0.98rem; }
+      #race-screen.race-menus.race-land .race-setup-modes .mode-btn .mode-sub { font-size: 0.72rem; }
+      #race-screen.race-menus.race-land #race-root[data-phase="rsetup"] > h2.rps-title,
+      #race-screen.race-menus.race-land #race-root[data-phase="rsetup"] > p.rps-note { display: none; }
+      /* Map tiles in landscape: name only, 4 across; the selected
+         map's description shows in one line under the grid. */
+      #race-screen.race-menus.race-land .race-map-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+      #race-screen.race-menus.race-land .race-map-btn { min-height: 44px; padding: 6px 5px; justify-content: center; min-width: 0; }
+      #race-screen.race-menus.race-land .race-map-btn .race-map-sub { display: none; }
+      #race-screen.race-menus.race-land .race-map-name { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+      .race-map-desc { display: none; margin: 0; color: var(--muted); font-size: 0.78rem; font-weight: 700; line-height: 1.3; min-height: 1.1em; text-align: left; }
+      #race-screen.race-menus.race-land .race-map-desc { display: block; }
+      /* Home: Create / Join side by side. */
+      #race-screen.race-menus.race-land #race-root[data-phase="rhome"] .rps-format-list { flex-direction: row; max-width: none; }
+      #race-screen.race-menus.race-land #race-root[data-phase="rhome"] .rps-format-list .mode-btn { flex: 1 1 0; min-height: 4rem; justify-content: center; }
+      /* Name step: its own centered screen, nothing behind it. */
+      .race-name-step { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; height: 100%; text-align: center; }
+      /* Lobby: two clean columns — room + racers left, my picks right. */
+      .race-lobby-land { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+      .race-lobby-left, .race-lobby-right { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+      #race-screen.race-menus.race-land .race-lobby-land { flex: 1 1 auto; min-height: 0; flex-direction: row; gap: 16px; align-items: stretch; }
+      #race-screen.race-menus.race-land .race-lobby-left { flex: 1 1 auto; }
+      #race-screen.race-menus.race-land .race-lobby-right { flex: 0 0 320px; }
+      #race-screen.race-menus.race-land .race-lobby-left .rps-kicker { display: none; }
+      #race-screen.race-menus.race-land .race-count-note { display: none; }
+      #race-screen.race-menus.race-land .race-code-note { display: none; }
+      #race-screen.race-menus.race-land .on-room-code { font-size: 1.4rem; letter-spacing: 0.25em; margin: 0; }
+      #race-screen.race-menus.race-land .on-invite-row { margin: 0; gap: 6px; }
+      #race-screen.race-menus.race-land .on-invite-btn { padding: 0.4rem 0.7rem; font-size: 0.85rem; min-height: 0; }
+      #race-screen.race-menus.race-land .race-lobby-list { margin: 0; gap: 3px; }
+      #race-screen.race-menus.race-land .race-lobby-row { min-height: 36px; padding: 3px 8px; }
+      #race-screen.race-menus.race-land .race-lobby-img { width: 28px; height: 36px; }
+      #race-screen.race-menus.race-land .race-lobby-noimg { width: 28px; font-size: 1.1rem; }
+      #race-screen.race-menus.race-land .race-add-bot { align-self: flex-start; min-height: 2rem; padding: 0.3rem 0.9rem; font-size: 0.88rem; }
+      #race-screen.race-menus.race-land .race-lobby-right .race-ability-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-width: none; margin-top: 0; }
+      #race-screen.race-menus.race-land .race-lobby-right .race-ability-list .mode-btn { min-width: 0; }
+      #race-screen.race-menus.race-land .on-copy-note:empty { display: none; }
+      #race-screen.race-menus.race-land .race-lobby-left .rps-title { font-size: 1.05rem; }
+      #race-screen.race-menus.race-land .race-lobby-right .mode-btn { min-height: 2.9rem; padding: 0.4rem 0.7rem; }
+      #race-screen.race-menus.race-land .race-lobby-right .mode-btn .mode-main { font-size: 0.95rem; }
+      #race-screen.race-menus.race-land .race-lobby-right .mode-btn .mode-sub { font-size: 0.7rem; }
+      #race-screen.race-menus.race-land .race-lobby-right .big-btn { min-height: 2.9rem; padding: 0.5rem 1.4rem; font-size: 1.05rem; }
+      /* Wrestler picker as its own landscape screen: 5x3, all visible. */
+      .race-pick-land { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+      .race-pick-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+      .race-pick-head .rps-title { flex: 1 1 auto; text-align: left; }
+      .race-pick-head .ghost-btn { min-height: 2.4rem; padding: 0.35rem 1rem; font-size: 0.92rem; min-width: 0; }
+      #race-screen.race-menus.race-land .race-pick-land { flex: 1 1 auto; min-height: 0; gap: 6px; }
+      #race-screen.race-menus.race-land .race-pick-land > .rps-note { display: none; }
+      #race-screen.race-menus.race-land .race-pick-grid { grid-template-columns: repeat(5, 1fr); grid-auto-rows: 92px; gap: 6px; overflow: visible; }
+      #race-screen.race-menus.race-land .race-pick-grid .rps-tile-name { font-size: 0.68rem; }
+      #race-screen.race-menus.race-land .race-pick-grid .rps-tile-nick { font-size: 0.54rem; }
+      /* Podium: compact tiers, reactions + actions in the bar. */
+      #race-screen.race-menus.race-land .race-podium { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 6px 10px 8px; }
+      #race-screen.race-menus.race-land .race-podium .rps-kicker { display: none; }
+      #race-screen.race-menus.race-land .race-action-bar > p.rps-note { display: none; }
+      #race-screen.race-menus.race-land .race-tier-img { width: 64px; height: 64px; }
+      #race-screen.race-menus.race-land .race-tier-img.small { width: 52px; height: 56px; }
+      #race-screen.race-menus.race-land .race-tier.first .race-tier-step { height: 32px; }
+      #race-screen.race-menus.race-land .race-tier.second .race-tier-step { height: 24px; }
+      #race-screen.race-menus.race-land .race-tier.third .race-tier-step { height: 18px; }
+      #race-screen.race-menus.race-land .race-tier-step { font-size: 1.2rem; padding-top: 4px; }
+      #race-screen.race-menus.race-land .race-podium-tiers { margin: 4px 0; gap: 8px; }
+      #race-screen.race-menus.race-land .race-tier { padding: 5px 4px; }
+      #race-screen.race-menus.race-land .race-tier.first { padding-top: 10px; }
+      /* onNameLines always emits a nickname span; when it is empty it
+         still takes a line of height. Hide the empty strut on tiers. */
+      #race-screen.race-menus.race-land .race-tier .on-nick:empty { display: none; }
+      #race-screen.race-menus.race-land .race-podium-note { display: none; }
+      #race-screen.race-menus.race-land .race-podium .race-action-bar { padding-top: 4px; }
+      #race-screen.race-menus.race-land .race-podium .race-action-bar .big-btn, #race-screen.race-menus.race-land .race-podium .race-action-bar .ghost-btn { min-height: 2.75rem; }
+      #race-screen.race-menus.race-land .race-podium-bg { margin: 2px 0 4px; }
       /* HUD: wide enough for all four names + distances. */
       .race-progress { max-width: 560px; }
       .race-prog-label { font-size: 0.62rem; }
@@ -13828,7 +13950,15 @@
       // RPS picker fix: save scrollTop, rebuild, put it back
       // instantly (no smooth scroll fighting the finger). ----
       function raceScreenKey() {
-        if (!raceState || !raceRoom) return raceState ? raceState.phase : "";
+        if (!raceState) return "";
+        // Round 21: the menu key must capture every input that changes
+        // the menu HTML, or the no-rebuild guard would freeze
+        // selections. (Before this the key was phase-only outside the
+        // lobby, which is why every call rebuilt the whole menu.)
+        if (raceState.phase === "rsetup") return "rsetup|" + (raceState.mode || "") + "|" + (raceState.map || "") + "|" + (raceState.lowGrav ? "1" : "0") + "|" + (raceState.error || "");
+        if (raceState.phase === "rhome") return "rhome|" + (onMyName() ? "named" : "noname") + "|" + (raceState.error || "") + "|" + (raceState.copyNote || "") + "|" + (onLastRoomCode() || "");
+        if (raceState.phase === "rjoin") return "rjoin|" + (raceState.joinCode || "") + "|" + (raceState.error || "");
+        if (!raceRoom) return raceState.phase + "|" + (raceState.error || "") + "|" + (raceState.copyNote || "");
         if (raceState.phase === "rrace" || raceState.phase === "rcount") return raceState.phase;
         if (raceState.phase === "rlobby") {
           var k = "rlobby";
@@ -13836,7 +13966,7 @@
             var seat = raceRoom[s];
             k += "|" + (seat ? (seat.name || "?") + "," + (seat.wrestler || "") + "," + (seat.ability || "") + "," + (seat.ready ? "r" : "-") + "," + (seat.emo || "") : "-");
           });
-          return k + "|pick" + (raceState.pickOpen ? "1" : "0") + "|note" + (raceState.copyNote || "");
+          return k + "|pick" + (raceState.pickOpen ? "1" : "0") + "|note" + (raceState.copyNote || "") + "|role" + (raceState.role || "") + "|code" + (raceState.code || "") + "|myab" + (raceState.myAbility || "");
         }
         if (raceState.phase === "rover") {
           var k2 = "rover";
@@ -13894,12 +14024,85 @@
         var s = raceRoom[seat];
         if (!s.emo || !s.emoAt) return "";
         if (raceNow() - s.emoAt > RACE_EMOJI_MS) return "";
-        return '<span class="race-emo-big" aria-hidden="true">' + s.emo + "</span>";
+        return '<span class="race-emo-big" aria-hidden="true" data-emo-at="' + s.emoAt + '">' + s.emo + "</span>";
       }
       function raceEmojiPickerHtml() {
         return '<div class="race-emo-row" role="group" aria-label="Send a reaction">' +
           RACE_EMOJIS.map(function (e) { return '<button type="button" class="race-emo-btn" data-race-emo="' + e + '">' + e + "</button>"; }).join("") +
           "</div>";
+      }
+      // Round 21 — screen classes for the race. Menus NEVER rotate:
+      // only the race STAGE (rrace/rcount) rotates when the viewport
+      // is portrait. Round 20 rotated every phase, so the portrait
+      // menu column (taller than the landscape viewport is wide) was
+      // cut off on the left and CREATE ROOM could never be reached.
+      var raceLastLand = null;
+      var raceTouching = false, raceUserScrolling = false, raceRenderPending = false, raceScrollTimer = null;
+      function raceApplyScreenClasses() {
+        try {
+          var rsEl = document.getElementById("race-screen");
+          if (!rsEl || !raceState) return null;
+          var rph = raceState.phase || "";
+          var isRacePhase = rph.charAt(0) === "r";
+          var isStage = rph === "rrace" || rph === "rcount";
+          var land = window.innerWidth > window.innerHeight;
+          rsEl.classList.toggle("race-landscape", isRacePhase);
+          rsEl.classList.toggle("race-rotated", isStage && !land);
+          rsEl.classList.toggle("race-menus", isRacePhase && !isStage);
+          rsEl.classList.toggle("race-land", isRacePhase && !isStage && land);
+          if (raceRoot) raceRoot.setAttribute("data-phase", rph);
+          raceLastLand = land;
+          return land;
+        } catch (e) { return null; }
+      }
+      function raceOnViewportChange() {
+        if (!raceState) return;
+        var before = raceLastLand;
+        var land = raceApplyScreenClasses();
+        if (land !== null && before !== null && land !== before) renderRace();
+      }
+      // Round 21 — in-place refresh for the no-rebuild path: the only
+      // menu bits that change without a key change are expiring emoji
+      // (they fade on a timer, not on data). Remove the expired spans
+      // without touching anything else — never the scroll, never the
+      // DOM around them.
+      function raceRefreshMenuDynamic() {
+        try {
+          if (!raceRoot) return;
+          var now = raceNow();
+          raceRoot.querySelectorAll(".race-emo-big").forEach(function (sp) {
+            var at = parseInt(sp.getAttribute("data-emo-at") || "0", 10);
+            if (at && now - at > RACE_EMOJI_MS) sp.remove();
+          });
+        } catch (e) {}
+      }
+      // Round 21 — scroll guards: while the player is touching or
+      // still scrolling, renderRace defers any rebuild until the
+      // gesture ends, then runs it once. Bound once to #race-root
+      // (the element itself is never replaced, only its innerHTML).
+      function raceBindScrollGuards() {
+        try {
+          if (!raceRoot || raceRoot._r21guards) return;
+          raceRoot._r21guards = true;
+          raceRoot.addEventListener("touchstart", function () { raceTouching = true; }, { passive: true });
+          var endTouch = function () {
+            raceTouching = false;
+            if (raceRenderPending) {
+              raceRenderPending = false;
+              setTimeout(function () { if (raceState) renderRace(); }, 150);
+            }
+          };
+          raceRoot.addEventListener("touchend", endTouch, { passive: true });
+          raceRoot.addEventListener("touchcancel", endTouch, { passive: true });
+          raceRoot.addEventListener("scroll", function () {
+            raceUserScrolling = true;
+            if (raceScrollTimer) clearTimeout(raceScrollTimer);
+            raceScrollTimer = setTimeout(function () {
+              raceUserScrolling = false;
+              if (raceRenderPending) { raceRenderPending = false; if (raceState) renderRace(); }
+            }, 250);
+          }, { passive: true });
+        } catch (e) {}
       }
       function renderRace() {
         if (!raceState || !raceRoot) return;
@@ -13910,29 +14113,44 @@
         // here, before the early return, so it applies even when the
         // root is not rebuilt mid-race. The resize listener re-applies
         // it when the phone rotates mid-race.
+        // Round 21: menus NEVER rotate (see raceApplyScreenClasses).
+        raceApplyScreenClasses();
+        raceBindScrollGuards();
         try {
-          var rsEl = document.getElementById("race-screen");
-          if (rsEl) {
-            var rph = raceState.phase || "";
-            var isRacePhase = rph.charAt(0) === "r";
-            rsEl.classList.toggle("race-landscape", isRacePhase);
-            rsEl.classList.toggle("race-rotated", isRacePhase && window.innerWidth < window.innerHeight);
-            rsEl.classList.toggle("race-menus", isRacePhase && rph !== "rrace" && rph !== "rcount");
-          }
           if (!raceResizeBound) {
             raceResizeBound = true;
-            window.addEventListener("resize", function () { if (raceState) renderRace(); });
-            window.addEventListener("orientationchange", function () { if (raceState) renderRace(); });
+            // Round 21: a resize must NEVER rebuild the menus. iOS
+            // Safari fires resize when its chrome collapses/expands
+            // mid-scroll, and every rebuild yanked the scroll back.
+            // Only a portrait<->landscape flip re-renders; anything
+            // else just re-applies the classes (no DOM touch).
+            window.addEventListener("resize", raceOnViewportChange);
+            window.addEventListener("orientationchange", raceOnViewportChange);
           }
         } catch (e) {}
         // Round 20: music follows the race phase (menu music on
         // setup/lobby/podium, the cartoony beat in the race).
         try { musicSync(); } catch (e) {}
         var key = raceScreenKey();
-        // During the race the root is NOT rebuilt — the canvas, the
-        // progress bar, and the player's scroll position all survive.
-        if ((raceState.phase === "rrace" || raceState.phase === "rcount") && key === raceLastKey && raceRoot.innerHTML) {
-          raceUpdateHud();
+        // Round 21 — the scroll-stays-put rule: a render whose key
+        // has NOT changed must not touch the DOM at all. Before this,
+        // every renderRace call (the 2s watchdog, Firebase room
+        // updates, resize, emoji timers) rebuilt the whole menu
+        // innerHTML and reset the scroll to a stale saved value —
+        // swiping down bounced straight back up. Now an unchanged key
+        // only refreshes the bits that can change without a key change
+        // (expiring emoji), in place, and the race stage keeps its
+        // existing HUD-only refresh.
+        if (key === raceLastKey && raceRoot.innerHTML) {
+          if (raceState.phase === "rrace" || raceState.phase === "rcount") raceUpdateHud();
+          else raceRefreshMenuDynamic();
+          return;
+        }
+        // Round 21 — never rebuild under the player's finger: while
+        // they are touching or still scrolling, defer the rebuild
+        // until the gesture is done, then run it once.
+        if (raceTouching || raceUserScrolling) {
+          raceRenderPending = true;
           return;
         }
         raceLastKey = key;
@@ -13954,41 +14172,62 @@
             '<p class="rps-note">Racing needs a free Firebase project hooked up first — the game itself plays exactly as before until then. Coming soon!</p>' +
             '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
         } else if (raceState.phase === "rhome") {
-          html =
-            '<div class="chaos-hero"><div class="chaos-hero-word">CHAOS</div><div class="chaos-hero-sub">IN THE ALLEY</div><div class="chaos-hero-tag">2000m · up to 4 racers · first across wins</div></div>' +
-            '<h2 class="rps-title">Race friends</h2>' +
-            '<p class="rps-note">2000m, up to 4 racers, first across the line wins. Throw stuff, drop stuff, pick an ability — bots fill any empty spots.</p>' +
-            (onMyName()
-              ? '<p class="rps-note">Playing as <b>' + onEsc(onMyName()) + '</b> — change it in MORE.</p>'
-              : '<p class="rps-note">What should friends call you?</p>' +
-                '<input id="on-name-input-race" class="on-name-field" type="text" maxlength="16" autocomplete="off" placeholder="Dlow" value="' + onEsc(moreState.nameDraft || "Dlow") + '" />' +
-                '<p class="on-err">' + (moreState.nameErr || "") + '</p>' +
-                '<button type="button" class="big-btn" data-race-save-name="1">Save name</button>') +
-            '<div class="rps-format-list">' +
+          if (!onMyName()) {
+            // Round 21 — the name prompt is its OWN step: a centered
+            // screen with nothing behind it. Before this it rendered
+            // inline above Create/Join, and in the rotated view the
+            // SAVE NAME button overlapped the setup cards.
+            html =
+              '<div class="race-name-step">' +
+              '<div class="chaos-hero"><div class="chaos-hero-word">CHAOS</div><div class="chaos-hero-sub">IN THE ALLEY</div><div class="chaos-hero-tag">2000m · up to 4 racers · first across wins</div></div>' +
+              '<h2 class="rps-title">Race friends</h2>' +
+              '<p class="rps-note">What should friends call you?</p>' +
+              '<input id="on-name-input-race" class="on-name-field" type="text" maxlength="16" autocomplete="off" placeholder="Dlow" value="' + onEsc(moreState.nameDraft || "Dlow") + '" />' +
+              '<p class="on-err">' + (moreState.nameErr || "") + '</p>' +
+              '<button type="button" class="big-btn" data-race-save-name="1">Save name</button>' +
+              '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>' +
+              '</div>';
+          } else {
+            html =
+              '<div class="chaos-hero"><div class="chaos-hero-word">CHAOS</div><div class="chaos-hero-sub">IN THE ALLEY</div><div class="chaos-hero-tag">2000m · up to 4 racers · first across wins</div></div>' +
+              '<h2 class="rps-title">Race friends</h2>' +
+              '<p class="rps-note">2000m, up to 4 racers, first across the line wins. Throw stuff, drop stuff, pick an ability — bots fill any empty spots.</p>' +
+              '<p class="rps-note">Playing as <b>' + onEsc(onMyName()) + '</b> — change it in MORE.</p>' +
+              '<div class="rps-format-list">' +
               '<button type="button" class="mode-btn mode-rps" data-race-setup="1"><span class="mode-main">➕ Create Race</span><span class="mode-sub">Pick a mode and a map, get a code</span></button>' +
               '<button type="button" class="mode-btn mode-rps" data-race-join="1"><span class="mode-main">🔑 Join Race</span><span class="mode-sub">Type in your friend\'s code</span></button>' +
-            "</div>" +
-            '<p class="on-err">' + (raceState.error || "") + "</p>" +
-            (onLastRoomCode() ? '<p class="on-last-room">Last invite: <b>' + onLastRoomCode() + '</b> <button type="button" class="on-invite-btn" data-race-copy-last="1">🔗 Copy link</button></p><p class="on-copy-note">' + (raceState.copyNote || "") + "</p>" : "") +
-            '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
+              "</div>" +
+              '<p class="on-err">' + (raceState.error || "") + "</p>" +
+              (onLastRoomCode() ? '<p class="on-last-room">Last invite: <b>' + onLastRoomCode() + '</b> <button type="button" class="on-invite-btn" data-race-copy-last="1">🔗 Copy link</button></p><p class="on-copy-note">' + (raceState.copyNote || "") + "</p>" : "") +
+              '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
+          }
         } else if (raceState.phase === "rsetup") {
           html =
             '<div class="chaos-hero"><div class="chaos-hero-word">CHAOS</div><div class="chaos-hero-sub">IN THE ALLEY</div><div class="chaos-hero-tag">2000m · up to 4 racers · first across wins</div></div>' +
             '<h2 class="rps-title">Set up the race</h2>' +
             '<p class="rps-note">Pick a mode, then a map. 2000m, no coins — first across wins.</p>' +
+            '<div class="race-setup-cols">' +
+            '<div class="race-setup-col race-setup-modes">' +
             '<p class="rps-note"><b>Mode</b></p><div class="rps-format-list">' +
             Object.keys(RACE_MODES).map(function (m) {
               return '<button type="button" class="mode-btn mode-rps' + (raceState.mode === m ? " on-voted" : "") + '" data-race-mode="' + m + '"><span class="mode-main">' + (raceState.mode === m ? "✓ " : "") + RACE_MODES[m].label + '</span><span class="mode-sub">' + RACE_MODES[m].sub + "</span></button>";
             }).join("") + "</div>" +
+            (raceState.map === "moon"
+              ? '<p class="rps-note"><b>🌙 Low Gravity</b> — floaty jumps, drifting throws.</p><div class="rps-format-list"><button type="button" class="mode-btn mode-rps' + (raceState.lowGrav ? " on-voted" : "") + '" data-race-lowgrav="1"><span class="mode-main">' + (raceState.lowGrav ? "✓ Low Gravity: ON" : "Low Gravity: OFF") + '</span><span class="mode-sub">' + (raceState.lowGrav ? "Float higher, longer — throws drift" : "Moon plays like a regular map") + "</span></button></div>"
+              : "") +
+            "</div>" +
+            '<div class="race-setup-col race-setup-maps">' +
             '<p class="rps-note"><b>Map</b></p><div class="race-map-grid">' +
             RACE_MAPS.map(function (mp) {
               return '<button type="button" class="race-map-btn' + (raceState.map === mp.id ? " on-voted" : "") + '" data-race-map="' + mp.id + '"><span class="race-map-name">' + (raceState.map === mp.id ? "✓ " : "") + mp.name + '</span><span class="race-map-sub">' + mp.sub + "</span></button>";
             }).join("") + "</div>" +
-            (raceState.map === "moon"
-              ? '<p class="rps-note"><b>🌙 Low Gravity</b> — floaty jumps, drifting throws.</p><div class="rps-format-list"><button type="button" class="mode-btn mode-rps' + (raceState.lowGrav ? " on-voted" : "") + '" data-race-lowgrav="1"><span class="mode-main">' + (raceState.lowGrav ? "✓ Low Gravity: ON" : "Low Gravity: OFF") + '</span><span class="mode-sub">' + (raceState.lowGrav ? "Float higher, longer — throws drift" : "Moon plays like a regular map") + "</span></button></div>"
-              : "") +
+            '<p class="race-map-desc">' + onEsc(raceMapById(raceState.map).sub) + "</p>" +
+            "</div>" +
+            "</div>" +
+            '<div class="race-action-bar">' +
             '<button type="button" class="big-btn" data-race-create="1">➕ Create Room</button>' +
-            '<button type="button" class="ghost-btn" data-race-back-home="1">← Back</button>';
+            '<button type="button" class="ghost-btn" data-race-back-home="1">← Back</button>' +
+            "</div>";
         } else if (raceState.phase === "rcreating") {
           html =
             '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
@@ -14002,8 +14241,10 @@
             '<p class="rps-note">Type the 4-letter code your friend sent you.</p>' +
             '<input id="race-code-input" class="on-code-input" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="' + (raceState.joinCode || "") + '" />' +
             '<p class="on-err">' + (raceState.error || "") + "</p>" +
+            '<div class="race-action-bar">' +
             '<button type="button" class="big-btn" data-race-do-join="1">Join Race</button>' +
-            '<button type="button" class="ghost-btn" data-race-back-home="1">← Back</button>';
+            '<button type="button" class="ghost-btn" data-race-back-home="1">← Back</button>' +
+            "</div>";
         } else if (raceState.phase === "rjoining") {
           html =
             '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
@@ -14042,8 +14283,10 @@
             '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
             '<h2 class="rps-title">Race over</h2>' +
             '<p class="rps-note">' + goneMsg + "</p>" +
+            '<div class="race-action-bar">' +
             '<button type="button" class="big-btn" data-race-play-again="1">↻ Race Again</button>' +
-            '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
+            '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>' +
+            "</div>";
         }
         raceRoot.innerHTML = html;
         // Wire whatever this render produced.
@@ -14075,6 +14318,7 @@
         raceRoot.querySelectorAll("[data-race-add-bot]").forEach(function (b) { b.addEventListener("click", raceAddBot); });
         raceRoot.querySelectorAll("[data-race-remove-bot]").forEach(function (b) { b.addEventListener("click", function () { raceRemoveBot(b.getAttribute("data-race-remove-bot")); }); });
         raceRoot.querySelectorAll("[data-race-pick-open]").forEach(function (b) { b.addEventListener("click", function () { raceState.pickOpen = true; renderRace(); }); });
+        raceRoot.querySelectorAll("[data-race-pick-close]").forEach(function (b) { b.addEventListener("click", function () { raceState.pickOpen = false; renderRace(); }); });
         raceRoot.querySelectorAll("[data-race-pick]").forEach(function (b) { b.addEventListener("click", function () { racePickWrestler(b.getAttribute("data-race-pick")); }); });
         raceRoot.querySelectorAll("[data-race-ability]").forEach(function (b) { b.addEventListener("click", function () { racePickAbility(b.getAttribute("data-race-ability")); }); });
         raceRoot.querySelectorAll("[data-race-ready]").forEach(function (b) { b.addEventListener("click", raceToggleReady); });
@@ -14165,16 +14409,38 @@
         var mode = raceRoom ? (raceRoom.mode || "ffa") : "ffa";
         var map = raceMapById(raceState.map);
         var canStart = raceCanStart();
+        // Round 21 — the wrestler picker is its own screen in
+        // landscape: all 15 tiles on one screen, no scroll, tap to
+        // pick and you're back in the lobby. In portrait it stays
+        // inline in the lobby, as before.
+        if (raceState.pickOpen && window.innerWidth > window.innerHeight) {
+          var h = "";
+          h += '<div class="race-pick-land">' +
+            '<div class="race-pick-head"><button type="button" class="ghost-btn" data-race-pick-close="1">← Back</button><h2 class="rps-title">Pick your wrestler</h2></div>' +
+            '<p class="rps-note">Every wrestler is open in a race, owned or not.</p><div class="rps-grid race-pick-grid">';
+          rpsRoster().forEach(function (w) {
+            var nick = "", main = w.name;
+            if (w.name.charAt(0) === '"') {
+              var close = w.name.indexOf('"', 1);
+              if (close > 0) { nick = w.name.slice(0, close + 1); main = w.name.slice(close + 1).trim(); }
+            }
+            h += '<button type="button" class="rps-tile" data-race-pick="' + w.id + '">' +
+              '<img src="' + w.src + '" alt="' + w.name + '" />' +
+              (nick ? '<span class="rps-tile-nick">' + nick + "</span>" : "") +
+              '<span class="rps-tile-name">' + main + "</span></button>";
+          });
+          h += "</div></div>";
+          return h;
+        }
         var h = "";
-        h +=
+        h += '<div class="race-lobby-land"><div class="race-lobby-left">' +
           '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
-          '<h2 class="rps-title">' + RACE_MODES[mode].label + " — " + onEsc(map.name) + "</h2>" +
-          '<p class="rps-note">2000m · ' + (raceRoom ? raceRacersCount() : 0) + " of " + (raceRoom ? (raceRoom.maxRacers || 4) : 4) + " racers · first across wins</p>" +
-          (raceState.map === "moon" ? '<p class="rps-note">🌙 Low Gravity: ' + ((raceRoom && typeof raceRoom.lowGrav !== "undefined" ? raceRoom.lowGrav : raceState.lowGrav) ? "ON" : "OFF") + "</p>" : "");
+          '<h2 class="rps-title">' + RACE_MODES[mode].label + " — " + onEsc(map.name) + (raceState.map === "moon" ? " 🌙" : "") + "</h2>" +
+          '<p class="rps-note race-count-note">2000m · ' + (raceRoom ? raceRacersCount() : 0) + " of " + (raceRoom ? (raceRoom.maxRacers || 4) : 4) + " racers · first across wins" + (raceState.map === "moon" ? " · 🌙 Low Gravity " + ((raceRoom && typeof raceRoom.lowGrav !== "undefined" ? raceRoom.lowGrav : raceState.lowGrav) ? "ON" : "OFF") : "") + "</p>";
         if (raceState.role === "host") {
           h +=
             '<div class="on-room-code">' + raceState.code + "</div>" +
-            '<p class="rps-note">Send this code to your friends — they tap Chaos in the Alley, then Join Race, and type it in.</p>' +
+            '<p class="rps-note race-code-note">Send this code to your friends — they tap Chaos in the Alley, then Join Race, and type it in.</p>' +
             '<div class="on-invite-row">' +
               '<button type="button" class="on-invite-btn" data-race-invite="1">📤 Invite</button>' +
               '<button type="button" class="on-invite-btn" data-race-copy-link="1">🔗 Copy link</button>' +
@@ -14201,6 +14467,10 @@
             "</div>";
         });
         h += "</div>";
+        if (raceState.role === "host") {
+          h += '<button type="button" class="ghost-btn race-add-bot" data-race-add-bot="1">🤖 + Add Bot</button>';
+        }
+        h += '</div><div class="race-lobby-right">';
         // My controls: wrestler picker, ability picker, ready, emoji.
         var me = raceRoom ? raceRoom[raceState.role] : null;
         if (raceState.pickOpen) {
@@ -14220,21 +14490,27 @@
         } else {
           h += '<button type="button" class="big-btn" data-race-pick-open="1">' + (me && me.wrestler ? "🎭 Change Wrestler" : "🎭 Pick Wrestler") + "</button>";
         }
-        h += '<p class="rps-note"><b>Your ability</b> — pick one, it reloads after every use.</p><div class="rps-format-list">';
+        h += '<p class="rps-note"><b>Pick your ability:</b></p><div class="rps-format-list race-ability-list">';
         Object.keys(RACE_ABILITIES).forEach(function (ab) {
           h += '<button type="button" class="mode-btn mode-rps' + (raceState.myAbility === ab ? " on-voted" : "") + '" data-race-ability="' + ab + '"><span class="mode-main">' + (raceState.myAbility === ab ? "✓ " : "") + RACE_ABILITIES[ab].icon + " " + RACE_ABILITIES[ab].label + '</span><span class="mode-sub">' + RACE_ABILITIES[ab].sub + "</span></button>";
         });
         h += "</div>";
         h += '<button type="button" class="big-btn' + (me && me.ready ? " on-voted" : "") + '" data-race-ready="1">' + (me && me.ready ? "✓ Ready!" : "👍 Ready") + "</button>";
+        h += '</div></div>';
+        // Bottom action bar: always visible, never scrolls away.
+        // Emoji lives here now (not in the right column) so the lobby
+        // fits on one landscape screen; the can't-start reason rides
+        // in the bar too, so it never adds height above it.
+        h += '<div class="race-action-bar">';
         h += '<p class="rps-note">Reactions — no chat, no voice, just vibes:</p>' + raceEmojiPickerHtml();
+        if (raceState.role === "host" && !canStart.ok) h += '<span class="on-err">' + canStart.why + "</span>";
         if (raceState.role === "host") {
-          h += '<button type="button" class="ghost-btn" data-race-add-bot="1">🤖 + Add Bot</button>';
           h += '<button type="button" class="big-btn" data-race-start="1"' + (canStart.ok ? "" : " disabled") + '>🏁 Start Race</button>';
-          if (!canStart.ok) h += '<p class="on-err">' + canStart.why + "</p>";
         } else {
           h += '<p class="on-wait">⏳ Waiting for the host to start…</p>';
         }
         h += '<button type="button" class="ghost-btn" data-race-leave="1">✕ Leave</button>';
+        h += "</div>";
         return h;
       }
       function raceRacersCount() {
@@ -14339,7 +14615,7 @@
         } else {
           h += '<h2 class="rps-title">Race over</h2>';
         }
-        h += '<p class="rps-note">' + onEsc(map.name) + " · 2000m · " + RACE_MODES[mode].label + "</p>";
+        h += '<p class="rps-note race-podium-note">' + onEsc(map.name) + " · 2000m · " + RACE_MODES[mode].label + "</p>";
         var tier = function (r, cls, label) {
           if (!r) return "";
           var w = r.wrestler ? rpsWrestler(r.wrestler) : null;
@@ -14373,9 +14649,14 @@
           // bare name with no time and no distance.
           h += '<p class="rps-note">Did not finish: ' + dnfs.map(function (r) { return onEsc(r.name) + " — " + Math.round(raceLiveDist(r.seat)) + "m"; }).join(", ") + "</p>";
         }
-        h += '<p class="rps-note">Reactions — no chat, no voice, just vibes:</p>' + raceEmojiPickerHtml();
+        // Round 21 — reactions + actions ride in the bottom action
+        // bar, so in landscape they sit in one row under the tiers
+        // instead of stacking past the bottom of the screen.
+        h += '<div class="race-action-bar">' +
+          '<p class="rps-note">Reactions — no chat, no voice, just vibes:</p>' + raceEmojiPickerHtml();
         if (raceState.role === "host") h += '<button type="button" class="big-btn" data-race-again="1">↻ Race Again</button>';
         h += '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
+        h += "</div>";
         h += "</div>";
         return h;
       }
