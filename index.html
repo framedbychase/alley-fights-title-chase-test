@@ -1286,7 +1286,16 @@
       #race-screen.race-landscape { align-items: stretch; }
       #race-screen.race-landscape #race-root { width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; overflow: hidden; padding: 0; gap: 0; }
       .race-stage { position: relative; width: 100%; height: 100dvh; overflow: hidden; background: #000; }
-      #race-screen.race-landscape #race-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100dvh * 960 / 440)); height: auto; max-height: 100dvh; margin: 0; border-radius: 0; background: #000; touch-action: none; }
+      /* Round 27 — the stage canvas FILLS the stage at any aspect.
+         The old rule pinned the 960x440 canvas with width:
+         min(100vw, 100dvh*960/440), so on any window whose aspect
+         is not 960:440 the stage showed a letterboxed band (on a
+         near-square window the play area was only ~48% of the
+         window height) while the base game filled the whole window
+         — the play area kept "flipping" between full-window and
+         top-half. Now the element fills the stage and the backing
+         store is sized to the stage aspect by raceFitCanvas(). */
+      #race-screen.race-landscape #race-canvas { position: absolute; left: 0; top: 0; transform: none; width: 100%; height: 100%; margin: 0; border-radius: 0; background: #000; touch-action: none; }
       .race-top-hud { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); pointer-events: none; }
       .race-top-hud .race-leave-btn { pointer-events: auto; flex: 0 0 auto; min-height: 40px; padding: 6px 12px; font-size: 0.85rem; min-width: 0; }
       .race-top-spacer { flex: 0 0 auto; width: 76px; }
@@ -1366,6 +1375,12 @@
       .race-setup-cols { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
       .race-setup-col { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
       #race-screen.race-menus.race-land .race-setup-cols { flex: 1 1 auto; min-height: 0; flex-direction: row; gap: 16px; align-items: stretch; }
+      /* Round 27 — the setup columns stretch to fill the window
+         but their buttons sat at the top, so on a tall desktop
+         window the setup content occupied only the top ~40% with
+         a big empty gap below (the literal "top half" sight).
+         Centre each column's buttons in the stretched area. */
+      #race-screen.race-menus.race-land .race-setup-col { justify-content: center; }
       #race-screen.race-menus.race-land .race-setup-modes { flex: 0 0 280px; }
       #race-screen.race-menus.race-land .race-setup-maps { flex: 1 1 auto; }
       #race-screen.race-menus.race-land .race-setup-modes .rps-format-list { max-width: none; margin-top: 0; }
@@ -7541,9 +7556,20 @@
         }
 
         // Particles (screen space: the world scrolls under the wrestler)
+        // Round 27 — dust reads as soft puffs, not hard dots: the
+        // #d8cfc0 dust gets a faint wide halo under its solid core,
+        // so a radial burst no longer reads as a starburst / X taped
+        // to the mat. Same colour, count, lifetime and behaviour —
+        // only the edge is softer. Other bursts (sparks, glows) keep
+        // their sharp dots.
         particles.forEach(function (pt) {
           ctx.globalAlpha = Math.max(0, pt.life * 1.8);
           ctx.fillStyle = pt.color;
+          if (pt.color === "#d8cfc0") {
+            ctx.globalAlpha = Math.max(0, pt.life * 1.8) * 0.30;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * 2.1, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = Math.max(0, pt.life * 1.8);
+          }
           ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
         });
         ctx.globalAlpha = 1;
@@ -14452,10 +14478,47 @@
           return land;
         } catch (e) { return null; }
       }
+      // Round 27 — the race stage canvas fills the stage at ANY
+      // viewport aspect (no letterbox band). The old CSS pinned the
+      // 960x440 canvas with width:min(100vw, 100dvh*960/440), so on
+      // any window whose aspect is not 960:440 the stage showed a
+      // letterboxed band (on a near-square window the play area was
+      // only ~48% of the window height) while the base game filled
+      // the whole window — the play area kept "flipping" between
+      // full-window and top-half between observations. Now the
+      // canvas element fills the stage (CSS width/height 100%) and
+      // the backing store is sized to the stage's displayed aspect
+      // (H fixed at 440, W = 440 * aspect), so the track is never
+      // stretched, cropped, or letterboxed — the same adapt-the-view
+      // idea the base game uses with VIEW_W/VIEW_H. raceDraw reads
+      // cv.width/cv.height fresh every frame, so a wider/narrower
+      // canvas just shows more/fewer metres ahead (player x and PX
+      // unchanged, touch uses clientY so taps are unaffected). In
+      // the rotated (portrait-phone) case the displayed aspect is
+      // vh/vw, not vw/vh. Called on every render and every resize,
+      // not just orientation flips (a same-orientation resize used
+      // to leave the old backing in place).
+      function raceFitCanvas() {
+        try {
+          var cv = document.getElementById("race-canvas");
+          if (!cv) return;
+          var vw = window.innerWidth || 960, vh = window.innerHeight || 540;
+          var rsEl = document.getElementById("race-screen");
+          var rotated = !!(rsEl && rsEl.classList.contains("race-rotated"));
+          var aspect = rotated ? (vh / vw) : (vw / vh);
+          if (!isFinite(aspect) || aspect <= 0) aspect = 960 / 440;
+          var H = 440;
+          var W = Math.round(H * aspect);
+          if (W < 440) W = 440;
+          if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        } catch (e) {}
+      }
       function raceOnViewportChange() {
         if (!raceState) return;
         var before = raceLastLand;
         var land = raceApplyScreenClasses();
+        // Round 27 — fit on EVERY resize, not just orientation flips.
+        raceFitCanvas();
         if (land !== null && before !== null && land !== before) renderRace();
       }
       // Round 21 — in-place refresh for the no-rebuild path: the only
@@ -14539,7 +14602,7 @@
         // (expiring emoji), in place, and the race stage keeps its
         // existing HUD-only refresh.
         if (key === raceLastKey && raceRoot.innerHTML) {
-          if (raceState.phase === "rrace" || raceState.phase === "rcount") raceUpdateHud();
+          if (raceState.phase === "rrace" || raceState.phase === "rcount") { raceUpdateHud(); raceFitCanvas(); }
           else raceRefreshMenuDynamic();
           return;
         }
@@ -14794,7 +14857,7 @@
             if (newGrid) { newGrid.style.scrollBehavior = "auto"; newGrid.scrollTop = savedGridTop; newGrid.style.scrollBehavior = ""; }
           }
         } catch (e) {}
-        if (raceState.phase === "rrace" || raceState.phase === "rcount") { raceUpdateHud(); raceStartLoop(); }
+        if (raceState.phase === "rrace" || raceState.phase === "rcount") { raceFitCanvas(); raceUpdateHud(); raceStartLoop(); }
       }
       function raceRacersLine() {
         if (!raceRoom) return "";
