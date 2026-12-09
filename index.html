@@ -1398,6 +1398,14 @@
       #race-screen.race-menus.race-land .race-lobby-right { justify-content: center; }
       #race-screen.race-menus.race-land .race-pick-land { justify-content: center; }
       #race-screen.race-menus.race-land .race-podium { justify-content: center; }
+      /* Round 30 — the Chaos hub (rhome: Create / Join Race) and its
+         sibling short screens (rjoin, rcreating) stack from the top
+         of the 100dvh root, so all their content sat in the top
+         third with ~70% empty black below (round 29 play-test).
+         Centre the whole stack vertically, same as MORE/lobby. */
+      #race-screen.race-menus.race-land #race-root[data-phase="rhome"],
+      #race-screen.race-menus.race-land #race-root[data-phase="rjoin"],
+      #race-screen.race-menus.race-land #race-root[data-phase="rcreating"] { justify-content: center; }
       #race-screen.race-menus.race-land .race-setup-modes { flex: 0 0 280px; }
       #race-screen.race-menus.race-land .race-setup-maps { flex: 1 1 auto; }
       #race-screen.race-menus.race-land .race-setup-modes .rps-format-list { max-width: none; margin-top: 0; }
@@ -1486,6 +1494,9 @@
       .race-stage .race-controls-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
       .race-stage .race-controls-right .race-controls-row { display: flex; gap: 10px; align-items: flex-end; }
       .race-stage .race-circle-btn { width: 56px; height: 56px; font-size: 1.4rem; }
+      /* Round 30 — Dlow: race JUMP/SLIDE a little bigger (56px -> 74px).
+         Jump/slide only; item/ability/emote keep their own sizes. */
+      .race-stage #race-jump-btn, .race-stage #race-slide-btn { width: 74px; height: 74px; font-size: 1.9rem; }
       .race-stage #race-item-btn, .race-stage #race-ability-btn { width: 54px; height: 54px; font-size: 1.35rem; }
       .race-stage #race-emote-btn { width: 44px; height: 44px; font-size: 1.2rem; }
       /* Ability reload sweep: a dark conic overlay on a wrapper that
@@ -8650,15 +8661,22 @@
       // send the code, hits a dead zone, or blips offline just pauses —
       // it never ends the match. My seat is re-stamped every 4s
       // (heartbeat) and the watchdog re-checks absence every 2s.
-      var ON_GRACE_MS = 15000;
+      var ON_GRACE_MS = 30000;
       var ON_HEARTBEAT_MS = 4000;
       var ON_GONE_CHECK_MS = 2000;
-      var ON_CREATE_TIMEOUT_MS = 12000;
+      var ON_CREATE_TIMEOUT_MS = 20000;
       var onHeartbeatTimer = null;
       var onWatchdogTimer = null;
       var onConnRef = null;
       var onConnCb = null;
       var onConnected = false;
+      // Server clock offset (ms): Firebase .info/serverTimeOffset is
+      // the difference between this phone's clock and Firebase's
+      // server clock. raceNow() adds it, so a countdownAt written by
+      // the host reads the same on a guest whose clock is minutes
+      // off. 0 until Firebase connects (and 0 in the harness).
+      var onServerOffset = 0;
+      var onServerOffsetOn = false;
       // MORE screen state (local only, no server): whether the name
       // form is open, and the typed name draft / error, so a re-render
       // never wipes what was typed.
@@ -8689,15 +8707,52 @@
       function onEnsureFirebase(cb) {
         if (onDb) { cb(onDb); return; }
         if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length) {
-          try { onDb = firebase.database(); cb(onDb); return; } catch (e) { cb(null); return; }
+          try { onDb = firebase.database(); onStartServerOffset(); onStartVisReassert(); cb(onDb); return; } catch (e) { cb(null); return; }
         }
-        onLoadScript(ON_FB_APP).then(function () { return onLoadScript(ON_FB_DB); }).then(function () {
-          try {
-            if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-            onDb = firebase.database();
-            cb(onDb);
-          } catch (e) { cb(null); }
-        }).catch(function () { cb(null); });
+        // Retry the SDK load (3 attempts, 1s/2s backoff): a slow CDN,
+        // a blip, or a first-load hiccup must not strand the player
+        // on "Couldn't reach the online service" (the play-test hit
+        // exactly that once on first Create Room).
+        var _fbTries = 0;
+        (function _fbLoad() {
+          onLoadScript(ON_FB_APP).then(function () { return onLoadScript(ON_FB_DB); }).then(function () {
+            try {
+              if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+              onDb = firebase.database();
+              onStartServerOffset();
+              onStartVisReassert();
+              cb(onDb);
+            } catch (e) { cb(null); }
+          }).catch(function () {
+            if (_fbTries < 2) { _fbTries++; setTimeout(_fbLoad, 1000 * _fbTries); }
+            else cb(null);
+          });
+        })();
+      }
+      // Retry a Firebase promise op (get/set/transaction) up to N
+      // times with doubling backoff. Reads and writes here are
+      // idempotent (same room data, same seat claim), so a retry can
+      // never double-apply. Covers transient hiccups on first contact.
+      function onRetryPromise(fn, tries, delayMs) {
+        return fn().catch(function (err) {
+          if (tries <= 1) throw err;
+          return new Promise(function (res) { setTimeout(res, delayMs); }).then(function () {
+            return onRetryPromise(fn, tries - 1, delayMs * 2);
+          });
+        });
+      }
+      // A room is stale when it was created over 30 minutes ago and
+      // no seat in it is alive — an abandoned room that must not
+      // block its code forever. A stale room's code can be reused.
+      function onRoomIsStale(room) {
+        if (!room || !room.created) return false;
+        if (Date.now() - room.created < 30 * 60 * 1000) return false;
+        var seats = ["host", "guest", "p2", "p3", "p4"];
+        for (var i = 0; i < seats.length; i++) {
+          var st = room[seats[i]];
+          if (st && st.alive !== false) return false;
+        }
+        return true;
       }
       function onMakeCode() {
         var c = "";
@@ -8706,6 +8761,15 @@
       }
       function onRoomPath(code) { return "rooms/" + code; }
       function onOtherRole() { return onrps && onrps.role === "host" ? "guest" : "host"; }
+      // Who is the host AUTHORITY right now? The room's hostSeat names
+      // the seat that referees (usually "host"). After a host
+      // migration it names the seat that took over. Falls back to the
+      // "host" seat when the room has no hostSeat yet.
+      function onIsHost() {
+        if (!onrps || !onrps.role) return false;
+        if (!onRoom) return onrps.role === "host";
+        return (onRoom.hostSeat || "host") === onrps.role;
+      }
       function onMe() { return onRoom && onrps ? onRoom[onrps.role] : null; }
       function onOpp() { return onRoom && onrps ? onRoom[onOtherRole()] : null; }
       function onMyWins() { var m = onMe(); return m ? (m.wins || 0) : 0; }
@@ -8726,6 +8790,36 @@
       }
       function onLastRoomCode() {
         try { var c = window.localStorage.getItem("onLastRoom"); return (c && /^[A-Z]{4}$/.test(c)) ? c : ""; } catch (e) { return ""; }
+      }
+      // Attach the server-time-offset listener once Firebase is up.
+      // Cheap, one value, updates rarely — it just keeps raceNow()
+      // honest about the shared clock.
+      function onStartServerOffset() {
+        if (onServerOffsetOn || !onDb) return;
+        onServerOffsetOn = true;
+        try {
+          onDb.ref(".info/serverTimeOffset").on("value", function (snap) {
+            var v = snap.val();
+            if (typeof v === "number" && isFinite(v)) onServerOffset = v;
+          });
+        } catch (e) {}
+      }
+      // Tab-return re-assert (desktop alt-tab AND iOS app-switch):
+      // when the tab becomes visible again, immediately re-stamp my
+      // seat and try to reclaim it instead of waiting for the next
+      // 4s heartbeat or socket event. A backgrounded tab's timers
+      // are throttled, so without this the return lags.
+      var onVisBound = false;
+      function onStartVisReassert() {
+        if (onVisBound || typeof document === "undefined" || !document.addEventListener) return;
+        onVisBound = true;
+        document.addEventListener("visibilitychange", function () {
+          try {
+            if (document.visibilityState !== "visible") return;
+            if (onrps && onrps.code && onrps.role) { onAssertAlive(); onReclaimSeat(); }
+            if (raceState && raceState.code && raceState.role) { raceAssertAlive(); raceReclaimSeat(); }
+          } catch (e) {}
+        });
       }
       function onServerTs() {
         try { if (typeof firebase !== "undefined" && firebase.database && firebase.database.ServerValue) return firebase.database.ServerValue.TIMESTAMP; } catch (e) {}
@@ -8794,6 +8888,12 @@
       // it left off instead of stranding me.
       function onReclaimSeat() {
         if (!onrps || !onDb || !onrps.code || !onrps.role || onrps.reclaiming) return;
+        if (onrps.migrating) return;
+        // Someone else is hosting now (hostSeat moved on) — my old
+        // host seat is not mine to take back.
+        if (onrps.role === "host" && onRoom && onRoom.hostSeat && onRoom.hostSeat !== "host") {
+          onrps.phase = "gone"; onrps.goneReason = "moved"; renderOnline(); return;
+        }
         if (!onRoom || onRoom[onrps.role]) return;
         if (onrps.phase !== "lobby" && onrps.phase !== "format" && onrps.phase !== "pick" && onrps.phase !== "battle") return;
         onrps.reclaiming = true;
@@ -8831,6 +8931,11 @@
         if (!onrps || !onRoomRef) return;
         if (onrps.phase === "gone" || onrps.phase === "home" || onrps.phase === "noconfig" || onrps.phase === "creating" || onrps.phase === "joining" || onrps.phase === "join") return;
         if (!onrps.sawFriend) return;
+        // Migration guard: the missing opponent is the host and the
+        // match hasn't started — let onTryMigrate take the room over
+        // instead of ending it. (Once I AM the host, sawFriend is
+        // reset, so this guard no longer applies to the fresh lobby.)
+        if (onrps.role === "guest" && onRoom && (onRoom.phase === "lobby" || onRoom.phase === "format") && (onRoom.hostSeat || "host") === "host") return;
         var opp = onOpp();
         if (opp && opp.alive !== false) { onrps.oppMissingSince = null; return; }
         if (onrps.oppMissingSince === null || onrps.oppMissingSince === undefined) onrps.oppMissingSince = Date.now();
@@ -8840,7 +8945,7 @@
       }
       function onStartWatchdog() {
         onStopWatchdog();
-        onWatchdogTimer = setInterval(onGoneCheck, ON_GONE_CHECK_MS);
+        onWatchdogTimer = setInterval(function () { onTryMigrate(); onGoneCheck(); }, ON_GONE_CHECK_MS);
       }
       function onStopWatchdog() { if (onWatchdogTimer) { clearInterval(onWatchdogTimer); onWatchdogTimer = null; } }
       // Share the room link: the phone's own share sheet when it has one
@@ -8956,7 +9061,7 @@
       function openOnlineRps() {
         onClearTimers();
         onDetachRoom();
-        onrps = { phase: "home", role: null, code: "", error: "", goneReason: "", sawFriend: false, revealed: false, decided: false, overScheduled: false, chanting: false, chantKey: "", wroteKey: "", note: "", joinCode: "", copyNote: "", oppMissingSince: null, reclaiming: false, myWrestler: null, myWins: 0, oppName: "", friendAdded: false, friendNote: "" };
+        onrps = { phase: "home", role: null, code: "", error: "", goneReason: "", sawFriend: false, revealed: false, decided: false, overScheduled: false, chanting: false, chantKey: "", wroteKey: "", note: "", joinCode: "", copyNote: "", oppMissingSince: null, reclaiming: false, myWrestler: null, myWins: 0, oppName: "", friendAdded: false, friendNote: "", hostMissingSince: null, migrating: false };
         onRoom = null;
         if (!onReady()) onrps.phase = "noconfig";
         renderOnline();
@@ -8969,27 +9074,44 @@
         // can't be reached (offline, dead zone), give up cleanly.
         onLater(ON_CREATE_TIMEOUT_MS, function () {
           if (!onrps || onrps.phase !== "creating") return;
-          onrps.phase = "home"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline();
+          onrps.phase = "home"; onrps.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderOnline();
         });
         onEnsureFirebase(function (db) {
           if (!onrps || onrps.phase !== "creating") return;
-          if (!db) { onrps.phase = "home"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline(); return; }
+          if (!db) { onrps.phase = "home"; onrps.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderOnline(); return; }
           var tries = 0;
           (function tryCode() {
             var code = onMakeCode();
-            db.ref(onRoomPath(code)).get().then(function (snap) {
+            onRetryPromise(function () { return db.ref(onRoomPath(code)).get(); }, 3, 800).then(function (snap) {
               if (snap.exists()) {
-                if (++tries < 5) { tryCode(); return; }
-                onrps.phase = "home"; onrps.error = "Couldn't make a room — try again."; renderOnline(); return;
+                // A stale room (abandoned 30+ min ago, nobody alive)
+                // must not block its code forever — clear it and reuse
+                // the code instead of burning a retry on a new one.
+                if (onRoomIsStale(snap.val())) {
+                  try { db.ref(onRoomPath(code)).remove(); } catch (e) {}
+                } else {
+                  if (++tries < 5) { tryCode(); return; }
+                  onrps.phase = "home"; onrps.error = "Couldn't make a room — try again."; renderOnline(); return;
+                }
               }
               onrps.role = "host"; onrps.code = code;
               onRememberRoom(code);
               onResetMatchFlags();
-              db.ref(onRoomPath(code)).set({
-                created: Date.now(), phase: "lobby", target: null, round: 1, chant: false, scored: null, voteDone: null,
-                host: { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true, name: onMyName() || null },
-                guest: null
-              }).then(function () {
+              onRetryPromise(function () {
+                return db.ref(onRoomPath(code)).set({
+                  created: Date.now(), phase: "lobby", target: null, round: 1, chant: false, scored: null, voteDone: null,
+                  hostSeat: "host",
+                  host: { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true, name: onMyName() || null },
+                  guest: null
+                });
+              }, 3, 800).then(function () {
+                // Cancelled (or timed out) while the write was in
+                // flight: don't land in a lobby I tried to leave —
+                // remove the ghost room and stay on home.
+                if (!onrps || onrps.phase !== "creating") {
+                  try { db.ref(onRoomPath(code)).remove(); } catch (e) {}
+                  return;
+                }
                 try { db.ref(onRoomPath(code) + "/host").onDisconnect().update({ alive: false }); } catch (e) {}
                 onrps.phase = "lobby";
                 onAttachRoom(code);
@@ -8998,7 +9120,7 @@
                 onrps.phase = "home"; onrps.error = "Couldn't make a room — check your connection and try again."; renderOnline();
               });
             }).catch(function () {
-              onrps.phase = "home"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline();
+              onrps.phase = "home"; onrps.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderOnline();
             });
           })();
         });
@@ -9012,12 +9134,12 @@
         // reached (offline, dead zone), give up cleanly.
         onLater(ON_CREATE_TIMEOUT_MS, function () {
           if (!onrps || onrps.phase !== "joining") return;
-          onrps.phase = "join"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline();
+          onrps.phase = "join"; onrps.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderOnline();
         });
         onEnsureFirebase(function (db) {
           if (!onrps || onrps.phase !== "joining") return;
-          if (!db) { onrps.phase = "join"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline(); return; }
-          db.ref(onRoomPath(code)).get().then(function (snap) {
+          if (!db) { onrps.phase = "join"; onrps.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderOnline(); return; }
+          onRetryPromise(function () { return db.ref(onRoomPath(code)).get(); }, 3, 800).then(function (snap) {
             if (!snap.exists()) { onrps.phase = "join"; onrps.error = "Room not found — check the code and try again."; renderOnline(); return; }
             // Claim the guest seat in one transaction, so two friends
             // typing the same code at the same moment can't both get in.
@@ -9025,6 +9147,12 @@
               return cur ? undefined : { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true, name: onMyName() || null };
             }, function (err, committed) {
               if (err || !committed) { onrps.phase = "join"; onrps.error = "That room is already full — ask your friend for a new code."; renderOnline(); return; }
+              // Cancelled while the claim was in flight: free the
+              // seat I just took so it isn't held by a ghost.
+              if (!onrps || onrps.phase !== "joining") {
+                try { db.ref(onRoomPath(code) + "/guest").remove(); } catch (e) {}
+                return;
+              }
               try { db.ref(onRoomPath(code) + "/guest").onDisconnect().update({ alive: false }); } catch (e) {}
               onrps.role = "guest"; onrps.code = code; onrps.phase = "lobby";
               onRememberRoom(code);
@@ -9033,7 +9161,7 @@
               renderOnline();
             });
           }).catch(function () {
-            onrps.phase = "join"; onrps.error = "Couldn't reach the online service — check your connection and try again."; renderOnline();
+            onrps.phase = "join"; onrps.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderOnline();
           });
         });
       }
@@ -9060,8 +9188,10 @@
         var code = onrps && onrps.code, role = onrps && onrps.role;
         if (onDb && code) {
           try {
-            if (role === "host") onDb.ref(onRoomPath(code)).remove();
+            var curHost = onRoom ? (onRoom.hostSeat || "host") : "host";
+            if (role === "host" && curHost === "host") onDb.ref(onRoomPath(code)).remove();
             else if (role === "guest") onDb.ref(onRoomPath(code) + "/guest").remove();
+            else if (role === "host") onDb.ref(onRoomPath(code) + "/host").remove();
           } catch (e) {}
         }
         onrps = null; onRoom = null;
@@ -9075,6 +9205,58 @@
       // is called after the same 15s grace, so the waiting player lands
       // on the friend-left screen with a way back instead of sitting
       // on "Waiting for your friend…" forever.
+      // HOST MIGRATION (RPS): the host's phone is the authority, and
+      // a phone can lock, lose signal, or close the tab. If the host
+      // is gone for a full grace before the match starts, the guest
+      // takes over the host SEAT (not just the authority flag) and
+      // the room resets to a fresh lobby — the code survives and a
+      // new friend can still join as guest. One atomic transaction
+      // on the whole room, so exactly one player wins even if both
+      // notice at once, and the seat move + lobby reset land together.
+      function onTryMigrate() {
+        if (!onrps || !onRoom || !onRoomRef) return;
+        if (onrps.role !== "guest") return;
+        if (onRoom.phase !== "lobby" && onRoom.phase !== "format") return;
+        var hs = onRoom.hostSeat || "host";
+        if (hs !== "host") return;
+        var hostSeat = onRoom.host;
+        var hostGone = !hostSeat || hostSeat.alive === false;
+        if (!hostGone) { onrps.hostMissingSince = null; return; }
+        if (!onrps.hostMissingSince) onrps.hostMissingSince = Date.now();
+        if (Date.now() - onrps.hostMissingSince <= ON_GRACE_MS) return;
+        var me = onRoom.guest;
+        if (!me || me.alive === false) return;
+        if (onrps.migrating) return;
+        onrps.migrating = true;
+        onRoomRef.transaction(function (room) {
+          if (!room) return undefined;
+          if (room.phase !== "lobby" && room.phase !== "format") return undefined;
+          var h = room.host;
+          if (h && h.alive !== false) return undefined;
+          var g = room.guest;
+          if (!g || g.alive === false) return undefined;
+          return {
+            created: room.created, phase: "lobby", target: null, round: 1, chant: false, scored: null, voteDone: null,
+            hostSeat: "host",
+            host: { wrestler: null, pick: null, wins: 0, next: false, vote: null, alive: true, name: g.name || null },
+            guest: null
+          };
+        }, function (err, committed) {
+          if (!onrps) return;
+          onrps.migrating = false;
+          if (!err && committed) {
+            // I am the host now, in the host seat, in a FRESH lobby
+            // waiting for a new friend — reset the match flags and my
+            // screen to the lobby so the gone-check doesn't end this
+            // fresh lobby for the empty guest seat.
+            onrps.role = "host";
+            onrps.phase = "lobby";
+            onrps.hostMissingSince = null;
+            onResetMatchFlags();
+            renderOnline();
+          }
+        });
+      }
       function onRoomChanged() {
         if (!onrps || !onRoomRef) return;
         // The room is gone (the host left and removed it).
@@ -9096,6 +9278,7 @@
         if (meNow) { if (meNow.wrestler) onrps.myWrestler = meNow.wrestler; onrps.myWins = meNow.wins || 0; }
         // My seat vanished while I was away — take it back.
         if (onRoom[onrps.role] === null || onRoom[onrps.role] === undefined) onReclaimSeat();
+        onTryMigrate();
         // A friend who blips offline is NOT gone on one snapshot: the
         // grace watchdog only calls it after 15s of continuous absence,
         // so an app switch to send the code (or a dead zone) just pauses
@@ -9106,7 +9289,7 @@
         else if (onrps.oppMissingSince === null || onrps.oppMissingSince === undefined) onrps.oppMissingSince = Date.now();
         onGoneCheck();
         if (onrps.phase === "gone") { renderOnline(); return; }
-        if (onrps.role === "host") {
+        if (onIsHost()) {
           if (onRoom.phase === "lobby" && onRoom.guest) {
             onRoomRef.update({ phase: "format" });
           } else if (onRoom.phase === "format" && onRoom.target) {
@@ -9129,7 +9312,7 @@
         // is set, so a re-delivered snapshot or a second phone can
         // never apply it twice. The guest never writes the phase; it
         // just follows the room's phase below.
-        if (onRoom.phase === "over" && onrps.role === "host" && !onRoom.voteDone) {
+        if (onRoom.phase === "over" && onIsHost() && !onRoom.voteDone) {
           var hv = onRoom.host && onRoom.host.vote, gv = onRoom.guest && onRoom.guest.vote;
           if (hv === "change" || gv === "change") {
             onRoomRef.update({
@@ -9245,11 +9428,11 @@
         } else if (RPS[hp].beats === gp) {
           // Host took the round — scored by the host only, below.
           note = RPS[hp].label + " " + RPS[hp].verb + " " + RPS[gp].label + " — round to " + (onrps.role === "host" ? "YOU!" : onEsc(onOppName()) + "!");
-          if (onrps.role === "host" && onRoom.scored !== round) hw++;
+          if (onIsHost() && onRoom.scored !== round) hw++;
         } else {
           // Guest took the round — scored by the host only, below.
           note = RPS[gp].label + " " + RPS[gp].verb + " " + RPS[hp].label + " — round to " + (onrps.role === "guest" ? "YOU!" : onEsc(onOppName()) + "!");
-          if (onrps.role === "host" && onRoom.scored !== round) gw++;
+          if (onIsHost() && onRoom.scored !== round) gw++;
         }
         onrps.note = note;
         onrps.revealed = true;
@@ -9261,7 +9444,7 @@
         // field is the durable receipt — a re-reveal of an already
         // scored round (after a reconnect, say) scores nothing again.
         // The guest never writes wins; it just reads the room's score.
-        if (onrps.role === "host" && hp !== gp && onRoom.scored !== round && onRoomRef) {
+        if (onIsHost() && hp !== gp && onRoom.scored !== round && onRoomRef) {
           var wk = round + ":" + hp + ":" + gp;
           if (onrps.wroteKey !== wk) {
             onrps.wroteKey = wk;
@@ -9292,7 +9475,7 @@
         onRoomRef.update(u);
       }
       function onPickFormat(target) {
-        if (!onrps || onrps.role !== "host" || !onRoomRef) return;
+        if (!onrps || !onIsHost() || !onRoomRef) return;
         // Accept the tap when either my screen or the room itself is
         // on the format step: a tap that lands a beat before my screen
         // syncs from "lobby" to "format" must still count, or the
@@ -9395,6 +9578,7 @@
               '<button type="button" class="mode-btn mode-rps" data-on-join="1"><span class="mode-main">🔑 Join Room</span><span class="mode-sub">Type in your friend\'s code</span></button>' +
             "</div>" +
             '<p class="on-err">' + (onrps.error || "") + "</p>" +
+            (onrps.error && onrps.error.indexOf("online service") >= 0 ? '<button type="button" class="big-btn" data-on-retry="1">↻ Try Again</button>' : "") +
             (onLastRoomCode() ? '<p class="on-last-room">Last invite: <b>' + onLastRoomCode() + '</b> <button type="button" class="on-invite-btn" data-on-copy-last="1">🔗 Copy link</button></p><p class="on-copy-note">' + (onrps.copyNote || "") + "</p>" : "") +
             '<button type="button" class="ghost-btn" data-on-menu="1">← Menu</button>';
         } else if (onrps.phase === "creating") {
@@ -9419,7 +9603,7 @@
             '<p class="on-wait">⏳ One moment…</p>' +
             '<button type="button" class="ghost-btn" data-on-cancel-join="1">✕ Cancel</button>';
         } else if (onrps.phase === "lobby") {
-          if (onrps.role === "host") {
+          if (onIsHost()) {
             html =
               '<p class="rps-kicker">🌐 Play Online</p>' +
               '<h2 class="rps-title">Your room code</h2>' +
@@ -9442,7 +9626,7 @@
               '<button type="button" class="ghost-btn" data-on-cancel="1">✕ Leave</button>';
           }
         } else if (onrps.phase === "format") {
-          if (onrps.role === "host") {
+          if (onIsHost()) {
             html =
               '<p class="rps-kicker">🌐 Play Online</p>' +
               '<h2 class="rps-title">Pick the match format</h2>' +
@@ -9540,6 +9724,8 @@
             ? "That room closed — " + onEsc(onOppName()) + " left."
             : onrps.goneReason === "full"
             ? "That room is already full — ask your friend for a new code."
+            : onrps.goneReason === "moved"
+            ? "Someone else is hosting this room now — ask your friend for a new code."
             : onEsc(onOppName()) + " left the match.";
           html =
             '<p class="rps-kicker">🌐 Play Online</p>' +
@@ -9559,6 +9745,7 @@
         rpsRoot.innerHTML = html;
         // Wire whatever this render produced
         rpsRoot.querySelectorAll("[data-on-create]").forEach(function (b) { b.addEventListener("click", onCreateRoom); });
+        rpsRoot.querySelectorAll("[data-on-retry]").forEach(function (b) { b.addEventListener("click", onCreateRoom); });
         rpsRoot.querySelectorAll("[data-on-join]").forEach(function (b) { b.addEventListener("click", function () { onrps.phase = "join"; onrps.error = ""; renderOnline(); var inp = document.getElementById("on-code-input"); if (inp) inp.focus(); }); });
         rpsRoot.querySelectorAll("[data-on-do-join]").forEach(function (b) { b.addEventListener("click", function () { var inp = document.getElementById("on-code-input"); onJoinRoom(inp ? inp.value : ""); }); });
         var codeInp = document.getElementById("on-code-input");
@@ -9749,6 +9936,8 @@
       var raceWorldProjs = []; // flying projectiles, drawn from room events
       var raceBoxPops = []; // box-pop bursts: {d, until, deck} — a box just collected pops gold and is gone
       var raceDeathBursts = []; // Round 28 redesign — death bursts: {d, until, cause} — cartoon-gruesome impact at a death spot
+      var raceHitBursts = []; // Round 30 — hit bursts: {d, until, weapon, effect} — the visible explosion/smack at a weapon contact point
+      var raceBloodPools = []; // Round 30 — lingering blood pools: {d, until, cause} — a death leaves its mark on the track for 8s
       // Round 20 — which boxes are still on the track for this racer:
       // every box with index < nextBox was already collected (or run
       // past) by them, so it must NOT draw — no ghost boxes.
@@ -9778,7 +9967,8 @@
       var RACE_FINISH_WINDOW_MS = 90000; // 90s after the first finisher (was 75s): the round-19 track is busier (58 obstacles, 5 platforms, hills), so back markers who died a few times need more time to finish instead of DNFing — the window exists so stragglers finish.
       var RACE_EMOJI_MS = 4000;
       var RACE_COUNTDOWN_MS = 3000;
-      var RACE_GRACE_MS = 15000;     // same 15s grace as Online RPS
+      var RACE_GRACE_MS = 15000;     // in-race elimination grace (a race must still end)
+      var RACE_LOBBY_GRACE_MS = 45000; // lobby seat grace: an app-switch to send a code must not lose the seat
       var RACE_GRAVITY_RISE = 1900, RACE_GRAVITY_FALL = 2600;
       var RACE_JUMP_VEL = 600, RACE_DOUBLE_JUMP_VEL = 580, RACE_SUPER_JUMP_VEL = 1150;
       var RACE_FENCE_H = 40;          // fence height: one normal jump (~122px apex) clears it with room to spare
@@ -9892,7 +10082,7 @@
         for (var i = 0; i < RACE_WEAPONS.length; i++) if (RACE_WEAPONS[i].kind === k) return RACE_WEAPONS[i];
         return RACE_WEAPONS[0];
       }
-      function raceNow() { return Date.now() + raceClockOffset; }
+      function raceNow() { return Date.now() + raceClockOffset + (onServerOffset || 0); }
       function raceLater(ms, fn) { raceTimers.push(setTimeout(fn, ms)); }
       function raceClearTimers() { for (var i = 0; i < raceTimers.length; i++) clearTimeout(raceTimers[i]); raceTimers = []; if (raceEmojiTimer) { clearTimeout(raceEmojiTimer); raceEmojiTimer = null; } }
       function raceHash(str) {
@@ -9916,6 +10106,19 @@
         return (s.name && String(s.name).trim()) || "Friend";
       }
       function raceMySeat() { return raceState ? raceState.role : null; }
+      // Who is the host AUTHORITY right now? The room's hostSeat names
+      // the seat that referees (usually "host"). After a host
+      // migration it names the seat that took over, so the new host
+      // runs the brain, simulates bots, and sees host controls —
+      // without moving any seat data. Falls back to the "host" seat
+      // when the room has no hostSeat yet (rooms made before this).
+      function raceIsHost() {
+        if (!raceState || !raceState.role) return false;
+        // No room snapshot yet (before create/join lands): my seat is
+        // the authority only if I am the "host" seat.
+        if (!raceRoom) return raceState.role === "host";
+        return (raceRoom.hostSeat || "host") === raceState.role;
+      }
       function raceRoomLink() {
         var base = window.location.href.split("#")[0].split("?")[0];
         return base + "?race=" + (raceState ? raceState.code : "");
@@ -10381,7 +10584,7 @@
       function raceNewSim() {
         return {
           dist: 0, y: 0, vy: 0, jumps: 0, sliding: false, slideUntil: 0,
-          stumbleUntil: 0, burnUntil: 0, stuckUntil: 0, slowUntil: 0,
+          stumbleUntil: 0, burnUntil: 0, stuckUntil: 0, slowUntil: 0, hitFlinchUntil: 0, lastWeaponHit: null,
           boostUntil: 0, item: null, abilityReadyAt: 0, holdingJump: false,
           obsPlan: {}, airSpeed: 0, queuedDouble: false, trippedUntil: 0,
           respawning: false, respawnUntil: 0, respawnDist: 0, respawnCause: "",
@@ -10567,9 +10770,24 @@
       // after a hit), and fall in the direction the hit came from.
       // dir +1 = hit from behind, fall forward (towards); dir -1 =
       // hit from the front, fall back; dir 0 = from above, no push.
-      function raceHitReact(sim, dir) {
+      function raceHitReact(sim, dir, weapon, effect) {
         if (sim.y > 0) { sim.vy = -1000; sim.airSpeed = 0; }
         if (dir) sim.dist = Math.max(0, sim.dist + dir * 3);
+        // Round 30 — HIT IMPACT (Dlow Dec 9: a kill has to READ as a
+        // kill): every contact leaves a visible explosion/smack burst
+        // at the impact point + a fast visual flinch (a 500ms flip —
+        // VISUAL ONLY, no speed or distance change; the mechanics
+        // are untouched). Weapon/effect are passed by the sites that
+        // know them; environmental hits pass a generic smack.
+        var now = raceNow();
+        sim.hitFlinchUntil = now + 500;
+        // Durable last-hit record for the hit-kill caption (see
+        // raceStartRespawn): projHit is a one-shot the tick handler
+        // consumes within ~17ms, so it can never link a later fall
+        // death back to the hit. This one lives until the next hit
+        // or the 2s window expires.
+        sim.lastWeaponHit = { weapon: weapon || null, effect: effect || null, at: now };
+        if (typeof raceHitBursts !== "undefined") { raceHitBursts.push({ d: sim.dist, until: now + 600, weapon: weapon || null, effect: effect || null }); if (raceHitBursts.length > 12) raceHitBursts.shift(); }
       }
       // Death is NEVER elimination — you respawn fast, Fun Run
       // style, a little behind where you died, and the race keeps
@@ -10585,6 +10803,8 @@
         // every death — not just the local racer's.
         sim.deathAnim = { cause: cause || "fall", deathDist: deathDist, startedAt: now };
         if (typeof raceDeathBursts !== "undefined") raceDeathBursts.push({ d: deathDist, until: now + 700, cause: cause || "fall" });
+        // Round 30 — LINGERING BLOOD (Dlow Dec 9: "get deaths working"): the 700ms burst fades too fast to read at race speed, so the death also leaves a pool on the track for 8s. Same spot, same cause; the draw below decides blood vs lava scorch from the map.
+        if (typeof raceBloodPools !== "undefined") { raceBloodPools.push({ d: deathDist, until: now + 8000, cause: cause || "fall" }); if (raceBloodPools.length > 12) raceBloodPools.shift(); }
         // Respawn 20m back (round 12: was 30m): enough run-up to
         // see the GAP! warning and time a jump, so a death at a gap
         // does not loop into dying at the same gap again and again.
@@ -10622,12 +10842,22 @@
         // (round 20 — the big center banner is gone; the toast
         // below IS the caption now, in the small top-right feed).
         if (sim === raceLocal) {
-          raceShowToast((cause === "boulder") ? "💥 THE BOULDER GOT YOU!" : "💥 YOU FELL! Respawning 20m back…", false, 2500);
+          // Round 30 — HIT-KILL LINK (Dlow Dec 9: a kill has to read as a
+        // kill): if a weapon hit landed on this racer within the last
+        // 2s, the death caption names the weapon that got them — the
+        // hit that knocked them into the gap IS the kill, not the fall.
+        var _hitKill = null;
+        if (sim.lastWeaponHit && now - (sim.lastWeaponHit.at || 0) < 2000) {
+          var _hk = RACE_ITEMS[sim.lastWeaponHit.weapon];
+          _hitKill = (_hk ? _hk.label : (sim.lastWeaponHit.weapon || "HIT")).toUpperCase();
+          sim.lastWeaponHit = null;
+        }
+        raceShowToast((cause === "boulder") ? "💥 THE BOULDER GOT YOU!" : (_hitKill ? "💥 " + _hitKill + " GOT YOU! Respawning 20m back…" : "💥 YOU FELL! Respawning 20m back…"), false, 4000); // Round 30 — death caption readable longer
         } else if (seat) {
           // Every death names its victim, bots included — the same
           // path the hit toasts use (raceHitToast -> raceShowToast),
           // so a bot falling in a gap 200m ahead still shows.
-          raceShowToast((cause === "boulder") ? "💥 THE BOULDER GOT " + raceHitName(seat).toUpperCase() + "!" : "💀 " + raceHitName(seat).toUpperCase() + " FELL!", false, 2500);
+          raceShowToast((cause === "boulder") ? "💥 THE BOULDER GOT " + raceHitName(seat).toUpperCase() + "!" : (_hitKill ? "💥 " + _hitKill + " GOT " + raceHitName(seat).toUpperCase() + "!" : "💀 " + raceHitName(seat).toUpperCase() + " FELL!"), false, 4000); // Round 30 — death caption readable longer
         }
         sim.y = 0; sim.vy = 0; sim.jumps = 0; sim.sliding = false;
         sim.support = 0; sim.lastJumpFenceD = null; sim.underDeckSince = 0;
@@ -10809,7 +11039,7 @@
         }
         // Eruption: fireballs rain on you a second after the
         // event — stumble when they land, and fall out of the air.
-        if (sim.pendingErupt && now >= sim.pendingErupt) { sim.pendingErupt = 0; sim.stumbleUntil = now + raceStumbleMs(sim, 1000); raceHitReact(sim, 0); return "erupt"; }
+        if (sim.pendingErupt && now >= sim.pendingErupt) { sim.pendingErupt = 0; sim.stumbleUntil = now + raceStumbleMs(sim, 1000); raceHitReact(sim, 0, "eruption", "burn"); return "erupt"; }
         // Incoming projectiles: a thrown weapon travels down the
         // track — when it reaches you, it hits.
         for (var pi = 0; pi < sim.projs.length; pi++) {
@@ -10838,7 +11068,7 @@
                 raceWorldSlime.push({ a: pj.landD - 4, b: pj.landD + 10, until: now + 8000, banana: true });
               } else if (pj.effect === "moonrock") {
                 if (Math.abs(sim.dist - pj.landD) <= 4) {
-                  raceHitReact(sim, (pj.dir || 1) >= 0 ? +1 : -1);
+                  raceHitReact(sim, (pj.dir || 1) >= 0 ? +1 : -1, "moonrock", "stumble");
                   sim.stumbleUntil = Math.max(sim.stumbleUntil, now + 1000);
                   sim.hitFlashUntil = now + 1000; sim.hitFlashIcon = "🪨";
                   sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: "stumble", at: now };
@@ -10850,7 +11080,7 @@
                 if (pj.id && sim.lastProjHitId === pj.id) { /* host resolver already landed this throw — effects apply once */ }
                 else {
                 sim.lastProjHitId = pj.id || null;
-                raceHitReact(sim, (pj.dir || 1) >= 0 ? +1 : -1);
+                raceHitReact(sim, (pj.dir || 1) >= 0 ? +1 : -1, pj.weapon, pj.effect);
                 sim.hitFlashUntil = now + 1000;
                 sim.hitFlashIcon = (pj.effect === "grenade") ? "💥" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥");
                 sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
@@ -10897,7 +11127,7 @@
             sim.lastProjHitId = pj.id || null;
             // Thrown from behind at you: fall forward (towards).
             // Thrown from ahead at you: fall back.
-            raceHitReact(sim, pjDir >= 0 ? +1 : -1);
+            raceHitReact(sim, pjDir >= 0 ? +1 : -1, pj.weapon, pj.effect);
             sim.hitFlashUntil = now + 1000;
             sim.hitFlashIcon = (pj.effect === "grenade") ? "💥" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥");
             // The thrower needs to SEE this land (see raceHitToast):
@@ -10937,7 +11167,7 @@
             // toast "HIT! <name> tripped!" for a banana slip, which
             // clobbered the pigeon swarm's "slowed!" caption on the
             // live path. The TRIPPED! label + tumble show the slip.
-            if (sim.slime[s].banana && !sim.slime[s].tripped) { sim.slime[s].tripped = true; sim.stumbleUntil = Math.max(sim.stumbleUntil, now + raceStumbleMs(sim, 1000)); raceHitReact(sim, -1); }
+            if (sim.slime[s].banana && !sim.slime[s].tripped) { sim.slime[s].tripped = true; sim.stumbleUntil = Math.max(sim.stumbleUntil, now + raceStumbleMs(sim, 1000)); raceHitReact(sim, -1, "banana", "stumble"); }
             break;
           }
         }
@@ -11116,7 +11346,7 @@
           var rk = sim.moonrocks[mr];
           if (rk.done) continue;
           if (prevDist < rk.d && sim.dist >= rk.d) {
-            if (now >= rk.dropAt && now < rk.dropAt + 2500) { rk.done = true; raceHitReact(sim, 0); sim.stumbleUntil = now + raceStumbleMs(sim, 1000); return "moonrock"; }
+            if (now >= rk.dropAt && now < rk.dropAt + 2500) { rk.done = true; raceHitReact(sim, 0, "moonrock", "stumble"); sim.stumbleUntil = now + raceStumbleMs(sim, 1000); return "moonrock"; }
             if (now >= rk.dropAt + 2500) rk.done = true;
           }
         }
@@ -11193,7 +11423,7 @@
               if (sim !== raceLocal) sim.slowUntil = Math.max(sim.slowUntil, now + 700);
             }
             else {
-              raceHitReact(sim, -1);
+              raceHitReact(sim, -1, "fence", "stumble");
               sim.stumbleUntil = now + raceStumbleMs(sim, 1000);
               sim.trippedUntil = now + 1200;
               if (sim === raceLocal) raceShowToast("💥 TRIPPED ON THE FENCE!");
@@ -11509,7 +11739,7 @@
           phase: "rhome", role: null, code: "", error: "", goneReason: "",
           mode: "ffa", map: "rooftops", lowGrav: true, myAbility: null, myWrestler: null,
           pickOpen: false, auto: false, autoSkill: 0.9, startedAt: 0,
-          seatMissing: {}, myCache: { wrestler: null, ability: null, dist: 0, ready: false },
+          seatMissing: {}, hostMissingSince: null, migrating: false, myCache: { wrestler: null, ability: null, dist: 0, ready: false },
           copyNote: "", lastDistWrite: 0, overDone: false, reclaiming: false, aim: null, lastRank: 0
         };
         raceRoom = null;
@@ -11533,28 +11763,42 @@
         raceState.phase = "rcreating"; raceState.error = ""; renderRace();
         raceLater(ON_CREATE_TIMEOUT_MS, function () {
           if (!raceState || raceState.phase !== "rcreating") return;
-          raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace();
+          raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderRace();
         });
         onEnsureFirebase(function (db) {
           if (!raceState || raceState.phase !== "rcreating") return;
-          if (!db) { raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace(); return; }
+          if (!db) { raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderRace(); return; }
           var tries = 0;
           (function tryCode() {
             var code = onMakeCode();
-            db.ref(onRoomPath(code)).get().then(function (snap) {
+            onRetryPromise(function () { return db.ref(onRoomPath(code)).get(); }, 3, 800).then(function (snap) {
               if (snap.exists()) {
-                if (++tries < 5) { tryCode(); return; }
-                raceState.phase = "rhome"; raceState.error = "Couldn't make a room — try again."; renderRace(); return;
+                // Stale room: clear it and reuse the code (see RPS).
+                if (onRoomIsStale(snap.val())) {
+                  try { db.ref(onRoomPath(code)).remove(); } catch (e) {}
+                } else {
+                  if (++tries < 5) { tryCode(); return; }
+                  raceState.phase = "rhome"; raceState.error = "Couldn't make a room — try again."; renderRace(); return;
+                }
               }
               raceState.role = "host"; raceState.code = code;
               onRememberRoom(code);
-              db.ref(onRoomPath(code)).set({
-                kind: "race", created: Date.now(), phase: "rlobby",
-                mode: raceState.mode, map: raceState.map, lowGrav: !!raceState.lowGrav, maxRacers: RACE_MODES[raceState.mode].max,
-                countdownAt: 0, startedAt: 0, finishWindowUntil: 0, winnerTeam: null,
-                events: {},
-                host: raceSeatBase(), p2: null, p3: null, p4: null
-              }).then(function () {
+              onRetryPromise(function () {
+                return db.ref(onRoomPath(code)).set({
+                  kind: "race", created: Date.now(), phase: "rlobby",
+                  mode: raceState.mode, map: raceState.map, lowGrav: !!raceState.lowGrav, maxRacers: RACE_MODES[raceState.mode].max,
+                  countdownAt: 0, startedAt: 0, finishWindowUntil: 0, winnerTeam: null,
+                  events: {},
+                  hostSeat: "host",
+                  host: raceSeatBase(), p2: null, p3: null, p4: null
+                });
+              }, 3, 800).then(function () {
+                // Cancelled (or timed out) while the write was in
+                // flight: remove the ghost room, stay on home.
+                if (!raceState || raceState.phase !== "rcreating") {
+                  try { db.ref(onRoomPath(code)).remove(); } catch (e) {}
+                  return;
+                }
                 try { db.ref(onRoomPath(code) + "/host").onDisconnect().update({ alive: false }); } catch (e) {}
                 raceState.phase = "rlobby";
                 raceAttachRoom(code);
@@ -11563,7 +11807,7 @@
                 raceState.phase = "rhome"; raceState.error = "Couldn't make a room — check your connection and try again."; renderRace();
               });
             }).catch(function () {
-              raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace();
+              raceState.phase = "rhome"; raceState.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderRace();
             });
           })();
         });
@@ -11575,12 +11819,12 @@
         raceState.phase = "rjoining"; raceState.error = ""; renderRace();
         raceLater(ON_CREATE_TIMEOUT_MS, function () {
           if (!raceState || raceState.phase !== "rjoining") return;
-          raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace();
+          raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderRace();
         });
         onEnsureFirebase(function (db) {
           if (!raceState || raceState.phase !== "rjoining") return;
-          if (!db) { raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace(); return; }
-          db.ref(onRoomPath(code)).get().then(function (snap) {
+          if (!db) { raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderRace(); return; }
+          onRetryPromise(function () { return db.ref(onRoomPath(code)).get(); }, 3, 800).then(function (snap) {
             if (!snap.exists() || !snap.val() || snap.val().kind !== "race") { raceState.phase = "rjoin"; raceState.error = "Race room not found — check the code and try again."; renderRace(); return; }
             var room = snap.val();
             if (room.phase === "rcount" || room.phase === "rrace" || room.phase === "rover") { raceState.phase = "rjoin"; raceState.error = "That race already started — ask your friend for a new code."; renderRace(); return; }
@@ -11596,6 +11840,12 @@
                 return cur ? undefined : raceSeatBase();
               }, function (err, committed) {
                 if (err || !committed) { trySeat(); return; }
+                // Cancelled while the claim was in flight: free the
+                // seat I just took so it isn't held by a ghost.
+                if (!raceState || raceState.phase !== "rjoining") {
+                  try { db.ref(onRoomPath(code) + "/" + seat).remove(); } catch (e) {}
+                  return;
+                }
                 try { db.ref(onRoomPath(code) + "/" + seat).onDisconnect().update({ alive: false }); } catch (e) {}
                 raceState.role = seat; raceState.code = code; raceState.phase = "rlobby";
                 raceState.mode = room.mode; raceState.map = room.map; raceState.lowGrav = !!room.lowGrav;
@@ -11605,7 +11855,7 @@
               });
             })();
           }).catch(function () {
-            raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection and try again."; renderRace();
+            raceState.phase = "rjoin"; raceState.error = "Couldn't reach the online service — check your connection (an ad blocker, firewall, or school/work network can block it) and try again."; renderRace();
           });
         });
       }
@@ -11633,7 +11883,8 @@
         var code = raceState && raceState.code, role = raceState && raceState.role;
         if (onDb && code) {
           try {
-            if (role === "host") onDb.ref(onRoomPath(code)).remove();
+            var curHost = raceRoom ? (raceRoom.hostSeat || "host") : "host";
+            if (role === "host" && curHost === "host") onDb.ref(onRoomPath(code)).remove();
             else if (role) onDb.ref(onRoomPath(code) + "/" + role).remove();
           } catch (e) {}
         }
@@ -11669,7 +11920,7 @@
       // the host simulates — they pick a wrestler nobody has, get a
       // random ability, and count as ready from the start.
       function raceAddBot() {
-        if (!raceState || raceState.role !== "host" || !raceRoomRef || !raceRoom) return;
+        if (!raceState || !raceIsHost() || !raceRoomRef || !raceRoom) return;
         if (raceRoom.phase !== "rlobby") return;
         var taken = {};
         RACE_SEATS.forEach(function (s) { var seat = raceRoom[s]; if (seat && seat.wrestler) taken[seat.wrestler] = true; });
@@ -11713,7 +11964,7 @@
         raceRoomRef.update(u);
       }
       function raceRemoveBot(seat) {
-        if (!raceState || raceState.role !== "host" || !raceRoomRef || !raceRoom) return;
+        if (!raceState || !raceIsHost() || !raceRoomRef || !raceRoom) return;
         if (raceRoom.phase !== "rlobby") return;
         var s = raceRoom[seat];
         if (!s || !s.bot) return;
@@ -11761,7 +12012,7 @@
       // exactly 4). Bots count as ready automatically. Un-readying
       // disables Start again.
       function raceCanStart() {
-        if (!raceRoom || !raceState || raceState.role !== "host") return { ok: false, why: "" };
+        if (!raceRoom || !raceState || !raceIsHost()) return { ok: false, why: "" };
         var racers = [];
         RACE_SEATS.forEach(function (s) { if (raceRoom[s]) racers.push({ seat: s, r: raceRoom[s] }); });
         var mode = raceRoom.mode || "ffa";
@@ -11787,7 +12038,7 @@
         return { ok: true, why: "" };
       }
       function raceStartRace() {
-        if (!raceState || raceState.role !== "host" || !raceRoomRef || !raceRoom) return;
+        if (!raceState || !raceIsHost() || !raceRoomRef || !raceRoom) return;
         if (raceRoom.phase !== "rlobby") return;
         if (!raceCanStart().ok) return;
         // Team mode: alternate seats red/blue so each team is two
@@ -11807,7 +12058,7 @@
         RACE_SEATS.forEach(function (s) { if (raceRoom[s]) u[s + "/dist"] = 0; });
         u["events"] = {};
         raceLocal = null; raceBots = {};
-        raceWorldProjs = []; raceWorldRocks = []; raceWorldSlime = []; raceWorldErupt = []; raceBoxPops = []; raceDeathBursts = [];
+        raceWorldProjs = []; raceWorldRocks = []; raceWorldSlime = []; raceWorldErupt = []; raceBoxPops = []; raceDeathBursts = []; raceBloodPools = []; raceHitBursts = [];
         if ((raceRoom.mode || "ffa") === "team") {
           u["host/team"] = "red"; u["p2/team"] = "blue"; u["p3/team"] = "red"; u["p4/team"] = "blue";
         }
@@ -11817,7 +12068,7 @@
       // with the same players and bots — race fields cleared, mode
       // and map kept. Anyone can still leave from the lobby.
       function raceAgain() {
-        if (!raceState || raceState.role !== "host" || !raceRoomRef || !raceRoom) return;
+        if (!raceState || !raceIsHost() || !raceRoomRef || !raceRoom) return;
         if (raceRoom.phase !== "rover") return;
         var u = { phase: "rlobby", countdownAt: 0, startedAt: 0, finishWindowUntil: 0, winnerTeam: null, events: {} };
         RACE_SEATS.forEach(function (s) {
@@ -11854,6 +12105,47 @@
         }
         // My seat vanished while I was away — take it back.
         if (raceState.role && (raceRoom[raceState.role] === null || raceRoom[raceState.role] === undefined)) raceReclaimSeat();
+        // HOST MIGRATION (race): the host's phone is the referee, and
+        // a phone can lock, lose signal, or close the tab. If the
+        // host seat has been gone for a full lobby grace, the
+        // lowest-numbered alive human seat claims the host role so
+        // the lobby/race carries on instead of freezing. The claim
+        // is a transaction on hostSeat, so exactly one player wins
+        // even if several notice at once. The new host takes over
+        // bot simulation mid-race (raceInitBotsOnly) — bots resume
+        // from their last room distance.
+        (function () {
+          if (!raceState || !raceRoom || !raceState.role) return;
+          var hs = raceRoom.hostSeat || "host";
+          if (hs === raceState.role) return;
+          var hostSeat = raceRoom[hs];
+          var hostGone = !hostSeat || hostSeat.alive === false;
+          if (!hostGone) { raceState.hostMissingSince = null; return; }
+          if (!raceState.hostMissingSince) raceState.hostMissingSince = raceNow();
+          if (raceNow() - raceState.hostMissingSince <= RACE_LOBBY_GRACE_MS) return;
+          var me = raceRoom[raceState.role];
+          if (!me || me.bot || me.alive === false) return;
+          var lowerAlive = false;
+          for (var i = 0; i < RACE_SEATS.length; i++) {
+            var s2 = RACE_SEATS[i];
+            if (s2 === raceState.role) break;
+            var sd = raceRoom[s2];
+            if (sd && !sd.bot && sd.alive !== false) { lowerAlive = true; break; }
+          }
+          if (lowerAlive) return;
+          if (raceState.migrating) return;
+          raceState.migrating = true;
+          raceRoomRef.child("hostSeat").transaction(function (cur) {
+            var want = (cur == null ? "host" : cur);
+            return (want === hs) ? raceState.role : undefined;
+          }, function (err, committed) {
+            if (raceState) raceState.migrating = false;
+            if (!err && committed && raceState) {
+              if (raceState.phase === "rrace" && raceRoom) raceInitBotsOnly();
+              renderRace();
+            }
+          });
+        })();
         // Apply item/ability events I haven't seen yet. Events are
         // idempotent (raceAppliedEvents) — a re-delivered snapshot
         // never applies the same banana twice.
@@ -11875,7 +12167,7 @@
             raceEmojiTimer = setTimeout(function () { raceEmojiTimer = null; renderRace(); }, RACE_EMOJI_MS + 300);
           }
         }
-        if (raceState.role === "host") raceHostBrain();
+        if (raceIsHost()) raceHostBrain();
         // Keep my screen on the room's phase.
         if (raceRoom.phase && raceState.phase !== raceRoom.phase &&
             (raceRoom.phase === "rlobby" || raceRoom.phase === "rcount" || raceRoom.phase === "rrace" || raceRoom.phase === "rover")) {
@@ -11906,7 +12198,7 @@
             if (seat.bot) return;
             if (seat.alive !== false) { raceState.seatMissing[s] = null; return; }
             if (!raceState.seatMissing[s]) raceState.seatMissing[s] = now;
-            if (now - raceState.seatMissing[s] > RACE_GRACE_MS) {
+            if (now - raceState.seatMissing[s] > RACE_LOBBY_GRACE_MS) {
               var u = {}; u[s] = null;
               raceRoomRef.update(u);
               raceState.seatMissing[s] = null;
@@ -12014,8 +12306,8 @@
         if (!ev || !raceLocal || !raceState) return;
         var now = raceNow();
         var me = raceState.role;
-        if (ev.kind === "flame" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.burnUntil = Math.max(raceLocal.burnUntil, now + 2500); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "🔥"; }
-        else if (ev.kind === "grenade" && ev.target === me) { raceHitReact(raceLocal, +1); raceLocal.stuckUntil = Math.max(raceLocal.stuckUntil, now + 1800); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "💥"; }
+        if (ev.kind === "flame" && ev.target === me) { raceHitReact(raceLocal, +1, "flame", "burn"); raceLocal.burnUntil = Math.max(raceLocal.burnUntil, now + 2500); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "🔥"; raceLocal.projHit = { weapon: "flame", by: ev.by || null, effect: "burn", at: now }; }
+        else if (ev.kind === "grenade" && ev.target === me) { raceHitReact(raceLocal, +1, "grenade", "grenade"); raceLocal.stuckUntil = Math.max(raceLocal.stuckUntil, now + 1800); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "💥"; raceLocal.projHit = { weapon: "grenade", by: ev.by || null, effect: "grenade", at: now }; }
         else if (ev.kind === "shock") {
           // Your own shockwave never hits you — it slows rivals near
           // you, not you. (The old code had no thrower check, so the
@@ -12023,7 +12315,7 @@
           // fired it. Same for bots — see raceApplyEventToBot.)
           if (ev.by !== me) {
             var myDist = raceLocal.dist;
-            if (Math.abs((ev.byDist || 0) - myDist) <= 30) { raceHitReact(raceLocal, (ev.byDist || 0) <= myDist ? +1 : -1); raceLocal.slowUntil = Math.max(raceLocal.slowUntil, now + 1500); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "⚡"; }
+            if (Math.abs((ev.byDist || 0) - myDist) <= 30) { raceHitReact(raceLocal, (ev.byDist || 0) <= myDist ? +1 : -1, "shockwave", "slow"); raceLocal.slowUntil = Math.max(raceLocal.slowUntil, now + 1500); raceLocal.hitFlashUntil = now + 1000; raceLocal.hitFlashIcon = "⚡"; raceLocal.projHit = { weapon: "shockwave", by: ev.by || null, effect: "slow", at: now }; }
           }
         }
         // Banana / tacks: your own drop never hits you. The patch is
@@ -12068,10 +12360,10 @@
       function raceApplyEventToBot(ev, botSim) {
         if (!ev || !botSim) return;
         var now = raceNow();
-        if (ev.kind === "flame" && ev.target === ev.botSeat) { raceHitReact(botSim, +1); botSim.burnUntil = Math.max(botSim.burnUntil, now + 2000); }
-        else if (ev.kind === "grenade" && ev.target === ev.botSeat) { raceHitReact(botSim, +1); botSim.stuckUntil = Math.max(botSim.stuckUntil, now + 1200); }
+        if (ev.kind === "flame" && ev.target === ev.botSeat) { raceHitReact(botSim, +1, "flame", "burn"); botSim.burnUntil = Math.max(botSim.burnUntil, now + 2000); botSim.projHit = { weapon: "flame", by: ev.by || null, effect: "burn", at: now }; }
+        else if (ev.kind === "grenade" && ev.target === ev.botSeat) { raceHitReact(botSim, +1, "grenade", "grenade"); botSim.stuckUntil = Math.max(botSim.stuckUntil, now + 1200); botSim.projHit = { weapon: "grenade", by: ev.by || null, effect: "grenade", at: now }; }
         else if (ev.kind === "shock") {
-          if (ev.by !== ev.botSeat && Math.abs((ev.byDist || 0) - botSim.dist) <= 30) { raceHitReact(botSim, (ev.byDist || 0) <= botSim.dist ? +1 : -1); botSim.slowUntil = Math.max(botSim.slowUntil, now + 1500); }
+          if (ev.by !== ev.botSeat && Math.abs((ev.byDist || 0) - botSim.dist) <= 30) { raceHitReact(botSim, (ev.byDist || 0) <= botSim.dist ? +1 : -1, "shockwave", "slow"); botSim.slowUntil = Math.max(botSim.slowUntil, now + 1500); botSim.projHit = { weapon: "shockwave", by: ev.by || null, effect: "slow", at: now }; }
         }
         else if (ev.kind === "banana" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 14, until: now + 8000, banana: true, by: ev.by });
         else if (ev.kind === "tacks" && ev.d != null && ev.by !== ev.botSeat) botSim.slime.push({ a: ev.d, b: ev.d + 30, until: now + 6000 });
@@ -12114,7 +12406,7 @@
       function raceLiveDist(seat) {
         if (!raceRoom || !raceState) return 0;
         if (seat === raceState.role && raceLocal) return raceLocal.dist;
-        if (raceState.role === "host" && raceBots[seat]) return raceBots[seat].dist;
+        if (raceIsHost() && raceBots[seat]) return raceBots[seat].dist;
         var rm = raceRoom[seat];
         return rm ? (rm.dist || 0) : 0;
       }
@@ -12620,7 +12912,12 @@
       }
       function raceItemAimMove(e) {
         if (!raceState || !raceState.aim) return;
-        if (raceState.aim.pointerId !== null && e && e.pointerId !== undefined && e.pointerId !== raceState.aim.pointerId) return;
+        // Round 30 — accept the move from ANY pointer: the drag that
+        // flips the aim must never be dropped because its pointerId
+        // differs from the press (mixed mouse/touch drivers). A move
+        // only adjusts dir/lob; it cannot end the aim, so this is
+        // safe. The pointerup guard still keeps a second finger from
+        // ending the aim.
         var dx = ((e && e.clientX) || 0) - (raceState.aim.startX || 0);
         var dy = (raceState.aim.startY || 0) - ((e && e.clientY) || 0);
         // Round 28 — BACKWARD AIM: drag LEFT >60px (primary) or drag
@@ -12814,6 +13111,11 @@
       }
       function raceReclaimSeat() {
         if (!raceState || !onDb || !raceState.code || !raceState.role || raceState.reclaiming) return;
+        // Someone else is hosting now (hostSeat moved on) — my old
+        // host seat is not mine to take back.
+        if (raceState.role === "host" && raceRoom && raceRoom.hostSeat && raceRoom.hostSeat !== "host") {
+          raceState.phase = "rgone"; raceState.goneReason = "moved"; renderRace(); return;
+        }
         if (!raceRoom || raceRoom[raceState.role]) return;
         if (raceState.phase !== "rlobby" && raceState.phase !== "rcount" && raceState.phase !== "rrace") return;
         raceState.reclaiming = true;
@@ -12824,6 +13126,9 @@
         seat.dist = c.dist || 0;
         seat.ready = !!c.ready;
         var done = function () { if (raceState) raceState.reclaiming = false; raceAssertAlive(); renderRace(); };
+        // Seat identity, NOT authority: a migrated host must reclaim
+        // their OWN seat key via the transaction branch below, never
+        // overwrite the "host" key.
         if (raceState.role === "host") {
           onDb.ref(onRoomPath(raceState.code) + "/host").set(seat).then(done).catch(function () { if (raceState) raceState.reclaiming = false; });
         } else {
@@ -12917,6 +13222,36 @@
         });
         raceState.startedAt = raceRoom.startedAt || raceNow();
       }
+      // A migrated host takes over the bots mid-race: seed each bot
+      // sim at its last room distance and keep simulating it, so the
+      // bots don't freeze when the old host's phone dies. My own
+      // runner (raceLocal) is untouched — only bots are (re)created.
+      function raceInitBotsOnly() {
+        if (!raceRoom || !raceState) return;
+        if (!raceTrack) raceTrack = raceBuildTrack(raceState.map, raceState.code);
+        var RACE_BOT_PACE = { p2: 1.08, p3: 1.14, p4: 1.10 };
+        RACE_SEATS.forEach(function (s) {
+          var seat = raceRoom[s];
+          if (seat && seat.bot) {
+            // ALWAYS re-seed at the ROOM distance (the authority). A
+            // guest already has a local bot sim from race start, but
+            // it has only been predicting (guests never write bot
+            // dists), so it can lag the room — reusing it would write
+            // a stale distance and teleport the bot BACKWARDS. Keep
+            // the old sim's ability uses so the bot doesn't get a
+            // free fresh ability on takeover.
+            var old = raceBots[s];
+            var b = raceNewSim();
+            b.pace = RACE_BOT_PACE[s] || 1;
+            if (seat.ability === "dash") b.pace = b.pace / 1.225;
+            b.dist = seat.dist || 0;
+            b.abilityUses = old ? (old.abilityUses || 0) : 0;
+            b.cageUses = old ? (old.cageUses || 0) : 0;
+            b.boostUntil = 0;
+            raceBots[s] = b;
+          }
+        });
+      }
       function raceInput() {
         return { jump: !!raceState.jumpQueued, slide: !!raceState.slideQueued, holdJump: !!raceState.holdingJump };
       }
@@ -12970,7 +13305,7 @@
           pj.landed = true;
           if (pj.id && bot.lastProjHitId === pj.id) return;
           bot.lastProjHitId = pj.id || null;
-          raceHitReact(bot, (pj.dir || 1) >= 0 ? +1 : -1);
+          raceHitReact(bot, (pj.dir || 1) >= 0 ? +1 : -1, pj.weapon, pj.effect);
           bot.hitFlashUntil = now + 1000;
           bot.hitFlashIcon = (pj.effect === "grenade") ? "\u{1F4A5}" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "\u{1F4A5}");
           bot.dist = Math.max(0, bot.dist - (pj.effect === "grenade" ? 6 : 3));
@@ -12982,6 +13317,7 @@
           // Jermaine, the STUCK! label showed, no toast, and he
           // lost no position on screen). The human is watching the
           // race; every hit is announced.
+          bot.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
           raceHitToast(pj.target, pj.weapon, pj.effect); raceShake(6, 200);
           if (pj.by === raceState.role) raceHitSurge(raceState.role);
           else if (pj.by && raceBots[pj.by]) raceHitSurge(pj.by);
@@ -13042,7 +13378,7 @@
           if (lph.by && lph.by !== raceState.role && raceBots[lph.by]) raceHitSurge(lph.by);
         }
         // Host simulates every bot the same way.
-        if (raceState.role === "host") {
+        if (raceIsHost()) {
           RACE_SEATS.forEach(function (s) {
             var seat = raceRoom[s];
             var bot = raceBots[s];
@@ -13118,7 +13454,7 @@
         // Round 13: resolve my own (and the bots') targeted throws
         // from the world-proj list — the sim path is the fallback,
         // this is the guarantee.
-        if (raceState.role === "host") raceResolveWorldProjHits();
+        if (raceIsHost()) raceResolveWorldProjHits();
         // Finish / elimination: write my seat once, the host assigns
         // places from the room's timestamps.
         if (raceLocal.dist >= RACE_DIST && !raceLocal.finished) {
@@ -13142,7 +13478,7 @@
           raceState.lastDistWrite = now;
           var ud = {};
           ud[raceState.role + "/dist"] = Math.round(raceLocal.dist);
-          if (raceState.role === "host") {
+          if (raceIsHost()) {
             RACE_SEATS.forEach(function (s) {
               var seat = raceRoom[s];
               var bot = raceBots[s];
@@ -13195,7 +13531,7 @@
           var rm = raceRoom[s];
           if (!rm || rm.finished || rm.eliminated) return;
           var d = rm.dist || 0;
-          if (raceState.role === "host" && raceBots[s]) d = raceBots[s].dist;
+          if (raceIsHost() && raceBots[s]) d = raceBots[s].dist;
           // Round 15: on the host, MY OWN distance is exact in
           // raceLocal — the room value lags up to ~650ms (500ms
           // writes + async delivery), ~13m at race speed. A bot
@@ -13385,7 +13721,7 @@
                 // Host flips the room to racing the moment the
                 // countdown ends (the watchdog would catch it within
                 // 2s, but the loop does it right away).
-                if (raceState.role === "host" && raceRoomRef && raceRoom.phase === "rcount") {
+                if (raceIsHost() && raceRoomRef && raceRoom.phase === "rcount") {
                   raceRoomRef.update({ phase: "rrace", startedAt: raceRoom.countdownAt });
                 }
               }
@@ -15376,7 +15712,13 @@
         // aim gets a 60s backstop instead of 10s, so a slow drag can
         // never kill the arc mid-gesture; blur / cancel / a real
         // release still clear it immediately (see raceAimHeld).
-        if (raceState.aim && raceNow() - raceState.aim.startedAt > (raceAimHeld ? 60000 : 10000)) { raceState.aim = null; raceAimHeld = false; }
+        // Round 30 — the held backstop is 300s, not 60s: a real drag
+        // can pause for many seconds between moves (a slow look at
+        // the arc, a multi-step drag), and a 60s cap killed the arc
+        // mid-gesture in the round 29 play-test. Blur / cancel / a
+        // real release still clear it immediately; a truly lost
+        // pointerup still heals, just after 5 minutes.
+        if (raceState.aim && raceNow() - raceState.aim.startedAt > (raceAimHeld ? 300000 : 10000)) { raceState.aim = null; raceAimHeld = false; }
         if (raceState.aim && raceLocal && raceLocal.item === raceState.aim.weapon && raceNow() - raceState.aim.startedAt > 150) {
           var aLand = raceAimLandD(raceState.aim.lob, raceState.aim.dir);
           var aArc = raceAimArcH(raceState.aim.lob);
@@ -15465,6 +15807,41 @@
           }
         })();
         // Racers: me at x=200, everyone else placed by distance.
+        // Round 30 — LINGERING BLOOD: pools left by deaths stay on
+        // the track for 8s (full size at once, fading only in the
+        // last 2s), so a death is still there when you run past the
+        // spot — you SEE where you (or a bot) died instead of a
+        // 700ms flash that vanishes. Drawn here, before the racers,
+        // so it sits ON the track under their feet. Lava deaths leave
+        // an orange scorch; anything else leaves blood + a skull.
+        raceBloodPools = raceBloodPools.filter(function (bp) { return bp.until > raceNow(); });
+        raceBloodPools.forEach(function (bp) {
+          var bpx = toX(bp.d);
+          if (bpx < -80 || bpx > W + 80) return;
+          var bps = toS(bp.d);
+          var bpgy = toGy(bp.d);
+          var remain = bp.until - raceNow();
+          var bpa = remain < 2000 ? (0.85 * remain / 2000) : 0.85;
+          var bpLava = (map.twist === "lava" && bp.cause === "fall");
+          g.save();
+          g.globalAlpha = bpa;
+          if (bpLava) {
+            g.fillStyle = "#782800";
+            g.beginPath(); g.ellipse(bpx, bpgy - 2 * bps, 60 * bps, 14 * bps, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "#ff6a00";
+            g.beginPath(); g.ellipse(bpx, bpgy - 2 * bps, 36 * bps, 8 * bps, 0, 0, Math.PI * 2); g.fill();
+          } else {
+            g.fillStyle = "#a00a0a";
+            g.beginPath(); g.ellipse(bpx, bpgy - 2 * bps, 72 * bps, 20 * bps, 0, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.ellipse(bpx - 52 * bps, bpgy - 1 * bps, 26 * bps, 10 * bps, 0, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.ellipse(bpx + 52 * bps, bpgy - 1 * bps, 22 * bps, 9 * bps, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "#6e0505";
+            g.beginPath(); g.ellipse(bpx, bpgy - 2 * bps, 42 * bps, 12 * bps, 0, 0, Math.PI * 2); g.fill();
+            g.font = Math.max(14, Math.round(30 * bps)) + "px sans-serif"; g.textAlign = "center";
+            g.fillText("\uD83D\uDC80", bpx, bpgy - 34 * bps);
+          }
+          g.restore();
+        });
         // 2.5D: every racer is placed by the perspective projection
         // (toX/toGy/toS) — far rivals are smaller and higher on the
         // screen, near racers full size. The run-cycle frame itself
@@ -15543,6 +15920,7 @@
             // stumble, a wobble while burning. A hit you can SEE.
             var rot = 0;
             if (sim && sim.stumbleUntil > raceNow()) rot = (1 - (sim.stumbleUntil - raceNow()) / 1000) * Math.PI * 2;
+            else if (sim && sim.hitFlinchUntil > raceNow()) rot = (1 - (sim.hitFlinchUntil - raceNow()) / 500) * Math.PI * 2; // Round 30 — hit flinch: a fast full flip, visual only
             else if (sim && sim.burnUntil > raceNow()) rot = Math.sin(raceNow() / 60) * 0.15;
             if (rot) {
               g.save();
@@ -15683,6 +16061,43 @@
           }
           g.restore();
         });
+        // Round 30 — HIT BURSTS (Dlow Dec 9: "a clear hit collision
+        // explosion smack wack"): every weapon contact leaves a visible
+        // explosion/smack burst at the impact point for 600ms — the hit
+        // READS before anything else happens. Explosive weapons burst
+        // orange-red; physical smacks burst yellow-white; slows burst
+        // smaller and paler. Same world-space helpers as the death
+        // bursts above, drawn right after them.
+        raceHitBursts = raceHitBursts.filter(function (hb) { return hb.until > raceNow(); });
+        raceHitBursts.forEach(function (hb) {
+          var hbx = toX(hb.d);
+          if (hbx < -60 || hbx > W + 60) return;
+          var hbs = toS(hb.d);
+          var hbgy = toGy(hb.d);
+          var ht = 1 - (hb.until - raceNow()) / 600;
+          var hbBoom = (hb.weapon === "grenade" || hb.weapon === "flame" || hb.weapon === "eruption" || hb.effect === "grenade" || hb.effect === "burn");
+          var hbSlow = (hb.effect === "slow");
+          var hbScale = hbSlow ? 0.7 : 1;
+          g.save();
+          // Bright core flash first — the explosion has to read on ANY
+          // background (a busy carnival backdrop swallowed the old
+          // ring-only burst). White-hot center, fading fast.
+          g.fillStyle = "rgba(255,244,180," + (0.95 * (1 - ht * ht)).toFixed(2) + ")";
+          g.beginPath(); g.arc(hbx, hbgy - 26 * hbs, (16 + ht * 34) * hbs * hbScale, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = hbBoom ? "rgba(255,106,0," + (1 - ht).toFixed(2) + ")" : (hbSlow ? "rgba(180,220,255," + (1 - ht).toFixed(2) + ")" : "rgba(255,215,94," + (1 - ht).toFixed(2) + ")");
+          g.lineWidth = Math.max(3, 7 * hbs * hbScale);
+          g.beginPath(); g.arc(hbx, hbgy - 26 * hbs, (12 + ht * 62) * hbs * hbScale, 0, Math.PI * 2); g.stroke();
+          g.fillStyle = hbBoom ? "rgba(255,180,40," + (0.9 * (1 - ht)).toFixed(2) + ")" : (hbSlow ? "rgba(200,230,255," + (0.8 * (1 - ht)).toFixed(2) + ")" : "rgba(255,240,160," + (0.9 * (1 - ht)).toFixed(2) + ")");
+          for (var hi = 0; hi < 10; hi++) {
+            var ha = (hi / 10) * Math.PI * 2 + 0.4;
+            var hr = (18 + ht * 72) * hbs * hbScale;
+            g.beginPath(); g.arc(hbx + Math.cos(ha) * hr, hbgy - 26 * hbs + Math.sin(ha) * hr * 0.6, Math.max(2, (8 - ht * 2.5) * hbs * hbScale), 0, Math.PI * 2); g.fill();
+          }
+          var hbIcon = (hb.weapon && RACE_ITEMS[hb.weapon] && RACE_ITEMS[hb.weapon].icon) || "💥";
+          g.font = Math.max(16, Math.round((40 + ht * 12) * hbs * hbScale)) + "px sans-serif"; g.textAlign = "center";
+          g.fillText(hbIcon, hbx, hbgy - (18 + ht * 22) * hbs);
+          g.restore();
+        });
         // Far-field haze (atmospheric perspective): fades everything
         // compressed toward the vanishing point at the right edge, so
         // far boxes / platforms / the finish line do not pile into a
@@ -15779,7 +16194,7 @@
           var rm = raceRoom[seat];
           var d = 0;
           if (seat === raceState.role) d = myDist;
-          else if (raceState.role === "host" && raceBots[seat]) d = raceBots[seat].dist;
+          else if (raceIsHost() && raceBots[seat]) d = raceBots[seat].dist;
           else if (rm) d = rm.dist || 0;
           var left = Math.min(100, Math.max(0, d / RACE_DIST * 100)) + "%";
           if (els.lastLeft[i] !== left) { els.rows[i].style.left = left; els.lastLeft[i] = left; }
@@ -16127,6 +16542,7 @@
               '<button type="button" class="mode-btn mode-rps" data-race-join="1"><span class="mode-main">🔑 Join Race</span><span class="mode-sub">Type in your friend\'s code</span></button>' +
               "</div>" +
               '<p class="on-err">' + (raceState.error || "") + "</p>" +
+              (raceState.error && raceState.error.indexOf("online service") >= 0 ? '<button type="button" class="big-btn" data-race-retry="1">↻ Try Again</button>' : "") +
               (onLastRoomCode() ? '<p class="on-last-room">Last invite: <b>' + onLastRoomCode() + '</b> <button type="button" class="on-invite-btn" data-race-copy-last="1">🔗 Copy link</button></p><p class="on-copy-note">' + (raceState.copyNote || "") + "</p>" : "") +
               '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
           }
@@ -16207,6 +16623,8 @@
             ? "That race closed — the host left."
             : raceState.goneReason === "full"
             ? "That race is already full — ask your friend for a new code."
+            : raceState.goneReason === "moved"
+            ? "Someone else is hosting this race now — ask your friend for a new code."
             : "You left the race.";
           html =
             '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
@@ -16227,6 +16645,7 @@
         raceRoot.querySelectorAll("[data-race-map]").forEach(function (b) { b.addEventListener("click", function () { raceState.map = b.getAttribute("data-race-map"); renderRace(); }); });
         raceRoot.querySelectorAll("[data-race-lowgrav]").forEach(function (b) { b.addEventListener("click", function () { raceState.lowGrav = !raceState.lowGrav; renderRace(); }); });
         raceRoot.querySelectorAll("[data-race-create]").forEach(function (b) { b.addEventListener("click", raceCreateRoom); });
+        raceRoot.querySelectorAll("[data-race-retry]").forEach(function (b) { b.addEventListener("click", raceCreateRoom); });
         raceRoot.querySelectorAll("[data-race-do-join]").forEach(function (b) { b.addEventListener("click", function () { var inp = document.getElementById("race-code-input"); raceJoinRoom(inp ? inp.value : ""); }); });
         var rcodeInp = document.getElementById("race-code-input");
         if (rcodeInp) {
@@ -16279,6 +16698,10 @@
         var ib = document.getElementById("race-item-btn");
         if (ib) {
           ib.addEventListener("pointerdown", function (e) { e.preventDefault(); raceItemPressStart(e); });
+          // Round 30 — press fallbacks (harmless if pointerdown
+          // already set the aim: the aim is just re-created).
+          ib.addEventListener("mousedown", function (e) { if (!raceState.aim) raceItemPressStart(e); });
+          ib.addEventListener("touchstart", function (e) { if (!raceState.aim) raceItemPressStart(e); }, { passive: true });
           ib.addEventListener("contextmenu", function (e) { e.preventDefault(); });
         }
         // Aim listeners (window-level, bound once): the pointerup /
@@ -16290,6 +16713,14 @@
           raceAimBound = true;
           window.addEventListener("pointermove", function (e) { raceItemAimMove(e); });
           window.addEventListener("pointerup", function (e) { raceItemPressEnd(e); });
+          // Round 30 — mouse/touch fallbacks for the same handlers.
+          // Some drivers deliver a drag as plain mouse/touch events;
+          // the handlers are idempotent, so firing twice (pointer +
+          // mouse, or pointer + touch) is harmless.
+          window.addEventListener("mousemove", function (e) { raceItemAimMove(e); });
+          window.addEventListener("mouseup", function (e) { raceItemPressEnd(e); });
+          window.addEventListener("touchmove", function (e) { raceItemAimMove(e); }, { passive: true });
+          window.addEventListener("touchend", function (e) { raceItemPressEnd(e); });
           window.addEventListener("pointercancel", function () { raceItemAimCancel(); });
           // Round 11 (phantom aim arc): a pointerup outside the
           // window never fires, so the aim sticks and the arc draws
@@ -16378,7 +16809,7 @@
           '<p class="rps-kicker">🏁 Chaos in the Alley</p>' +
           '<h2 class="rps-title">' + RACE_MODES[mode].label + " — " + onEsc(map.name) + (raceState.map === "moon" ? " 🌙" : "") + "</h2>" +
           '<p class="rps-note race-count-note">2000m · ' + (raceRoom ? raceRacersCount() : 0) + " of " + (raceRoom ? (raceRoom.maxRacers || 4) : 4) + " racers · first across wins" + (raceState.map === "moon" ? " · 🌙 Low Gravity " + ((raceRoom && typeof raceRoom.lowGrav !== "undefined" ? raceRoom.lowGrav : raceState.lowGrav) ? "ON" : "OFF") : "") + "</p>";
-        if (raceState.role === "host") {
+        if (raceIsHost()) {
           h +=
             '<div class="on-room-code">' + raceState.code + "</div>" +
             '<p class="rps-note race-code-note">Send this code to your friends — they tap Chaos in the Alley, then Join Race, and type it in.</p>' +
@@ -16397,7 +16828,7 @@
         // button ~25-50px down, so a rapid second tap at the same
         // spot landed on the new bot's row instead of the button and
         // vanished. Same column, same button, it just no longer moves.
-        if (raceState.role === "host") {
+        if (raceIsHost()) {
           h += '<button type="button" class="ghost-btn race-add-bot" data-race-add-bot="1">🤖 + Add Bot</button>';
         }
         h += '<div class="race-lobby-list">';
@@ -16412,7 +16843,7 @@
             '<span class="race-lobby-main"><span class="race-lobby-name">' + onEsc(raceSeatName(s)) + (isMe ? " (you)" : "") + (seat.bot ? " 🤖" : "") + "</span>" +
             '<span class="race-lobby-sub">' + (w ? w.name : "No wrestler yet") + (seat.ability ? " · " + RACE_ABILITIES[seat.ability].label : " · No ability yet") + (seat.team ? (seat.team === "red" ? " · 🔴 Red" : " · 🔵 Blue") : "") + "</span></span>" +
             '<span class="race-ready">' + (seat.ready ? "✓ Ready" : "…not ready") + "</span>" +
-            (seat.bot && raceState.role === "host" ? '<button type="button" class="on-invite-btn on-friend-x" data-race-remove-bot="' + s + '" aria-label="Remove bot">✕</button>' : "") +
+            (seat.bot && raceIsHost() ? '<button type="button" class="on-invite-btn on-friend-x" data-race-remove-bot="' + s + '" aria-label="Remove bot">✕</button>' : "") +
             "</div>";
         });
         h += "</div>";
@@ -16449,8 +16880,8 @@
         // in the bar too, so it never adds height above it.
         h += '<div class="race-action-bar">';
         h += '<p class="rps-note">Reactions — no chat, no voice, just vibes:</p>' + raceEmojiPickerHtml();
-        if (raceState.role === "host" && !canStart.ok) h += '<span class="on-err">' + canStart.why + "</span>";
-        if (raceState.role === "host") {
+        if (raceIsHost() && !canStart.ok) h += '<span class="on-err">' + canStart.why + "</span>";
+        if (raceIsHost()) {
           h += '<button type="button" class="big-btn" data-race-start="1"' + (canStart.ok ? "" : " disabled") + '>🏁 Start Race</button>';
         } else {
           h += '<p class="on-wait">⏳ Waiting for the host to start…</p>';
@@ -16600,7 +17031,7 @@
         // instead of stacking past the bottom of the screen.
         h += '<div class="race-action-bar">' +
           '<p class="rps-note">Reactions — no chat, no voice, just vibes:</p>' + raceEmojiPickerHtml();
-        if (raceState.role === "host") h += '<button type="button" class="big-btn" data-race-again="1">↻ Race Again</button>';
+        if (raceIsHost()) h += '<button type="button" class="big-btn" data-race-again="1">↻ Race Again</button>';
         h += '<button type="button" class="ghost-btn" data-race-menu="1">← Menu</button>';
         h += "</div>";
         h += "</div>";
