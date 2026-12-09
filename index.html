@@ -2944,6 +2944,13 @@
         if (dead || player.fallT > 0 || (player.slideT > 0 && player.onGround) || tauntTime > 0) {
           return tintFrame(frames[0], tintRgb, equippedCoatId + ":0");
         }
+        // Round 26: grounded half-squat anticipation — the dip shows
+        // while the feet are still on the mat, before the rise starts.
+        if (player.onGround && jumpAnticipT > 0) {
+          var dip0 = jumpDipFor();
+          if (jumpDipReady(dip0)) return tintFrame(dip0, tintRgb, equippedCoatId + ":dip");
+          return tintFrame(frames[1], tintRgb, equippedCoatId + ":1");
+        }
         if (!player.onGround) {
           if (player.flipT > 0) return tintFrame(frames[1], tintRgb, equippedCoatId + ":1");
           if (dipT > 0 || player.vy < -200) {
@@ -3347,6 +3354,8 @@
         downHoldId = null;
         downHoldSince = 0;
         dipT = 0;
+        jumpAnticipT = 0; // Round 26
+        jumpDoubleTap = false; // Round 26
         downKeySince = 0;
         flyTime = 0;
         airObstacles = [];
@@ -3692,6 +3701,9 @@
       var jumpQueued = false;
       var fastFallQueued = false;
       var dipT = 0; // Round 24: jump-takeoff dip hold (s) — the half-squat read
+      var JUMP_ANTICIP = 0.10; // Round 26: grounded half-squat anticipation (s) before takeoff — the dip is a distinct grounded phase, not a mid-air squash
+      var jumpAnticipT = 0; // Round 26: counts down the grounded anticipation; the rise starts only when it hits 0
+      var jumpDoubleTap = false; // Round 26: a second jump press during anticipation queues the double jump after takeoff
       function queueJump() { jumpQueued = true; }
       function queueFastFall() { fastFallQueued = true; }
 
@@ -3950,6 +3962,8 @@
       function sdBeat(delay, fn) { sdIntroTimers.push(setTimeout(fn, delay)); }
       function startShowdown(foe) {
         foe.state = "showdown";
+        jumpAnticipT = 0; // Round 26: no stale jump firing after the showdown ends
+        jumpDoubleTap = false; // Round 26
         clearShowdownIntro();
         showdown = { foe: foe, pWins: 0, fWins: 0, phase: "intro", pPick: null, fPick: null, revealT: 0, note: "", lastResult: null, decided: false, won: false, chantT: 0, chantStep: -1, taunted: false, isGrudge: isGrudgeFoe(foe) };
         var w = wrestlerById(foe.wrestler);
@@ -4835,6 +4849,8 @@
         if (fastFallQueued) {
           fastFallQueued = false;
           player.jumpBuf = 0;
+          jumpAnticipT = 0; // Round 26: slide/slam cancels a pending jump
+          jumpDoubleTap = false; // Round 26
           if (player.fallT > 0) {
             // Flat on his face: no slide, no slam until he gets up
           } else if (wallRunTime > 0) {
@@ -4875,14 +4891,34 @@
         else if (player.coyote > 0) player.coyote -= dt;
         if (flyTime <= 0 && player.jumpBuf > 0) {
           if (player.coyote > 0) {
-            player.vy = -JUMP_VEL;
-            dipT = 0.20; // Round 25: longer half-squat dip hold so takeoff reads (deeper 0.70 dip art)
-            player.onGround = false;
-            player.coyote = 0;
-            player.jumpBuf = 0;
-            player.jumps = 1;
-            player.slideT = 0;
-            addFinisher(5);
+            if (jumpAnticipT > 0) {
+              // Second press during the grounded anticipation: queue
+              // the double jump so a fast double-tap still gives the
+              // high jump once the rise starts.
+              jumpDoubleTap = true;
+              player.jumpBuf = 0;
+            } else if (player.onGround) {
+              // Round 26: the half squat is a distinct GROUNDED phase —
+              // the runner crouches on the mat (dip art + dust + lean)
+              // for JUMP_ANTICIP before the rise starts, instead of the
+              // dip showing only while already airborne.
+              jumpAnticipT = JUMP_ANTICIP;
+              dipT = 0.20; // Round 25: longer half-squat dip hold (deeper 0.70 dip art)
+              player.jumpBuf = 0;
+              player.slideT = 0;
+              burst(player.x + player.w / 2, player.y + player.h, "#d8cfc0", 10);
+            } else {
+              // Coyote jump off a ledge: fire immediately, no
+              // anticipation — the runner is already airborne.
+              player.vy = -JUMP_VEL;
+              dipT = 0.20;
+              player.onGround = false;
+              player.coyote = 0;
+              player.jumpBuf = 0;
+              player.jumps = 1;
+              player.slideT = 0;
+              addFinisher(5);
+            }
           } else if (player.jumps === 1) {
             player.vy = -DOUBLE_JUMP_VEL;
             player.jumpBuf = 0;
@@ -4893,6 +4929,27 @@
           }
         }
         if (player.flipT > 0) player.flipT -= dt;
+        // Round 26: grounded anticipation countdown — the rise starts
+        // only when the crouch finishes, so the dip is a grounded
+        // phase before takeoff. A hit (fallT) or jetpack pickup during
+        // the crouch cancels the pending jump.
+        if (jumpAnticipT > 0) {
+          jumpAnticipT -= dt;
+          if (jumpAnticipT <= 0) {
+            jumpAnticipT = 0;
+            if (player.fallT > 0 || flyTime > 0) {
+              jumpDoubleTap = false;
+            } else {
+              player.vy = -JUMP_VEL;
+              player.onGround = false;
+              player.coyote = 0;
+              player.jumps = 1;
+              addFinisher(5);
+              burst(player.x + player.w / 2, player.y + player.h, "#d8cfc0", 6);
+              if (jumpDoubleTap) { player.jumpBuf = 0.12; jumpDoubleTap = false; }
+            }
+          }
+        }
 
         // Remember whether the surface under him is a rooftop: a fall
         // that ends back on the street costs a little health (unless
@@ -7400,7 +7457,7 @@
         // Player: the equipped runner's exact sprite — Luis (recolored to the
         // equipped coat) or the equipped wrestler's own art. Run-bob + forward
         // lean, backflips on the double jump, tumbles on death
-        var pbob = player.onGround && !dead ? Math.abs(Math.sin(elapsed * (9 + speed / 60))) * 3 : 0;
+        var pbob = player.onGround && !dead && jumpAnticipT <= 0 ? Math.abs(Math.sin(elapsed * (9 + speed / 60))) * 3 : 0;
         var runnerImg = runFrameImage();
         var drawH = 118;
         // Sliding: he drops low and stretches out along the mat
@@ -7428,6 +7485,9 @@
         else if (wallRunTime > 0) ctx.rotate(-0.35);
         else if (tauntTime > 0) ctx.rotate(-0.14);
         else if (climbState === "climb") ctx.rotate(-0.12);
+        // Round 26: half-squat dip leans forward into the jump — the
+        // crouch reads as coiling for takeoff, not a sit.
+        else if (jumpAnticipT > 0 || (!player.onGround && (dipT > 0 || player.vy < -200))) ctx.rotate(0.15);
         else if (!player.onGround) ctx.rotate(player.vy < 0 ? -0.05 : 0.06);
         else ctx.rotate(0.03);
         ctx.translate(-(player.x + player.w / 2), -(dy + drawH / 2));
