@@ -1615,7 +1615,6 @@
         <button id="btn-endless" class="mode-btn mode-endless" type="button"><span class="mode-main">🏃 Endless Run</span><span class="mode-sub" id="endless-sub">🔒 Beat Level 1 to unlock</span></button>
         <button id="btn-gauntlet" class="mode-btn mode-gauntlet" type="button"><span class="mode-main">⚔️ Gauntlet Mode</span><span class="mode-sub" id="gauntlet-sub">Showdowns only — how many can you beat?</span></button>
         <button id="btn-rps2p" class="mode-btn mode-rps" type="button"><span class="mode-main">👥 2-Player RPS</span><span class="mode-sub">Two players, one phone — hidden picks, revealed at SHOOT!</span></button>
-        <button id="btn-rps-online" class="mode-btn mode-rps" type="button"><span class="mode-main">🌐 Play Online</span><span class="mode-sub">RPS vs a friend on another phone — share a room code!</span></button>
         <button id="btn-more" class="mode-btn mode-rps" type="button"><span class="mode-main">➕ MORE</span><span class="mode-sub">Online games, Chaos in the Alley &amp; Friends</span></button>
         <button id="btn-tagteam" class="mode-btn mode-tag" type="button"><span class="mode-main">👯 Tag Team</span><span class="mode-sub" id="tag-sub">🔒 Beat Level 5 to unlock</span></button>
         <button id="btn-rivals" class="mode-btn mode-rivals" type="button"><span class="mode-main">🔥 Rivals</span><span class="mode-sub" id="rivals-sub">Your grudge, records &amp; rematches</span></button>
@@ -2505,6 +2504,137 @@
             o.connect(lp); o.start(t); o.stop(t + 1.0);
           });
         } catch (e) { /* ignore */ }
+      }
+      /* ================= Race SFX (Round 31, Dlow Dec 9) =================
+         Synthesized Web Audio effects for the Chaos race — no audio
+         files, nothing added to the single-file deploy, no new buttons
+         or words on the run screen. Every effect goes through
+         ensureAudio (null when the sound toggle is off), so OFF means
+         silent, and every effect is wrapped so audio can never break
+         the game. Each effect is short and punchy, and a per-effect
+         throttle keeps rapid-fire events (bots jumping, multi-hits)
+         from stacking into noise. Timing: each hook sits at the exact
+         event — jump sound at takeoff, whoosh at the release, boom at
+         the impact burst, death sting at the death start, cheer at the
+         finish / taking 1st / a big hit landing. */
+      var raceSfxLast = {};
+      function raceSfxOk(key, ms) {
+        var now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        if (raceSfxLast[key] && now - raceSfxLast[key] < ms) return false;
+        raceSfxLast[key] = now;
+        return true;
+      }
+      // One oscillator swept in pitch with a gain envelope.
+      function raceSfxTone(type, f0, f1, dur, vol, delay) {
+        var ac = ensureAudio(); if (!ac) return;
+        try {
+          var t = ac.currentTime + (delay || 0);
+          var o = ac.createOscillator(); o.type = type;
+          o.frequency.setValueAtTime(Math.max(20, f0), t);
+          o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+          var g = ac.createGain();
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.connect(g); g.connect(masterGain);
+          o.start(t); o.stop(t + dur + 0.05);
+        } catch (e) { /* ignore */ }
+      }
+      // One noise burst through a swept filter.
+      function raceSfxNoise(dur, vol, filterType, f0, f1, q, delay) {
+        var ac = ensureAudio(); if (!ac) return;
+        try {
+          var t = ac.currentTime + (delay || 0);
+          var src = noiseSource();
+          var fl = ac.createBiquadFilter(); fl.type = filterType;
+          fl.frequency.setValueAtTime(Math.max(40, f0), t);
+          fl.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+          fl.Q.value = q || 1;
+          var g = ac.createGain();
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          src.connect(fl); fl.connect(g); g.connect(masterGain);
+          src.start(t); src.stop(t + dur + 0.05);
+        } catch (e) { /* ignore */ }
+      }
+      // Jump: quick rising chirp + soft whoosh — fires at takeoff.
+      function playRaceJump() {
+        if (!raceSfxOk("jump", 150)) return;
+        raceSfxTone("sine", 280, 720, 0.16, 0.20);
+        raceSfxNoise(0.18, 0.10, "bandpass", 600, 1800, 1.2);
+      }
+      // Slide: a swoosh/skid sweeping down — fires at slide start.
+      function playRaceSlide() {
+        if (!raceSfxOk("slide", 350)) return;
+        raceSfxNoise(0.35, 0.24, "bandpass", 1400, 350, 1.0);
+      }
+      // Throw: a whoosh as the item leaves the hand.
+      function playRaceWhoosh() {
+        if (!raceSfxOk("whoosh", 150)) return;
+        raceSfxNoise(0.25, 0.28, "bandpass", 400, 2600, 1.1);
+      }
+      // Explosion: low sine drop + noise blast. big = grenade/flame.
+      function playRaceBoom(big) {
+        if (!raceSfxOk("boom", 200)) return;
+        raceSfxTone("sine", 160, 38, big ? 0.65 : 0.45, big ? 0.55 : 0.40);
+        raceSfxNoise(big ? 0.55 : 0.40, big ? 0.38 : 0.28, "lowpass", 900, 150, 0.8);
+      }
+      // Smack: a mid thwack for a plain weapon hit.
+      function playRaceSmack() {
+        if (!raceSfxOk("smack", 150)) return;
+        raceSfxTone("square", 190, 90, 0.09, 0.22);
+        raceSfxNoise(0.06, 0.18, "highpass", 1200, 1200, 1);
+      }
+      // Splat: a banana / moon-rock pop.
+      function playRaceSplat() {
+        if (!raceSfxOk("splat", 150)) return;
+        raceSfxTone("sine", 300, 120, 0.10, 0.18);
+        raceSfxNoise(0.12, 0.22, "bandpass", 900, 500, 1.2);
+      }
+      // Grunt: a short effort grunt — throwing, or getting hit.
+      function playRaceGrunt() {
+        if (!raceSfxOk("grunt", 300)) return;
+        raceSfxTone("square", 115, 70, 0.12, 0.18);
+        raceSfxNoise(0.10, 0.08, "lowpass", 500, 300, 1);
+      }
+      // Death: a low thud + a descending sting + a crash tail.
+      function playRaceDeath() {
+        if (!raceSfxOk("death", 800)) return;
+        raceSfxTone("sine", 95, 42, 0.40, 0.45);
+        raceSfxTone("sawtooth", 220, 110, 0.85, 0.12, 0.05);
+        raceSfxTone("sawtooth", 233, 116, 0.85, 0.10, 0.05);
+        raceSfxNoise(0.70, 0.22, "lowpass", 1200, 200, 0.8, 0.05);
+      }
+      // Short cheer: a 1.2s crowd swell for taking 1st / a big hit.
+      function playRaceCheerShort() {
+        if (!raceSfxOk("cheer", 4000)) return;
+        var ac = ensureAudio(); if (!ac) return;
+        try {
+          var t = ac.currentTime;
+          var g = ac.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.32, t + 0.30);
+          g.gain.setValueAtTime(0.32, t + 0.70);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+          g.connect(masterGain);
+          [420, 950].forEach(function (freq, idx) {
+            var src = noiseSource();
+            var bp = ac.createBiquadFilter();
+            bp.type = "bandpass"; bp.frequency.value = freq; bp.Q.value = 0.7;
+            var lg = ac.createGain(); lg.gain.value = idx === 0 ? 0.6 : 0.4;
+            src.connect(bp); bp.connect(lg); lg.connect(g);
+            src.start(t); src.stop(t + 1.3);
+          });
+        } catch (e) { /* ignore */ }
+      }
+      // The hit SOUND, matched to the weapon — called from
+      // raceHitReact at the exact moment the visual burst is pushed.
+      function playRaceHitSound(weapon, effect) {
+        var w = weapon || "";
+        var e = effect || "";
+        if (e === "grenade" || e === "burn" || w === "grenade" || w === "flame" || w === "eruption") playRaceBoom(true);
+        else if (e === "banana" || e === "moonrock" || w === "banana" || w === "moonrock") playRaceSplat();
+        else playRaceSmack();
+        playRaceGrunt();
       }
       function playRunStartSounds() { playBell(3); playEntranceSting(); }
       var btnSound = document.getElementById("btn-sound");
@@ -7818,7 +7948,6 @@
         startRun();
       });
       document.getElementById("btn-rps2p").addEventListener("click", function () { openRps(); });
-      document.getElementById("btn-rps-online").addEventListener("click", function () { openOnlineRps(); });
       document.getElementById("btn-more").addEventListener("click", function () { openMore(); });
       // The title-screen face of the two run modes: lock state for
       // Endless, and each mode's saved best under its name. Refreshed
@@ -9608,7 +9737,7 @@
               '<p class="rps-kicker">🌐 Play Online</p>' +
               '<h2 class="rps-title">Your room code</h2>' +
               '<div class="on-room-code">' + onrps.code + "</div>" +
-              '<p class="rps-note">Send this code to your friend — they tap Play Online, then Join Room, and type it in.</p>' +
+              '<p class="rps-note">Send this code to your friend — they tap 🌐 Online RPS in MORE, then Join Room, and type it in.</p>' +
               '<div class="on-invite-row">' +
                 '<button type="button" class="on-invite-btn" data-on-invite="1">📤 Invite</button>' +
                 '<button type="button" class="on-invite-btn" data-on-copy-link="1">🔗 Copy link</button>' +
@@ -10745,6 +10874,7 @@
           // running, never slower than the live speed.
           sim.airSpeed = Math.max(sim.speedNow || 0, raceSpeedOf(sim, mapId, now));
           if (!sim.airSpeed) sim.airSpeed = RACE_BASE_SPEED;
+          if (sim === raceLocal) playRaceJump();
           return true;
         }
         if (!superJump && sim.jumps < 2) {
@@ -10754,15 +10884,17 @@
           if (sim.vy > 0) { sim.queuedDouble = true; return true; }
           sim.vy = RACE_DOUBLE_JUMP_VEL;
           sim.jumps = 2;
+          if (sim === raceLocal) playRaceJump();
           return true;
         }
-        if (superJump) { sim.vy = RACE_SUPER_JUMP_VEL; sim.jumps = 2; sim.queuedDouble = false; return true; }
+        if (superJump) { sim.vy = RACE_SUPER_JUMP_VEL; sim.jumps = 2; sim.queuedDouble = false; if (sim === raceLocal) playRaceJump(); return true; }
         return false;
       }
       function raceDoSlide(sim, mapId) {
         var now = raceNow();
         if (sim.y !== 0) return false;
         sim.sliding = true;
+        if (sim === raceLocal) playRaceSlide();
         sim.slideUntil = now + (raceMapById(mapId).twist === "ice" ? 1100 : 620);
         return true;
       }
@@ -10788,6 +10920,9 @@
         // or the 2s window expires.
         sim.lastWeaponHit = { weapon: weapon || null, effect: effect || null, at: now };
         if (typeof raceHitBursts !== "undefined") { raceHitBursts.push({ d: sim.dist, until: now + 600, weapon: weapon || null, effect: effect || null }); if (raceHitBursts.length > 12) raceHitBursts.shift(); }
+        // Round 31 — RACE SFX: the hit SOUNDS like it looks, at the
+        // exact moment the burst above renders.
+        playRaceHitSound(weapon, effect);
       }
       // Death is NEVER elimination — you respawn fast, Fun Run
       // style, a little behind where you died, and the race keeps
@@ -10795,6 +10930,9 @@
       // all the same: lose time and position, never your race.
       function raceStartRespawn(sim, track, cause, seat) {
         var now = raceNow();
+        // Round 31 — RACE SFX: the death sting + thud fire at the
+        // exact moment the death starts (tumble/blood/caption).
+        playRaceDeath();
         var deathDist = sim.dist;
         // Round 28 redesign — DEATH ANIMATION state: the 700ms
         // freeze now plays a tumbling, sinking death (drawn in
@@ -11084,6 +11222,8 @@
                 sim.hitFlashUntil = now + 1000;
                 sim.hitFlashIcon = (pj.effect === "grenade") ? "💥" : ((RACE_ITEMS[pj.weapon] && RACE_ITEMS[pj.weapon].icon) || "💥");
                 sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
+                // Round 31 — RACE SFX: YOUR grenade/flame just landed — short cheer at the exact moment of the hit.
+                if (pj.by === raceState.role && (pj.effect === "grenade" || pj.effect === "burn")) playRaceCheerShort();
                 // Round 12: a hit must cost real DISTANCE, not just
                 // time — a grenade from behind used to push the
                 // victim 3m FORWARD (towards the finish) via
@@ -11135,6 +11275,8 @@
             // victim — the host reads it off a bot sim, a human victim
             // sends it back as a hitmark event.
             sim.projHit = { weapon: pj.weapon, by: pj.by || null, effect: pj.effect || "", at: now };
+            // Round 31 — RACE SFX: YOUR grenade/flame just landed — short cheer at the exact moment of the hit.
+            if (pj.by === raceState.role && (pj.effect === "grenade" || pj.effect === "burn")) playRaceCheerShort();
             // Round 12: victim knocked BACK on a hit (see aimed
             // branch) — grenade -6m, other throws -3m; softer on
             // the human (-3m/-2m, round 12b).
@@ -12865,6 +13007,11 @@
           raceShowToast("🚀 Rocket Boost!");
           raceLocal.boostUntil = Math.max(raceLocal.boostUntil, raceNow() + 2500);
         }
+        // Round 31 — RACE SFX: the whoosh + grunt fire the moment
+        // the item leaves the hand (every branch above reaches here
+        // only when an item was actually used — the "No rival" early
+        // returns skip it).
+        playRaceWhoosh(); playRaceGrunt();
         renderRace();
       }
       // ---- Aim-and-throw (Dec 8, Dlow): hold the item button and
@@ -13029,6 +13176,8 @@
         var evData = { weapon: item, fromDist: fromD, speed: spd, effect: eff, dir: lockDir, aimed: true, landD: landD, arcH: arcH, flightMs: flMs };
         if (homing) { evData.target = lockTarget; evData.homing = true; }
         raceSendEvent("proj", evData);
+        // Round 31 — RACE SFX: whoosh + grunt at the release.
+        playRaceWhoosh(); playRaceGrunt();
         renderRace();
       }
       function raceUseAbility() {
@@ -13459,6 +13608,8 @@
         // places from the room's timestamps.
         if (raceLocal.dist >= RACE_DIST && !raceLocal.finished) {
           raceLocal.finished = true;
+          // Round 31 — RACE SFX: you finished — crowd cheer + bell at the exact moment.
+          playCheer(); playBell(3);
           raceLocal.finishTs = onServerTs();
           raceLocal.finishMs = Math.max(0, Math.round(raceNow() - (raceState.startedAt || raceNow())));
           if (raceRoomRef) {
@@ -13507,6 +13658,7 @@
               });
               raceShowToast("⬆️ YOU PASSED " + (passedSeat ? raceHitName(passedSeat).toUpperCase() : "A RIVAL") + "!");
               raceShake(8, 250);
+              if (myRank === 1) playRaceCheerShort();
             } else {
               var passerSeat = null;
               RACE_SEATS.forEach(function (s) {
