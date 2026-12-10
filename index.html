@@ -481,39 +481,6 @@
       .sd-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
       .sd-btns.locked .sd-btn { opacity: 0.45; pointer-events: none; }
       .sd-btns.gone { display: none; }
-      /* ---- Round 34 fix — showdown fits on a short landscape phone:
-         on a phone in landscape (844x390) the card was ~450px tall
-         in a 368px space, so the ROCK/PAPER/SCISSORS buttons and
-         TAUNT sat entirely below the fold — the player saw "Pick
-         your throw!" half-cut and no buttons until they scrolled
-         the card. This compacts the card (smaller stage, portraits,
-         buttons, tighter margins) so the whole pick phase fits
-         without scrolling. Desktop and portrait are untouched
-         (they have the height). ---- */
-      @media (max-height: 430px) and (orientation: landscape) {
-        .sd-card { padding: 0.4rem 0.8rem 0.6rem; }
-        .sd-banner { font-size: 1.1rem; margin-top: 0; }
-        .sd-stage { height: 128px; }
-        .sd-logo { height: 1.8rem; }
-        .sd-portrait { height: min(16dvh, 64px); }
-        .sd-name { font-size: 0.85rem; min-height: 2.4rem; margin-top: 0.1rem; }
-        .sd-vs { font-size: 2.2rem; }
-        .sd-pick { width: 2rem; height: 2rem; font-size: 1.1rem; }
-        .sd-stake { margin-top: 0.1rem; font-size: 0.8rem; }
-        .sd-score { margin-top: 0.25rem; font-size: 0.78rem; }
-        .sd-score b { font-size: 0.9rem; }
-        .sd-throws { margin-top: 0.2rem; font-size: 0.9rem; min-height: 1.2em; }
-        .sd-result { margin-top: 0.1rem; font-size: 0.92rem; min-height: 1.2em; }
-        .sd-result.big { font-size: 1.4rem; margin-top: 0.2rem; }
-        .sd-btns { margin-top: 0.35rem; gap: 0.4rem; }
-        .sd-btn { min-height: 3.2rem; font-size: 1.4rem; }
-        .sd-btn .sd-label { font-size: 0.58rem; }
-        .sd-btn .sd-key { display: none; }
-        .sd-taunt, .sd-finisher { min-height: 2.2rem; margin-top: 0.35rem; padding: 0.3rem 0.6rem; font-size: 0.85rem; }
-        .sd-next { min-height: 2.8rem; margin-top: 0.4rem; font-size: 1.1rem; padding: 0.4rem 0.8rem; }
-        .sd-chant { font-size: clamp(1.6rem, 8vw, 2.2rem); }
-        .sd-chant.shoot { font-size: clamp(2rem, 10vw, 2.8rem); }
-      }
       /* ---- Round result: BIG and parked on screen. After a throw the
          result line swells up, color-coded by who took the round, and it
          stays put — nothing advances until the NEXT ROUND tap. ---- */
@@ -1224,6 +1191,41 @@
         .sd-outcome-title { font-size: clamp(2rem, 9vw, 3rem); }
         .sd-outcome-sub { font-size: 0.9rem; }
         .sd-outcome-btn { margin-top: 0.6rem; min-height: 2.9rem; }
+      }
+      /* ---- Round 34 fix v2 — showdown fits on a short landscape phone:
+         v1 put this block too early in the file and it LOST the cascade
+         to the @media (max-height: 520px) block above (.sd-stage 218px)
+         and to later base rules (.sd-taunt, .sd-next, .sd-chant). It
+         MUST live here, after all of those, to win. On a phone in
+         landscape (844x390) the card was ~450px tall in a 368px space,
+         so the ROCK/PAPER/SCISSORS buttons and TAUNT sat entirely below
+         the fold. This compacts the card (smaller stage, portraits,
+         buttons, tighter margins) so the whole pick phase — and the
+         reveal/NEXT ROUND — fits without scrolling. Desktop and
+         portrait are untouched (they have the height). ---- */
+      @media (max-height: 430px) and (orientation: landscape) {
+        .sd-card { padding: 0.4rem 0.8rem 0.5rem; }
+        .sd-banner { font-size: 1rem; margin-top: 0; }
+        .sd-stage { height: 120px; }
+        .sd-logo { height: 1.8rem; }
+        .sd-portrait { height: min(16dvh, 64px); }
+        .sd-name { font-size: 0.85rem; min-height: 2.4rem; margin-top: 0.1rem; }
+        .sd-vs { font-size: 2.2rem; }
+        .sd-pick { width: 2rem; height: 2rem; font-size: 1.1rem; }
+        .sd-stake { margin-top: 0.1rem; font-size: 0.8rem; }
+        .sd-score { margin-top: 0.15rem; font-size: 0.78rem; }
+        .sd-score b { font-size: 0.9rem; }
+        .sd-throws { margin-top: 0.15rem; font-size: 0.9rem; min-height: 1.2em; }
+        .sd-result { margin-top: 0.1rem; font-size: 0.92rem; min-height: 1.2em; }
+        .sd-result.big { font-size: 1.4rem; margin-top: 0.2rem; }
+        .sd-btns { margin-top: 0.35rem; gap: 0.4rem; }
+        .sd-btn { min-height: 3rem; font-size: 1.4rem; }
+        .sd-btn .sd-label { font-size: 0.58rem; }
+        .sd-btn .sd-key { display: none; }
+        .sd-taunt, .sd-finisher { min-height: 2.2rem; margin-top: 0.35rem; padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+        .sd-next { min-height: 2.8rem; margin-top: 0.4rem; font-size: 1.1rem; padding: 0.4rem 0.8rem; }
+        .sd-chant { font-size: clamp(1.6rem, 8vw, 2.2rem); }
+        .sd-chant.shoot { font-size: clamp(2rem, 10vw, 2.8rem); }
       }
       /* Very short portrait phones: shrink the hero so more fits before scrolling */
       @media (max-height: 700px) and (orientation: portrait) {
