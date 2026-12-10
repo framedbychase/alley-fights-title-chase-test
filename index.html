@@ -481,6 +481,39 @@
       .sd-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
       .sd-btns.locked .sd-btn { opacity: 0.45; pointer-events: none; }
       .sd-btns.gone { display: none; }
+      /* ---- Round 34 fix — showdown fits on a short landscape phone:
+         on a phone in landscape (844x390) the card was ~450px tall
+         in a 368px space, so the ROCK/PAPER/SCISSORS buttons and
+         TAUNT sat entirely below the fold — the player saw "Pick
+         your throw!" half-cut and no buttons until they scrolled
+         the card. This compacts the card (smaller stage, portraits,
+         buttons, tighter margins) so the whole pick phase fits
+         without scrolling. Desktop and portrait are untouched
+         (they have the height). ---- */
+      @media (max-height: 430px) and (orientation: landscape) {
+        .sd-card { padding: 0.4rem 0.8rem 0.6rem; }
+        .sd-banner { font-size: 1.1rem; margin-top: 0; }
+        .sd-stage { height: 128px; }
+        .sd-logo { height: 1.8rem; }
+        .sd-portrait { height: min(16dvh, 64px); }
+        .sd-name { font-size: 0.85rem; min-height: 2.4rem; margin-top: 0.1rem; }
+        .sd-vs { font-size: 2.2rem; }
+        .sd-pick { width: 2rem; height: 2rem; font-size: 1.1rem; }
+        .sd-stake { margin-top: 0.1rem; font-size: 0.8rem; }
+        .sd-score { margin-top: 0.25rem; font-size: 0.78rem; }
+        .sd-score b { font-size: 0.9rem; }
+        .sd-throws { margin-top: 0.2rem; font-size: 0.9rem; min-height: 1.2em; }
+        .sd-result { margin-top: 0.1rem; font-size: 0.92rem; min-height: 1.2em; }
+        .sd-result.big { font-size: 1.4rem; margin-top: 0.2rem; }
+        .sd-btns { margin-top: 0.35rem; gap: 0.4rem; }
+        .sd-btn { min-height: 3.2rem; font-size: 1.4rem; }
+        .sd-btn .sd-label { font-size: 0.58rem; }
+        .sd-btn .sd-key { display: none; }
+        .sd-taunt, .sd-finisher { min-height: 2.2rem; margin-top: 0.35rem; padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+        .sd-next { min-height: 2.8rem; margin-top: 0.4rem; font-size: 1.1rem; padding: 0.4rem 0.8rem; }
+        .sd-chant { font-size: clamp(1.6rem, 8vw, 2.2rem); }
+        .sd-chant.shoot { font-size: clamp(2rem, 10vw, 2.8rem); }
+      }
       /* ---- Round result: BIG and parked on screen. After a throw the
          result line swells up, color-coded by who took the round, and it
          stays put — nothing advances until the NEXT ROUND tap. ---- */
@@ -10270,13 +10303,15 @@
       var RACE_START_BOOST_MS = 3000;
       var RACE_DIST_WRITE_MS = 500;
       var RACE_ABILITY_CD_MS = 8000;
+      var RACE_RESPAWN_MS = 3000;   // Round 34 — respawn wait: a 3-2-1 countdown, not instant (Dlow: the old instant respawn put the victim right back on top of the killer, so a kill gained nothing). Not too long either — it's a race.
+      var RACE_RESPAWN_BACK = 20;   // Round 34 — respawn this far behind the death spot (unchanged from Round 12: enough run-up to see the GAP! warning). The 3s WAIT is what separates the victim from the killer, not the distance.
       var RACE_FINISH_WINDOW_MS = 45000; // 45s after the first finisher (was 90s: finished racers sat at the line up to 90s waiting on stragglers). The window still exists so stragglers finish instead of DNFing, and anyone within 250m of the line still gets extensions below — the wait-for-all is unchanged, only the idle cap is shorter.
       var RACE_EMOJI_MS = 4000;
       var RACE_COUNTDOWN_MS = 3000;
       var RACE_GRACE_MS = 15000;     // in-race elimination grace (a race must still end)
       var RACE_LOBBY_GRACE_MS = 45000; // lobby seat grace: an app-switch to send a code must not lose the seat
       var RACE_GRAVITY_RISE = 1900, RACE_GRAVITY_FALL = 2600;
-      var RACE_JUMP_VEL = 600, RACE_DOUBLE_JUMP_VEL = 580, RACE_SUPER_JUMP_VEL = 1150;
+      var RACE_JUMP_VEL = 600, RACE_DOUBLE_JUMP_VEL = 580, RACE_SUPER_JUMP_VEL = 700, RACE_SUPER_JUMP_BOOST = 10; // Round 34 — Super Jump is a FORWARD LEAP now: low arc (700, barely above a normal jump) + 10 m/s added to the locked air speed, so the leap GAINS distance and the lead instead of airtime (Dlow: the old 1150 vertical jump took so long to come back down that you LOST ground).
       var RACE_FENCE_H = 40;          // fence height: one normal jump (~122px apex) clears it with room to spare
       var RACE_SEATS = ["host", "p2", "p3", "p4"];
       var RACE_MODES = {
@@ -10335,7 +10370,7 @@
       // The 4 special abilities. Pick ONE before the race; it reloads
       // after every use, so it can be hit over and over.
       var RACE_ABILITIES = {
-        superjump: { label: "Super Jump", icon: "🦘", sub: "A huge leap — clears gaps, weapons, and fences" },
+        superjump: { label: "Super Jump", icon: "🦘", sub: "A forward leap — gains ground, clears gaps and fences" },
         dash: { label: "Turbo Dash", icon: "💨", sub: "A burst of speed for 3 seconds" },
         shock: { label: "Shockwave", icon: "💥", sub: "Slows every racer near you" },
         cage: { label: "Steel Caged", icon: "⛓️", sub: "A short fence drops behind you — rivals must hop it or trip" }
@@ -11597,6 +11632,13 @@ function playRaceBatCrack() {
           // running, never slower than the live speed.
           sim.airSpeed = Math.max(sim.speedNow || 0, raceSpeedOf(sim, mapId, now));
           if (!sim.airSpeed) sim.airSpeed = RACE_BASE_SPEED;
+          // Round 34 — the Super Jump is a FORWARD LEAP: the leap
+          // ADDS forward speed to the locked air speed, so it GAINS
+          // distance and the lead instead of airtime (the old huge
+          // vertical jump took so long to come back down that you
+          // LOST ground). The low arc (RACE_SUPER_JUMP_VEL) still
+          // clears fences and gaps — it just gets you there fast.
+          if (superJump) sim.airSpeed += RACE_SUPER_JUMP_BOOST;
           if (sim === raceLocal) playRaceJump();
           return true;
         }
@@ -11610,7 +11652,7 @@ function playRaceBatCrack() {
           if (sim === raceLocal) playRaceJump();
           return true;
         }
-        if (superJump) { sim.vy = RACE_SUPER_JUMP_VEL; sim.jumps = 2; sim.queuedDouble = false; if (sim === raceLocal) playRaceJump(); return true; }
+        if (superJump) { sim.vy = RACE_SUPER_JUMP_VEL; sim.jumps = 2; sim.queuedDouble = false; sim.airSpeed = (sim.airSpeed || RACE_BASE_SPEED) + RACE_SUPER_JUMP_BOOST; if (sim === raceLocal) playRaceJump(); return true; } // Round 34 — mid-air leap gets the same forward boost
         return false;
       }
       function raceDoSlide(sim, mapId) {
@@ -11658,11 +11700,13 @@ function playRaceBatCrack() {
         // exact moment the death starts (tumble/blood/caption).
         playRaceDeath();
         var deathDist = sim.dist;
-        // Round 28 redesign — DEATH ANIMATION state: the 700ms
-        // freeze now plays a tumbling, sinking death (drawn in
-        // raceDraw from deathAnim) plus a cartoon burst at the spot
-        // (raceDeathBursts) and a caption NAMING the victim, for
-        // every death — not just the local racer's.
+        // Round 28 redesign — DEATH ANIMATION state: the freeze
+        // plays a tumbling, sinking death (drawn in raceDraw from
+        // deathAnim — the tumble runs the first 700ms, then the
+        // 3-2-1 countdown shows at the spot, Round 34) plus a
+        // cartoon burst at the spot (raceDeathBursts) and a caption
+        // NAMING the victim, for every death — not just the local
+        // racer's.
         sim.deathAnim = { cause: cause || "fall", deathDist: deathDist, startedAt: now };
         if (typeof raceDeathBursts !== "undefined") raceDeathBursts.push({ d: deathDist, until: now + 700, cause: cause || "fall" });
         // Round 30 — LINGERING BLOOD (Dlow Dec 9: "get deaths working"): the 700ms burst fades too fast to read at race speed, so the death also leaves a pool on the track for 8s. Same spot, same cause; the draw below decides blood vs lava scorch from the map.
@@ -11676,10 +11720,16 @@ function playRaceBatCrack() {
         // Round 12 brings it back anyway because the live tester
         // loses ~200m a race to mistakes and the 30m respawn was
         // eating every gain the assist made — the S13f 10s bar is
-        // re-verified with the new numbers, and the freeze is
-        // shorter too (700ms), so a fall still costs real time and
-        // position, just not the whole race.
-        var rd = Math.max(0, deathDist - 20);
+        // re-verified with the new numbers.
+        // Round 34 — the freeze is LONGER now (3s, the 3-2-1
+        // countdown): Dlow killed someone and they respawned in
+        // the same spot as him, so the kill gained nothing. The
+        // 20m respawn is UNCHANGED — the 3s wait is what
+        // separates the victim from the killer (at race speed the
+        // killer runs ~60m during the wait), so the killer keeps
+        // their lead. The respawn is always BEHIND the death
+        // spot, never on top of the killer or the player.
+        var rd = Math.max(0, deathDist - RACE_RESPAWN_BACK);
         // Land on safe ground: never respawn inside a gap.
         for (var i = 0; i < track.gaps.length; i++) {
           if (rd >= track.gaps[i].a - 2 && rd <= track.gaps[i].b) rd = Math.max(0, track.gaps[i].a - 2);
@@ -11697,7 +11747,7 @@ function playRaceBatCrack() {
         // die again on the spot. A big pushback (100m) so one catch
         // does not spiral into five.
         if (cause === "boulder") sim.boulderPushback = (sim.boulderPushback || 0) + 100;
-        sim.respawnUntil = now + 700;
+        sim.respawnUntil = now + RACE_RESPAWN_MS;
         sim.respawnDist = rd;
         sim.respawning = true;
         // The fall has to read: a 1s freeze + the feed caption
@@ -11714,7 +11764,7 @@ function playRaceBatCrack() {
           _hitKill = (_hk ? _hk.label : (sim.lastWeaponHit.weapon || "HIT")).toUpperCase();
           sim.lastWeaponHit = null;
         }
-        raceShowToast((cause === "boulder") ? "💥 THE BOULDER GOT YOU!" : (_hitKill ? "💥 " + _hitKill + " GOT YOU! Respawning 20m back…" : "💥 YOU FELL! Respawning 20m back…"), false, 4000); // Round 30 — death caption readable longer
+        raceShowToast((cause === "boulder") ? "💥 THE BOULDER GOT YOU!" : (_hitKill ? "💥 " + _hitKill + " GOT YOU! Back in 3… 2… 1…" : "💥 YOU FELL! Back in 3… 2… 1…"), false, 4000); // Round 30 — death caption readable longer; Round 34 — the respawn is a 3-2-1 countdown, 20m back
         } else if (seat) {
           // Every death names its victim, bots included — the same
           // path the hit toasts use (raceHitToast -> raceShowToast),
@@ -11751,8 +11801,9 @@ function playRaceBatCrack() {
       function raceStepRacer(sim, track, mapId, dtMs, input, seat) {
         var now = raceNow();
         if (sim.eliminated || sim.finished) return "";
-        // Respawning: frozen for 1s after a death, then back on the
-        // track behind where you died. The race never stops for you.
+        // Respawning: frozen for RACE_RESPAWN_MS (3s, the 3-2-1
+        // countdown) after a death, then back on the track behind
+        // where you died. The race never stops for you.
         if (sim.respawning) {
           if (now >= sim.respawnUntil) {
             sim.respawning = false;
@@ -17726,14 +17777,18 @@ function playRaceBatCrack() {
           // gruesome, never realistic gore — the burst below sells
           // the impact.
           if (sim && sim.respawning) {
-            var dp = 1 - (sim.respawnUntil - raceNow()) / 700;
+            // Round 34 — the tumble plays over the FIRST 700ms of
+            // the 3s respawn wait (from deathAnim.startedAt), then
+            // the racer is gone and the 3-2-1 countdown shows at
+            // the spot (drawn below, next to the 💥).
+            var dp = (raceNow() - ((sim.deathAnim && sim.deathAnim.startedAt) || raceNow())) / 700;
             if (dp < 0) dp = 0; if (dp > 1) dp = 1;
             if (img && img.complete && img.naturalWidth) {
               var dsc = rh / (img.naturalHeight || rh);
               var drw = (img.naturalWidth || rw) * dsc;
               var dsW = drw * rs, dsH = rh * rs;
               g.save();
-              g.globalAlpha = 1 - dp * 0.7;
+              g.globalAlpha = 1 - dp; // Round 34 — the racer fades out completely as they tumble and sink, so the spot is empty for the countdown
               g.translate(x, fY - dsH / 2 + dp * 34 * rs);
               g.rotate(dp * Math.PI * 2);
               g.drawImage(img, -dsW / 2, -dsH / 2, dsW, dsH);
@@ -17837,6 +17892,32 @@ function playRaceBatCrack() {
           // ("💥 HIT! Tommy stuck!"). The stumble 💫 stays (an icon,
           // not a caption).
           if (sim && sim.respawning) { g.font = "18px sans-serif"; g.fillText("💥", x, fY - 94 * rs); }
+          // Round 34 — the 3-2-1 respawn countdown, at the death spot: a big number counts down the wait, so you (and everyone watching) know exactly when the racer comes back. Above the nameplate so it never covers a name; white with a dark outline so it reads on any map.
+          if (sim && sim.respawning) {
+            var _rem34 = sim.respawnUntil - raceNow();
+            if (_rem34 > 0) {
+              var _n34 = Math.ceil(_rem34 / 1000);
+              // Round 34 fix — slot overlapping countdowns: if two
+              // racers died at (nearly) the same spot, their numbers
+              // would print on top of each other ("3" over "2").
+              // Stack them vertically by seat order so every number
+              // stays readable.
+              var _slot34 = 0;
+              var _myDeath34 = (sim.deathAnim && sim.deathAnim.deathDist) || 0;
+              for (var _si34 = 0; _si34 < RACE_SEATS.length; _si34++) {
+                var _s34 = RACE_SEATS[_si34];
+                if (_s34 === s) break;
+                var _sim34 = (_s34 === raceState.role) ? raceLocal : raceBots[_s34];
+                if (_sim34 && _sim34.respawning && _sim34.deathAnim && Math.abs((_sim34.deathAnim.deathDist || 0) - _myDeath34) <= 12) _slot34++;
+              }
+              var _cy34 = fY - 134 * rs - _slot34 * 36 * rs;
+              g.font = "bold " + Math.max(20, Math.round(30 * rs)) + "px sans-serif"; g.textAlign = "center";
+              g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,0.8)";
+              g.strokeText(String(_n34), x, _cy34);
+              g.fillStyle = "#fff";
+              g.fillText(String(_n34), x, _cy34);
+            }
+          }
           // Hit flash: the icon of the thing that just hit you
           // (🔥 flame, 💥 grenade, ⚡ shock, the projectile's
           // icon) shows big over you for a second — you SEE what
