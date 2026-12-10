@@ -1445,9 +1445,9 @@
       #race-screen.race-menus.race-land .race-code-note { display: none; }
       #race-screen.race-menus.race-land .on-room-code { font-size: 1.4rem; letter-spacing: 0.25em; margin: 0; }
       #race-screen.race-menus.race-land .on-invite-row { margin: 0; gap: 6px; }
-      #race-screen.race-menus.race-land .on-invite-btn { padding: 0.4rem 0.7rem; font-size: 0.85rem; min-height: 0; }
-      #race-screen.race-menus.race-land .race-lobby-list { margin: 0; gap: 3px; min-height: 193px; /* Round 29: reserve the full 4-row roster (host + 3 bots, 46px/row + 3px gaps) so the column height never changes when bots are added and the + Add Bot button above it stays put for rapid clicks. */ }
-      #race-screen.race-menus.race-land .race-lobby-row { min-height: 36px; padding: 3px 8px; }
+      #race-screen.race-menus.race-land .on-invite-btn { padding: 0.3rem 0.7rem; font-size: 0.85rem; min-height: 0; } /* Round 33 fix — invite row ~5px shorter; part of the lobby top-clip fix (see F12a). */
+      #race-screen.race-menus.race-land .race-lobby-list { margin: 0; gap: 3px; min-height: 177px; /* Round 33 fix — reserve the full 4-row roster at the new 42px rows (4x42 + 3x3 gaps = 177px); the old 193px reserve was for 46px rows. Round 29 intent kept: the column height never changes when bots are added. */ }
+      #race-screen.race-menus.race-land .race-lobby-row { min-height: 36px; padding: 1px 8px; } /* Round 33 fix — rows 46px -> 42px: the 4-row roster + title + code + invite + Add Bot ran 18px past the 320px land and the title clipped 3px off the top at 844x390. */
       #race-screen.race-menus.race-land .race-lobby-img { width: 28px; height: 36px; }
       #race-screen.race-menus.race-land .race-lobby-noimg { width: 28px; font-size: 1.1rem; }
       #race-screen.race-menus.race-land .race-add-bot { align-self: flex-start; min-height: 2rem; padding: 0.3rem 0.9rem; font-size: 0.88rem; }
@@ -10242,6 +10242,8 @@
       var raceDeathBursts = []; // Round 28 redesign — death bursts: {d, until, cause} — cartoon-gruesome impact at a death spot
       var raceHitBursts = []; // Round 30 — hit bursts: {d, until, weapon, effect} — the visible explosion/smack at a weapon contact point
       var raceBloodPools = []; // Round 30 — lingering blood pools: {d, until, cause} — a death leaves its mark on the track for 8s
+      var raceFinishConfetti = []; // Round 33 — finish-gate confetti: {d, h, vx, vy, col, sz, spin, until} — seeded once per finisher, drawn in raceDraw
+      var raceConfettiSeeded = {}; // Round 33 — seats whose finish burst was already seeded (draw-side, so host and guest both see it)
       // Round 20 — which boxes are still on the track for this racer:
       // every box with index < nextBox was already collected (or run
       // past) by them, so it must NOT draw — no ghost boxes.
@@ -12997,7 +12999,7 @@ function playRaceBatCrack() {
         RACE_SEATS.forEach(function (s) { if (raceRoom[s]) u[s + "/dist"] = 0; });
         u["events"] = {};
         raceLocal = null; raceBots = {};
-        raceWorldProjs = []; raceWorldRocks = []; raceWorldSlime = []; raceWorldErupt = []; raceBoxPops = []; raceDeathBursts = []; raceBloodPools = []; raceHitBursts = []; raceWorldTraps = []; raceWorldFlares = []; raceLastThrowBy = {};
+        raceWorldProjs = []; raceWorldRocks = []; raceWorldSlime = []; raceWorldErupt = []; raceBoxPops = []; raceDeathBursts = []; raceBloodPools = []; raceHitBursts = []; raceWorldTraps = []; raceWorldFlares = []; raceLastThrowBy = {}; raceFinishConfetti = []; raceConfettiSeeded = {};
         if ((raceRoom.mode || "ffa") === "team") {
           u["host/team"] = "red"; u["p2/team"] = "blue"; u["p3/team"] = "red"; u["p4/team"] = "blue";
         }
@@ -13495,15 +13497,16 @@ function playRaceBatCrack() {
         raceLocal.toastPrio = !!prio;
         // Round 19 — EVENT FEED (Fun Run style, Dlow's subtle
         // captions): every caption is also logged to a short
-        // persistent feed (last 4, 6s each) so a caption is never
-        // lost when the next toast replaces it on screen — the
-        // live path showed a fence-trip toast replaced by a HIT
-        // toast before the tester ever saw it.
+        // persistent feed (last 2, 2.5s each — Round 33: capped at
+        // 2 visible so toasts stop piling over the standings bar)
+        // so a caption is never lost when the next toast replaces
+        // it on screen — the live path showed a fence-trip toast
+        // replaced by a HIT toast before the tester ever saw it.
         raceLocal.feedLines = raceLocal.feedLines || [];
         var lastFeed = raceLocal.feedLines.length ? raceLocal.feedLines[raceLocal.feedLines.length - 1] : null;
         if (!lastFeed || lastFeed.msg !== msg) {
-          raceLocal.feedLines.push({ msg: msg, until: now + 4000 });
-          while (raceLocal.feedLines.length > 4) raceLocal.feedLines.shift();
+          raceLocal.feedLines.push({ msg: msg, until: now + 2500 });
+          while (raceLocal.feedLines.length > 2) raceLocal.feedLines.shift();
         }
         renderRace();
       }
@@ -14219,15 +14222,9 @@ function playRaceBatCrack() {
         if (!raceRoom || !raceState) return;
         raceTrack = raceBuildTrack(raceState.map, raceState.code);
         raceLocal = raceNewSim();
-        // Round 22 — the control hint ("jump / slide / tap the
-        // track") teaches once, then fades out after 5s so it never
-        // sits on the track mid-race. raceLater is cleared on
-        // leave, so leaving early never touches a dead screen.
-        raceLater(5000, function () {
-          if (!window.raceState || window.raceState.phase !== "rrace") return;
-          var hh = document.querySelector(".race-stage .race-hint");
-          if (hh) hh.style.opacity = "0";
-        });
+        // Round 33 — the Round 22 hint fade is gone with the hint
+        // itself (removed from raceRaceHtml: it reappeared at the
+        // finish). Nothing to fade any more.
         // Round 10: the human's base pace is 1.01 (bots average ~1.0,
         // fastest bot 1.04) — the human is in the pack from GO, not
         // chasing from 100m back, and clean play (no stumbles, items
@@ -14873,6 +14870,14 @@ function playRaceBatCrack() {
         var groundY = H - 70;
         var P = proj || null;
         var id = map.id;
+        // Round 33 fix — the finish-gate pill sits at the same
+        // height as the arena/CPW jumbotron when the line is near
+        // screen centre, so the pill reads on top of the big logo
+        // text. Hide the jumbotron while the finish line is on
+        // screen (same window the gate uses); it returns once the
+        // line scrolls past.
+        var finishOnScreen = false;
+        if (P && P.toX) { var fxJ = P.toX(RACE_DIST); finishOnScreen = fxJ > -40 && fxJ < W + 40; }
         function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
         function shd(hex, f) {
           var n = parseInt(hex.slice(1), 16);
@@ -14996,24 +15001,60 @@ function playRaceBatCrack() {
           g.fillStyle = "rgba(255,210,90,0.14)"; g.beginPath(); g.ellipse(x + 14 * s, y + 2 * s, 34 * s, 7 * s, 0, 0, Math.PI * 2); g.fill();
         }
         function crowdRow(y0, y1, step, palette) {
+          // Round 33 — REBUILT CROWD: the Round 32 dot field read
+          // as confetti, not people. Each fan is now a real person:
+          // a skin-tone head on shoulders in a shirt color, sizes
+          // varied (head radius 6-12), ~1 in 5 with both arms
+          // raised and waving, ~1 in 5 with a phone held up. Most
+          // shirts are the palette DARKENED — only ~1 in 6 gets a
+          // bright accent color — so the crowd reads as people in
+          // seats, not a rainbow. The dark stand bands + tier seams
+          // behind them are drawn at the call sites (arena + CPW),
+          // so the rows read as separate stands. The Round 32 wave
+          // bob stays. (Shared by the arenas and CPW — same
+          // signature, all call sites work unchanged.)
+          var skins = ["#f2c89b", "#c98d5a", "#8a5a34", "#f7d7b0"];
           for (var x = 8; x < W; x += step) {
-            var r = 7 + hash(x * 0.7 + y0) * 5;
-            // Round 32 maps — the crowd does the WAVE: a slow
-            // travelling bob, so the stands feel alive instead of
-            // painted on. (Shared by the arenas and CPW.)
+            var r = 6 + hash(x * 0.7 + y0) * 6;
             var cy = y0 + hash(x) * (y1 - y0) + Math.sin(now / 500 + x / 26) * 2.5;
-            g.fillStyle = palette[Math.floor(hash(x * 1.3) * palette.length)];
-            g.beginPath(); g.arc(x, cy, r, 0, Math.PI * 2); g.fill();
-            if (hash(x * 2.1) < 0.25) { g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(x - 1, cy - r - 12, 3, 12); }
+            var shirt = palette[Math.floor(hash(x * 1.3) * palette.length)];
+            if (hash(x * 1.7 + y0) >= 0.17) {
+              // Darken the shirt — but shd() misreads 3-digit hex
+              // ("#fff" -> dark blue), so expand it first.
+              if (shirt.length === 4) shirt = "#" + shirt[1] + shirt[1] + shirt[2] + shirt[2] + shirt[3] + shirt[3];
+              shirt = shd(shirt, 0.45);
+            }
+            // Shoulders (dome) first, then the head on top of them.
+            g.fillStyle = shirt;
+            g.beginPath(); g.ellipse(x, cy + r * 0.9, r * 1.25, r * 0.85, 0, Math.PI, 0); g.fill();
+            g.fillStyle = skins[Math.floor(hash(x * 2.9 + y0) * skins.length)];
+            g.beginPath(); g.arc(x, cy, r * 0.75, 0, Math.PI * 2); g.fill();
+            if (hash(x * 2.1) < 0.2) {
+              // Raised arms, waving with the crowd wave.
+              var wv = Math.sin(now / 400 + x) * 3;
+              g.strokeStyle = shirt; g.lineWidth = Math.max(2, r * 0.35); g.lineCap = "round";
+              g.beginPath(); g.moveTo(x - r * 0.9, cy + r * 0.4); g.lineTo(x - r * 1.5, cy - r * 1.6 + wv); g.stroke();
+              g.beginPath(); g.moveTo(x + r * 0.9, cy + r * 0.4); g.lineTo(x + r * 1.5, cy - r * 1.6 - wv); g.stroke();
+            } else if (hash(x * 3.7) < 0.22) {
+              // Phone held up.
+              g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(x - 1, cy - r - 12, 3, 12);
+            }
           }
         }
-        function building(x, baseY, w, h, col, lit) {
+        function building(x, baseY, w, h, col, lit, seed, winW, winH, winProb) {
           g.fillStyle = col; g.fillRect(x, baseY - h, w, h);
           g.fillStyle = shd(col, 0.7); g.fillRect(x, baseY - h, w, 5);
           if (lit) {
+            // Round 33a — the window pattern varies per building: the
+            // seed shifts the lit pattern (no more wallpaper repeat),
+            // size varies, and some buildings get cool-white windows
+            // instead of warm. Defaults match the old behavior.
+            var wp = (winProb === undefined) ? 0.35 : winProb;
+            var ww = winW || 6, wh = winH || 8, sd = seed || 0;
+            var warm = hash(sd * 3.3 + 0.5) >= 0.3;
             for (var wy = baseY - h + 12; wy < baseY - 14; wy += 18) {
               for (var wx = x + 8; wx < x + w - 8; wx += 16) {
-                if (hash(wx * 1.3 + wy) < 0.35) { g.fillStyle = "rgba(255,210,90,0.75)"; g.fillRect(wx, wy, 6, 8); }
+                if (hash(wx * 1.3 + wy + sd * 7.7) < wp) { g.fillStyle = warm ? "rgba(255,210,90,0.75)" : "rgba(180,220,255,0.70)"; g.fillRect(wx, wy, ww, wh); }
               }
             }
           }
@@ -15038,7 +15079,7 @@ function playRaceBatCrack() {
         g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(0, groundY - 26, W, 26);
         // ---- horizon strip: the world beyond the track (per map) ----
         var STRIP = {
-          "beach": "#2a7ab8", "lava": "#3a0d04", "ice": "#bfe0ee", "moon": "#6a6a76",
+          "beach": "#2a7ab8", "lava": "#3a0d04", "ice": "#8fb9d8", "moon": "#6a6a76", // Round 33 fix — ice: darker snow band behind the track so the mid-blue strip reads against it
           "jungle": "#2a4a1a", "street": "#14161c", "rooftops": "#1a1f2a",
           "construction": "#6a5a3a", "subway": "#1a1a1e", "carnival": "#3a1a4a", "cpw": "#120a20"
         };
@@ -15055,12 +15096,14 @@ function playRaceBatCrack() {
           // read on top of the big red ALLEY FIGHTS text. Same art,
           // same size, just lower (top y88 clears the HUD even on a
           // 390px-tall phone screen).
-          g.fillStyle = "#0a0a0c"; g.fillRect(W * 0.32, 88, W * 0.36, 64);
-          g.strokeStyle = accent; g.lineWidth = 3; g.strokeRect(W * 0.32, 88, W * 0.36, 64);
-          g.fillStyle = accent; g.font = "bold 26px sans-serif"; g.textAlign = "center";
-          g.fillText("ALLEY FIGHTS", W * 0.5, 118);
-          g.fillStyle = "#fff"; g.font = "bold 13px sans-serif";
-          g.fillText("★ TITLE CHASE ★", W * 0.5, 140);
+          if (!finishOnScreen) {
+            g.fillStyle = "#0a0a0c"; g.fillRect(W * 0.32, 88, W * 0.36, 64);
+            g.strokeStyle = accent; g.lineWidth = 3; g.strokeRect(W * 0.32, 88, W * 0.36, 64);
+            g.fillStyle = accent; g.font = "bold 26px sans-serif"; g.textAlign = "center";
+            g.fillText("ALLEY FIGHTS", W * 0.5, 118);
+            g.fillStyle = "#fff"; g.font = "bold 13px sans-serif";
+            g.fillText("★ TITLE CHASE ★", W * 0.5, 140);
+          }
           // Light rigs: bars of small bright bulbs across the top.
           [0.18, 0.5, 0.82].forEach(function (fx, ri) {
             var bx = W * fx;
@@ -15071,6 +15114,11 @@ function playRaceBatCrack() {
             }
           });
           // Crowd in three tiers, varied shirt colors, some phones up.
+          // Round 33 — THE STANDS: a dark block behind the crowd
+          // with darker seam lines between the tiers, so the fans
+          // read as people in seats instead of dots on the sky.
+          g.fillStyle = "rgba(10,10,18,0.6)"; g.fillRect(0, groundY - 158, W, 124);
+          g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, groundY - 116, W, 4); g.fillRect(0, groundY - 80, W, 4);
           crowdRow(groundY - 150, groundY - 118, 24, ["#e0231c", "#ffd75e", "#39d353", "#3a9ad9", "#f5f5f5", "#ff5a8a"]);
           crowdRow(groundY - 112, groundY - 82, 26, ["#ff5a8a", "#a855f7", "#e0231c", "#fff", "#39d353", "#2a2a33"]);
           crowdRow(groundY - 76, groundY - 46, 28, ["#3a9ad9", "#ffd75e", "#e0231c", "#f5f5f5", "#ff8a5c", "#7a5a3a"]);
@@ -15123,16 +15171,23 @@ function playRaceBatCrack() {
             g.fillRect(sx, sy, 2, 2);
           }
           moonDisc(W - 90, 78, 32);
-          // Far skyline (slow parallax) with lit windows.
+          // Far skyline (slow parallax) — Round 33a: atmospheric
+          // perspective. Pale blue-grey, low contrast, few small
+          // windows, so the far city reads as haze behind the near
+          // buildings instead of a black wall.
           farRow(0.12, 92, function (x, k) {
             var w = 52 + hash(k * 3.1) * 68, h = 120 + hash(k * 7.7) * 150;
-            building(x, groundY - 30, w, h, "#05070d", true);
+            building(x, groundY - 30, w, h, "#6a7a96", true, k, 4, 6, 0.18);
             if (hash(k * 5.5) < 0.4) { g.fillStyle = "#05070d"; g.fillRect(x + w * 0.3, groundY - 30 - h - 22, 6, 22); g.fillStyle = (now % 1200 < 600) ? "rgba(255,40,40,0.9)" : "rgba(255,40,40,0.25)"; g.beginPath(); g.arc(x + w * 0.3 + 3, groundY - 30 - h - 26, 3, 0, Math.PI * 2); g.fill(); }
           });
           // Mid buildings: brick, fire escapes, graffiti.
           farRow(0.35, 210, function (x, k) {
             var w = 130 + hash(k * 2.9) * 60, h = 80 + hash(k * 4.4) * 70;
-            building(x, groundY - 30, w, h, hash(k) < 0.5 ? "#3a1a1a" : "#1a2a3a", hash(k * 1.7) < 0.7);
+            // Round 33a — near buildings keep their dark colors
+            // with lit windows, but the window size now varies
+            // per building (6x8 vs 8x10) and the seed shifts the
+            // pattern, so it stops reading as wallpaper.
+            building(x, groundY - 30, w, h, hash(k) < 0.5 ? "#3a1a1a" : "#1a2a3a", hash(k * 1.7) < 0.7, k, hash(k * 3.7) < 0.5 ? 6 : 8, hash(k * 5.3) < 0.5 ? 8 : 10);
             g.strokeStyle = "rgba(0,0,0,0.5)"; g.lineWidth = 2;
             for (var fl = 1; fl <= 3; fl++) { g.beginPath(); g.moveTo(x + 8, groundY - 30 - fl * 26); g.lineTo(x + w - 8, groundY - 30 - fl * 26); g.stroke(); }
             if (hash(k * 6.1) < 0.5) {
@@ -15187,15 +15242,20 @@ function playRaceBatCrack() {
             g.fillRect(hash(st2 * 4.1) * W, hash(st2 * 9.3) * (groundY - 200), 2, 2);
           }
           moonDisc(W * 0.72, 92, 42);
-          // Far skyline, taller than street.
+          // Far skyline, taller than street — Round 33a: same
+          // atmospheric perspective as the street (pale blue-grey,
+          // few small windows) so the far city sits behind the near
+          // roofs instead of merging into one black mass.
           farRow(0.12, 100, function (x, k) {
             var w = 60 + hash(k * 3.1) * 80, h = 180 + hash(k * 7.7) * 150;
-            building(x, groundY - 30, w, h, "#070b16", true);
+            building(x, groundY - 30, w, h, "#5a6a8a", true, k, 4, 6, 0.15);
           });
           // Mid rooftops: AC units, water tower, billboard.
           farRow(0.35, 260, function (x, k) {
             var w = 150 + hash(k * 2.9) * 70, h = 90 + hash(k * 4.4) * 80;
-            building(x, groundY - 30, w, h, "#131a2a", hash(k * 1.7) < 0.6);
+            // Round 33a — near roofs keep their dark color with
+            // lit windows; window size varies per building.
+            building(x, groundY - 30, w, h, "#131a2a", hash(k * 1.7) < 0.6, k, hash(k * 3.7) < 0.5 ? 5 : 7, hash(k * 5.3) < 0.5 ? 7 : 9);
             g.fillStyle = "#2a2f3a"; g.fillRect(x + 20, groundY - 30 - h - 18, 34, 18); g.fillStyle = "#1a1f2a"; g.fillRect(x + 24, groundY - 30 - h - 14, 26, 3);
             if (hash(k * 6.1) < 0.4) {
               g.fillStyle = "#3a2a1a"; g.fillRect(x + w - 60, groundY - 30 - h - 52, 40, 52);
@@ -15257,6 +15317,26 @@ function playRaceBatCrack() {
             var cx = ((c[0] + now / 60 * (0.3 + ci * 0.1)) % (W + 200)) - 100;
             cloud(cx, c[1], c[2], 0.85);
           });
+          // Round 33 — the middle-distance sky was an empty band:
+          // more clouds at different depths (smaller, paler, higher
+          // up, drifting slower) + distant dunes on the horizon +
+          // a second, paler ocean line, so the sky has layers
+          // instead of one flat blue strip above the sea.
+          [[140, 34, 0.55], [430, 44, 0.5], [760, 30, 0.6], [880, 52, 0.45]].forEach(function (c, ci2) {
+            var cx2 = ((c[0] + now / 90 * (0.2 + ci2 * 0.08)) % (W + 200)) - 100;
+            cloud(cx2, c[1], c[2], 0.55);
+          });
+          // Second, paler ocean horizon line above the main sea.
+          g.fillStyle = "rgba(180,220,240,0.55)"; g.fillRect(0, groundY - 58, W, 8);
+          // Distant dunes: low sandy humps on the horizon, paler
+          // than the track sand so they sit far away. Drawn after
+          // the pale line, so the sea shows between the humps; the
+          // sailboats (drawn later) still pass in front of them.
+          g.fillStyle = "rgba(232,200,138,0.75)";
+          for (var dn = 0; dn < 5; dn++) {
+            var dx = dn * (W / 4) + 40;
+            g.beginPath(); g.ellipse(dx, groundY - 46, 120, 16, 0, Math.PI, 0); g.fill();
+          }
           // Seagulls (animated, drifting across the sky).
           for (var sg2 = 0; sg2 < 4; sg2++) {
             var gx = ((sg2 * 260 + now / 28) % (W + 120)) - 60;
@@ -15527,36 +15607,39 @@ function playRaceBatCrack() {
           g.beginPath(); g.moveTo(vPeak + 26, vTop); g.lineTo(vPeak + 70, vTop + 60); g.lineTo(vR - 130, vTop + 100);
           g.lineTo(vR - 60, vTop + 50); g.lineTo(vR, groundY - 30); g.stroke();
           // Lava flows running down the volcano (animated glow).
-          var flowPulse = 0.65 + 0.25 * Math.sin(now / 350);
-          [[0.38, 26], [0.52, 18], [0.66, 30]].forEach(function (fl) {
+          // Round 33a — DIMMED ~40%: the flows outshone the
+          // track. Narrower, darker, less saturated, so the lava
+          // glow frames the track instead of competing with it.
+          var flowPulse = 0.38 + 0.15 * Math.sin(now / 350);
+          [[0.38, 16], [0.52, 11], [0.66, 18]].forEach(function (fl) {
             var fx3 = W * fl[0];
             g.lineCap = "round";
             // Glow halo, then the flow at full width, then a hot core.
-            g.strokeStyle = "rgba(255,106,0,0.28)"; g.lineWidth = fl[1] * 1.7;
+            g.strokeStyle = "rgba(200,70,0,0.16)"; g.lineWidth = fl[1] * 1.4;
             g.beginPath(); g.moveTo(fx3, vTop + 20);
             g.quadraticCurveTo(fx3 + 14, vTop + 120, fx3 - 8, groundY - 60);
             g.quadraticCurveTo(fx3 + 6, groundY - 40, fx3, groundY - 30); g.stroke();
-            g.strokeStyle = "rgba(255,106,0," + flowPulse.toFixed(2) + ")"; g.lineWidth = fl[1];
+            g.strokeStyle = "rgba(210,80,10," + flowPulse.toFixed(2) + ")"; g.lineWidth = fl[1];
             g.beginPath(); g.moveTo(fx3, vTop + 20);
             g.quadraticCurveTo(fx3 + 14, vTop + 120, fx3 - 8, groundY - 60);
             g.quadraticCurveTo(fx3 + 6, groundY - 40, fx3, groundY - 30); g.stroke();
-            g.strokeStyle = "rgba(255,215,94,0.9)"; g.lineWidth = Math.max(3, fl[1] * 0.35);
+            g.strokeStyle = "rgba(230,160,40,0.55)"; g.lineWidth = Math.max(2, fl[1] * 0.22);
             g.beginPath(); g.moveTo(fx3, vTop + 24);
             g.quadraticCurveTo(fx3 + 12, vTop + 120, fx3 - 6, groundY - 62);
             g.quadraticCurveTo(fx3 + 4, groundY - 42, fx3, groundY - 32); g.stroke();
           });
           // Pulsing crater + lava glow band.
-          g.fillStyle = "rgba(255,106,0,0.25)";
+          g.fillStyle = "rgba(210,80,10,0.18)";
           g.beginPath(); g.ellipse(vPeak, vTop + 6, 62, 20, 0, 0, Math.PI * 2); g.fill();
           g.fillStyle = "rgba(255,140,0," + flowPulse.toFixed(2) + ")";
           g.beginPath(); g.ellipse(vPeak, vTop + 6, 46, 16, 0, 0, Math.PI * 2); g.fill();
           g.fillStyle = "#ffd75e"; g.beginPath(); g.ellipse(vPeak, vTop + 4, 26, 9, 0, 0, Math.PI * 2); g.fill();
-          g.fillStyle = "rgba(255,106,0,0.35)"; g.fillRect(0, groundY - 34, W, 6);
+          g.fillStyle = "rgba(210,80,10,0.22)"; g.fillRect(0, groundY - 34, W, 6);
           // Round 32 maps — lava bubbles bursting in the glow band
           // along the volcano's base.
           for (var lb2 = 0; lb2 < 4; lb2++) {
             var lbT = ((now / 1800 + lb2 * 0.25) % 1);
-            g.fillStyle = "rgba(255,180,60," + (0.8 * (1 - lbT)).toFixed(2) + ")";
+            g.fillStyle = "rgba(255,180,60," + (0.55 * (1 - lbT)).toFixed(2) + ")";
             g.beginPath(); g.arc(W * (0.18 + lb2 * 0.22), groundY - 34 - lbT * 26, 3 + lbT * 4, 0, Math.PI * 2); g.fill();
           }
           // Smoke plumes rising from the crater (animated).
@@ -15585,7 +15668,7 @@ function playRaceBatCrack() {
               g.beginPath(); g.moveTo(x + 60, groundY - 30); g.lineTo(x + 56, groundY - 110); g.stroke();
               g.beginPath(); g.moveTo(x + 56, groundY - 80); g.lineTo(x + 30, groundY - 96); g.moveTo(x + 56, groundY - 96); g.lineTo(x + 82, groundY - 112); g.stroke();
             } else {
-              g.strokeStyle = "rgba(255,106,0,0.8)"; g.lineWidth = 3;
+              g.strokeStyle = "rgba(210,80,10,0.5)"; g.lineWidth = 3;
               g.beginPath(); g.moveTo(x, groundY - 30); g.lineTo(x + 40, groundY - 30); g.lineTo(x + 60, groundY - 44); g.lineTo(x + 110, groundY - 34); g.stroke();
             }
           });
@@ -15601,10 +15684,13 @@ function playRaceBatCrack() {
             }
           });
           // Lavafall on the far right edge.
-          g.fillStyle = "rgba(255,106,0,0.85)";
-          g.beginPath(); g.moveTo(W - 30, groundY - 160); g.lineTo(W - 8, groundY - 160); g.lineTo(W - 4, groundY - 30); g.lineTo(W - 34, groundY - 30); g.closePath(); g.fill();
-          g.fillStyle = "rgba(255,215,94,0.9)";
-          g.beginPath(); g.moveTo(W - 24, groundY - 160); g.lineTo(W - 14, groundY - 160); g.lineTo(W - 12, groundY - 30); g.lineTo(W - 26, groundY - 30); g.closePath(); g.fill();
+          // Round 33a — narrower (26 -> 14px) and dimmer (0.85 ->
+          // 0.5), same reason as the flows: it must frame the track,
+          // not outshine it.
+          g.fillStyle = "rgba(200,70,0,0.5)";
+          g.beginPath(); g.moveTo(W - 20, groundY - 160); g.lineTo(W - 8, groundY - 160); g.lineTo(W - 6, groundY - 30); g.lineTo(W - 22, groundY - 30); g.closePath(); g.fill();
+          g.fillStyle = "rgba(220,150,40,0.55)";
+          g.beginPath(); g.moveTo(W - 17, groundY - 160); g.lineTo(W - 11, groundY - 160); g.lineTo(W - 10, groundY - 30); g.lineTo(W - 18, groundY - 30); g.closePath(); g.fill();
           // (Round 32: the apron cracks moved to raceDraw — they sit
           // on the track's apron, below the ground line, so they must
           // draw AFTER the track band, not in the backdrop.)
@@ -15866,14 +15952,21 @@ function playRaceBatCrack() {
           g.strokeStyle = "#3a1a4a"; g.lineWidth = 5;
           g.beginPath(); g.moveTo(fwx2 - 60, groundY - 30); g.lineTo(fwx2, fwy2); g.lineTo(fwx2 + 60, groundY - 30); g.stroke();
           g.beginPath(); g.arc(fwx2, fwy2, fr, 0, Math.PI * 2); g.stroke();
+          // Round 33 fix — dim the wheel hub ~20% (it sits at
+          // racer-head height and outshone the track).
+          g.save(); g.globalAlpha = 0.8;
           g.beginPath(); g.arc(fwx2, fwy2, 12, 0, Math.PI * 2); g.fillStyle = "#ffd75e"; g.fill();
+          g.restore();
           for (var sp2 = 0; sp2 < 8; sp2++) {
             var an2 = (sp2 / 8) * Math.PI * 2 + now / 9000;
             var cx2 = fwx2 + Math.cos(an2) * fr, cy2 = fwy2 + Math.sin(an2) * fr;
             g.strokeStyle = "#3a1a4a"; g.lineWidth = 3;
             g.beginPath(); g.moveTo(fwx2, fwy2); g.lineTo(cx2, cy2); g.stroke();
+            // Round 33 fix — dim the wheel bulbs ~20%.
+            g.save(); g.globalAlpha = 0.8;
             g.fillStyle = ["#ffd75e", "#ff5a8a", "#39d353", "#3a9ad9"][sp2 % 4];
             g.beginPath(); g.arc(cx2, cy2, 9, 0, Math.PI * 2); g.fill();
+            g.restore();
           }
           // Circus tent (red/white stripes) + roller coaster silhouette.
           g.fillStyle = "#d83a3a";
@@ -15905,8 +15998,11 @@ function playRaceBatCrack() {
             var t2 = li2 / 14;
             var lx = W * 0.45 + t2 * (W * 0.5);
             var ly = 60 + Math.sin(t2 * Math.PI) * 46;
+            // Round 33 fix — dim the string lights ~20%.
+            g.save(); g.globalAlpha = 0.8;
             g.fillStyle = ["#ffd75e", "#ff5a8a", "#39d353"][li2 % 3];
             g.beginPath(); g.arc(lx, ly, 4, 0, Math.PI * 2); g.fill();
+            g.restore();
           }
           g.strokeStyle = "rgba(255,255,255,0.4)"; g.lineWidth = 1.5;
           g.beginPath(); g.moveTo(W * 0.45, 60);
@@ -15955,11 +16051,16 @@ function playRaceBatCrack() {
           // Round 29 — hung BELOW the HUD, same as the arena
           // jumbotron: at y14 it collided with the standings /
           // distance bar. Same art, same size, just lower.
-          g.fillStyle = "#0a0a0c"; g.fillRect(W * 0.32, 88, W * 0.36, 64);
-          g.strokeStyle = "#7B2CF5"; g.lineWidth = 3; g.strokeRect(W * 0.32, 88, W * 0.36, 64);
-          g.fillStyle = "#7B2CF5"; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.fillText("CPW", W * 0.5, 116);
-          g.fillStyle = "#C0C0C0"; g.font = "bold 11px sans-serif"; g.fillText("CHASE CHAOS. PURSUE GREATNESS.", W * 0.5, 138);
+          if (!finishOnScreen) {
+            g.fillStyle = "#0a0a0c"; g.fillRect(W * 0.32, 88, W * 0.36, 64);
+            g.strokeStyle = "#7B2CF5"; g.lineWidth = 3; g.strokeRect(W * 0.32, 88, W * 0.36, 64);
+            g.fillStyle = "#7B2CF5"; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.fillText("CPW", W * 0.5, 116);
+            g.fillStyle = "#C0C0C0"; g.font = "bold 11px sans-serif"; g.fillText("CHASE CHAOS. PURSUE GREATNESS.", W * 0.5, 138);
+          }
           // Purple crowd, purple spotlights.
+          // Round 33 — THE STANDS (same as the arenas, purple dark).
+          g.fillStyle = "rgba(12,8,22,0.6)"; g.fillRect(0, groundY - 158, W, 124);
+          g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, groundY - 116, W, 4); g.fillRect(0, groundY - 80, W, 4);
           crowdRow(groundY - 150, groundY - 118, 24, ["#7B2CF5", "#a855f7", "#C0C0C0", "#fff", "#5a2a9a"]);
           crowdRow(groundY - 112, groundY - 82, 26, ["#a855f7", "#7B2CF5", "#e8e8f5", "#C0C0C0", "#3a1a5a"]);
           crowdRow(groundY - 76, groundY - 46, 28, ["#7B2CF5", "#fff", "#a855f7", "#C0C0C0", "#5a2a9a"]);
@@ -16164,6 +16265,11 @@ function playRaceBatCrack() {
         var W = cv.width || 960, H = cv.height || 540;
         var map = raceMapById(raceState.map);
         var groundY = H - 70;
+        // Round 33 fix — deferred JUMP!/warning cues (bug 10):
+        // the fence/wall labels used to draw with the world, so a
+        // racer standing on the fence/wall covered them. They are
+        // collected here and drawn AFTER the racers, below.
+        var raceJumpCues = [];
         var me = raceLocal;
         var myDist = me ? me.dist : 0;
         var PX = 10; // px per metre (round 17: was 12 — the window
@@ -16236,7 +16342,17 @@ function playRaceBatCrack() {
         // Cross-lines every 10m and two longitudinal lines run
         // parallel to the terrain — the track reads as a road with
         // bumps and curves, not a flat plane.
-        var raceBand = 26; // px: thickness of the track surface strip
+        // Round 33a — the track band is now ~2x thicker (26 ->
+        // 52px): the running surface is one color and the face
+        // below it is a darker, DIFFERENT color with a repeating
+        // texture, so the track reads as a solid chunky platform
+        // (Fun Run), not a thin ribbon. The TOP edge never moves
+        // — surfTop still keys off raceGroundOffset, so racers'
+        // feet, jumps, gaps and collisions are untouched; only
+        // the band below the top edge got thicker. Cross-lines,
+        // longitudinal lines and the R32 speckles all read
+        // raceBand, so they stretch with it for free.
+        var raceBand = 52; // px: thickness of the track surface strip
         var surfTop = [], surfBot = [];
         (function () {
           for (var sx = 0; sx <= W; sx += 4) {
@@ -16244,9 +16360,36 @@ function playRaceBatCrack() {
             surfTop.push([sx, gy]); surfBot.push([sx, gy + raceBand]);
           }
         })();
-        // Track apron (darker shade) from the surface strip's bottom
+        // Round 33a — TRACK FACE: the old apron was one flat dead
+        // color (raceShade(map.ground, 0.55)) filling the bottom
+        // third. The face is now a darker, DIFFERENT color per map
+        // (table below), with a repeating texture keyed by theme
+        // (see the face-texture pass just before the surface
+        // strip), so the track reads as a solid chunky platform
+        // (Fun Run), not a thin ribbon. The TOP edge never moves.
+        // Texture kinds: "dots" = deterministic pebbles keyed by
+        // metre (dark/light, radius r0..r0+r1); "lines" = horizontal
+        // courses every courseH px following the terrain + vertical
+        // joints every jointM metres (stagger = brick-style offset).
+        var raceFaceSpec = {
+          "arena-red":     { col: "#4a0d0a", kind: "dots", dark: "rgba(0,0,0,0.30)", light: "rgba(255,255,255,0.20)", r0: 1.5, r1: 2.0 },
+          "arena-purple":  { col: "#2e1248", kind: "dots", dark: "rgba(0,0,0,0.30)", light: "rgba(255,255,255,0.20)", r0: 1.5, r1: 2.0 },
+          "arena-green":   { col: "#0d3a1a", kind: "dots", dark: "rgba(0,0,0,0.30)", light: "rgba(255,255,255,0.20)", r0: 1.5, r1: 2.0 },
+          "street":        { col: "#17181d", kind: "lines", courseH: 12, jointM: 2.6, stagger: true,  line: "rgba(0,0,0,0.45)" },
+          "rooftops":      { col: "#14161c", kind: "lines", courseH: 16, jointM: 2.2, stagger: false, line: "rgba(0,0,0,0.50)" },
+          "beach":         { col: "#a8845a", kind: "dots", dark: "rgba(120,80,30,0.35)", light: "rgba(255,240,200,0.40)", r0: 1.0, r1: 1.5 },
+          "construction":  { col: "#4a3f2c", kind: "dots", dark: "rgba(0,0,0,0.35)", light: "rgba(220,200,160,0.35)", r0: 2.0, r1: 2.5 },
+          "subway":        { col: "#24242a", kind: "lines", courseH: 18, jointM: 1.8, stagger: false, line: "rgba(255,255,255,0.16)" }, // Round 33 fix — face #16161a -> #24242a and tile lines black-on-black -> faint white, so the platform reads instead of the tunnel glow
+          "lava":          { col: "#1c0a04", kind: "dots", dark: "rgba(0,0,0,0.50)", light: "rgba(255,120,30,0.35)", r0: 2.0, r1: 2.5 },
+          "ice":           { col: "#8ab8cc", kind: "dots", dark: "rgba(60,120,160,0.30)", light: "rgba(255,255,255,0.50)", r0: 1.5, r1: 2.0 },
+          "moon":          { col: "#3c3c46", kind: "dots", dark: "rgba(0,0,0,0.35)", light: "rgba(255,255,255,0.25)", r0: 2.0, r1: 3.0 },
+          "jungle":        { col: "#1c2e12", kind: "dots", dark: "rgba(0,0,0,0.35)", light: "rgba(140,200,80,0.30)", r0: 1.5, r1: 2.5 },
+          "carnival":      { col: "#2a1236", kind: "dots", dark: "rgba(255,90,138,0.40)", light: "rgba(255,215,94,0.45)", r0: 1.5, r1: 2.0 },
+          "cpw":           { col: "#241040", kind: "dots", dark: "rgba(0,0,0,0.40)", light: "rgba(216,180,254,0.30)", r0: 1.5, r1: 2.0 } // Round 33 fix — face #0a0614 -> #241040 (was invisible on the near-black arena); light dots tinted lavender to match the monogram
+        }[map.id] || null;
+        // Track face (was "apron") from the surface strip's bottom
         // edge down to the bottom of the screen.
-        g.fillStyle = raceShade(map.ground, 0.55);
+        g.fillStyle = raceFaceSpec ? raceFaceSpec.col : raceShade(map.ground, 0.4);
         g.beginPath();
         g.moveTo(surfBot[0][0], surfBot[0][1]);
         for (var bi = 1; bi < surfBot.length; bi++) g.lineTo(surfBot[bi][0], surfBot[bi][1]);
@@ -16255,15 +16398,79 @@ function playRaceBatCrack() {
         // glow that is strongest at the surface strip.
         if (map.id === "lava") {
           var faceGlow = g.createLinearGradient(0, groundY, 0, H);
-          faceGlow.addColorStop(0, "rgba(255,106,0,0.28)"); faceGlow.addColorStop(1, "rgba(255,106,0,0.05)");
+          faceGlow.addColorStop(0, "rgba(210,80,10,0.18)"); faceGlow.addColorStop(1, "rgba(210,80,10,0.03)");
           g.fillStyle = faceGlow;
           g.beginPath();
           g.moveTo(surfBot[0][0], surfBot[0][1]);
           for (var fi2 = 1; fi2 < surfBot.length; fi2++) g.lineTo(surfBot[fi2][0], surfBot[fi2][1]);
           g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
         }
+        // Round 33a — TRACK FACE TEXTURE: the face below the strip
+        // used to be one flat dead color. Now it carries a repeating
+        // texture keyed by map theme (brick courses on the street,
+        // wood planks on the rooftops, square tiles in the subway,
+        // rock + ember glints on lava, sand grain on the beach,
+        // craters on the moon, pebbles everywhere else), so the
+        // track reads as a solid chunky platform, not a thin ribbon.
+        // Dots are keyed by metre (stable as the world scrolls);
+        // courses follow the terrain curve; joints are world-keyed.
+        // Draw-only — the top edge never moves.
+        (function () {
+          var spec = raceFaceSpec || { kind: "dots", dark: "rgba(0,0,0,0.30)", light: "rgba(255,255,255,0.20)", r0: 1.5, r1: 2 };
+          if (spec.kind === "lines") {
+            var courseH = spec.courseH;
+            for (var cr = 1; cr * courseH < 130; cr++) {
+              g.strokeStyle = spec.line; g.lineWidth = 2;
+              g.beginPath();
+              var started = false;
+              for (var sx = 0; sx <= W; sx += 8) {
+                var ly = toGy(toD(sx)) + raceBand + cr * courseH;
+                if (ly > H + 4) continue;
+                if (!started) { g.moveTo(sx, ly); started = true; } else g.lineTo(sx, ly);
+              }
+              g.stroke();
+            }
+            var j0 = Math.ceil((myDist - 24) / spec.jointM) * spec.jointM;
+            for (var jd = j0; jd <= myDist + (W - 200) / 10 + 20; jd += spec.jointM) {
+              var jx = toX(jd);
+              if (jx < -4 || jx > W + 4) continue;
+              var jTop = toGy(jd) + raceBand;
+              var jIdx = Math.round(jd / spec.jointM);
+              for (var jr = 0; jr * courseH < 130; jr++) {
+                if (spec.stagger && ((jr + jIdx) % 2 !== 0)) continue;
+                var jy1 = jTop + jr * courseH, jy2 = jy1 + courseH;
+                if (jy1 > H) break;
+                g.strokeStyle = spec.line; g.lineWidth = 2;
+                g.beginPath(); g.moveTo(jx, Math.min(jy1, H)); g.lineTo(jx, Math.min(jy2, H)); g.stroke();
+              }
+            }
+          } else {
+            for (var fd = Math.floor((myDist - 24) / 2) * 2; fd <= myDist + (W - 200) / 10 + 20; fd += 2) {
+              var fh1 = Math.sin(fd * 12.9898) * 43758.5453; fh1 = fh1 - Math.floor(fh1);
+              if (fh1 < 0.45) continue;
+              var fh2 = Math.sin(fd * 78.233) * 12543.1234; fh2 = fh2 - Math.floor(fh2);
+              var fh3 = Math.sin(fd * 37.719) * 9876.5432; fh3 = fh3 - Math.floor(fh3);
+              var fX = toX(fd + fh2 * 2), fGy = toGy(fd);
+              var fTop = fGy + raceBand, fH = H - fTop;
+              if (fH < 6) continue;
+              g.fillStyle = fh1 < 0.72 ? spec.dark : spec.light;
+              g.beginPath(); g.arc(fX, fTop + 3 + fh3 * Math.max(1, fH - 6), spec.r0 + fh2 * spec.r1, 0, Math.PI * 2); g.fill();
+            }
+          }
+        })();
         // Surface strip.
-        g.fillStyle = map.ground;
+        // Round 33a — street/rooftops: the dark asphalt/roof strip
+        // (#23262e / #2a2f3a) vanished into the black face below it.
+        // A mid-grey strip separates the running surface from the
+        // face; every other map keeps its own ground color.
+        // Round 33 fix — ice / subway / CPW strips were losing
+        // to their backgrounds (white-on-white snow, dark grey
+        // on near-black, near-black on near-black). Each gets a
+        // mid-tone strip so the running surface reads first;
+        // the strip TOP edge never moves, so feet / jumps /
+        // collisions are untouched.
+        var raceStrip = (map.id === "street") ? "#4a4f5c" : (map.id === "rooftops") ? "#4e5566" : (map.id === "ice") ? "#9fc6dd" : (map.id === "subway") ? "#4a4a52" : (map.id === "cpw") ? "#3a2060" : map.ground;
+        g.fillStyle = raceStrip;
         g.beginPath();
         g.moveTo(surfTop[0][0], surfTop[0][1]);
         for (var ti = 1; ti < surfTop.length; ti++) g.lineTo(surfTop[ti][0], surfTop[ti][1]);
@@ -16275,6 +16482,17 @@ function playRaceBatCrack() {
         // backdrop: they sit on the apron, below the ground line, so
         // they must draw after the band).
         if (map.id === "lava") {
+          // Round 33a — lava: a lighter, warmer TOP on the strip
+          // (#8a4420 over the #4a1a08 ground) so the running surface
+          // separates from the dark brown face below it. The band
+          // follows the terrain curve (surfTop), 14px deep; the warm
+          // glow below tints it further.
+          g.fillStyle = "#8a4420";
+          g.beginPath();
+          g.moveTo(surfTop[0][0], surfTop[0][1]);
+          for (var tb = 1; tb < surfTop.length; tb++) g.lineTo(surfTop[tb][0], surfTop[tb][1]);
+          for (var tb2 = surfBot.length - 1; tb2 >= 0; tb2--) g.lineTo(surfBot[tb2][0], surfTop[tb2][1] + 14);
+          g.closePath(); g.fill();
           var bandGlow = g.createLinearGradient(0, groundY - 70, 0, groundY + 30);
           bandGlow.addColorStop(0, "rgba(255,120,30,0)"); bandGlow.addColorStop(1, "rgba(255,120,30,0.30)");
           g.fillStyle = bandGlow;
@@ -16284,7 +16502,10 @@ function playRaceBatCrack() {
           for (var bj2 = surfBot.length - 1; bj2 >= 0; bj2--) g.lineTo(surfBot[bj2][0], surfBot[bj2][1]);
           g.closePath(); g.fill();
           for (var fc = 0; fc < 5; fc++) {
-            var fcx = W * (0.08 + fc * 0.18), fcy = H - 34 + (fc % 3) * 12;
+            // Round 33a — the strip is 52px now, so the cracks
+            // sit at the bottom of the face (H-12/H-7) instead
+            // of H-34, where they would land on the strip.
+            var fcx = W * (0.08 + fc * 0.18), fcy = H - 12 + (fc % 2) * 5;
             g.strokeStyle = "rgba(255,106,0," + (0.45 + 0.25 * Math.sin(raceNow() / 400 + fc * 2)).toFixed(2) + ")";
             g.lineWidth = 2.5; g.lineCap = "round";
             g.beginPath(); g.moveTo(fcx - 26, fcy); g.lineTo(fcx - 8, fcy - 5); g.lineTo(fcx + 10, fcy + 2); g.lineTo(fcx + 28, fcy - 4); g.stroke();
@@ -16314,7 +16535,16 @@ function playRaceBatCrack() {
           g.stroke();
         });
         // White top edge following the ground curve.
-        g.strokeStyle = "rgba(255,255,255,0.45)"; g.lineWidth = 4;
+        // Round 33a — street/rooftops: a stronger edge (0.8 alpha,
+        // 5px) so the mid-grey strip separates from the black face.
+        // Round 33 fix — ice gets a MID-BLUE edge instead of white
+        // (white vanished against the snow), and CPW gets the strong
+        // 0.8 alpha / 5px edge too (its thin grey edge was the only
+        // thing that read on the near-black arena).
+        var raceEdgeA = (map.id === "street" || map.id === "rooftops" || map.id === "cpw") ? 0.8 : 0.45;
+        var raceEdgeCol = (map.id === "ice") ? "rgba(58,110,160,0.95)" : "rgba(255,255,255," + raceEdgeA + ")";
+        var raceEdgeW = (map.id === "street" || map.id === "rooftops" || map.id === "cpw" || map.id === "ice") ? 5 : 4;
+        g.strokeStyle = raceEdgeCol; g.lineWidth = raceEdgeW;
         g.beginPath();
         for (var ei = 0; ei < surfTop.length; ei++) {
           if (ei === 0) g.moveTo(surfTop[ei][0], surfTop[ei][1]); else g.lineTo(surfTop[ei][0], surfTop[ei][1]);
@@ -16337,6 +16567,52 @@ function playRaceBatCrack() {
           g.fillStyle = sh1 < 0.72 ? "rgba(0,0,0,0.28)" : "rgba(255,255,255,0.22)";
           g.beginPath(); g.arc(sx3, sy3, 1.5 + sh2 * 1.5, 0, Math.PI * 2); g.fill();
         }
+        // Round 33 — HILL SURFACE TEXTURE: the Round 32 speckles sit
+        // on the flat strip, but the slopes themselves were still
+        // smooth mounds — the climb read as a bump, not terrain.
+        // A second pass draws theme-keyed marks ONLY where the
+        // ground actually slopes (rise/fall between neighbouring
+        // metres, so flat ground stays clean), keyed by metre so
+        // they are stable as the world scrolls. Beach/street hills
+        // get grass tufts + small rocks, lava slopes get cracks +
+        // embers, ice gets snow clumps, everything else gets darker
+        // pebbles, bigger than the flat speckles. Draw-only.
+        var hillTheme = (map.id === "lava") ? "lava" : (map.id === "ice" ? "ice" : ((map.id === "beach" || map.id === "street") ? "tuft" : "pebble"));
+        for (var hd = Math.floor(myDist - 24); hd <= myDist + (W - 200) / 10 + 20; hd += 3) {
+          var hdy = toGy(hd + 3) - toGy(hd);
+          if (Math.abs(hdy) < 2.5) continue; // flat ground stays clean
+          var hh1 = Math.sin(hd * 12.9898) * 43758.5453; hh1 = hh1 - Math.floor(hh1);
+          if (hh1 < 0.5) continue;
+          var hh2 = Math.sin(hd * 78.233) * 12543.1234; hh2 = hh2 - Math.floor(hh2);
+          var hx = toX(hd + hh2 * 2), hy = toGy(hd) + 4 + hh2 * (raceBand - 8);
+          if (hx < -6 || hx > W + 6) continue;
+          if (hillTheme === "lava") {
+            if (hh1 < 0.75) {
+              g.strokeStyle = "rgba(20,5,0,0.7)"; g.lineWidth = 2;
+              g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + 4 - hh2 * 8, hy + 5); g.lineTo(hx - 2 + hh2 * 4, hy + 10); g.stroke();
+            } else {
+              g.fillStyle = "rgba(255,140,40," + (0.5 + 0.4 * Math.sin(raceNow() / 300 + hd)).toFixed(2) + ")";
+              g.beginPath(); g.arc(hx, hy, 2.5, 0, Math.PI * 2); g.fill();
+            }
+          } else if (hillTheme === "ice") {
+            g.fillStyle = "rgba(255,255,255,0.75)";
+            g.beginPath(); g.ellipse(hx, hy, 5 + hh2 * 3, 3, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "rgba(180,210,230,0.5)";
+            g.beginPath(); g.ellipse(hx + 2, hy + 2, 3, 1.5, 0, 0, Math.PI * 2); g.fill();
+          } else if (hillTheme === "tuft") {
+            if (hh1 < 0.72) {
+              g.strokeStyle = (map.id === "beach") ? "rgba(90,140,60,0.85)" : "rgba(70,120,60,0.85)";
+              g.lineWidth = 2; g.lineCap = "round";
+              g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - 3, hy - 7); g.moveTo(hx, hy); g.lineTo(hx, hy - 8); g.moveTo(hx, hy); g.lineTo(hx + 3, hy - 7); g.stroke();
+            } else {
+              g.fillStyle = "rgba(120,110,100,0.8)";
+              g.beginPath(); g.ellipse(hx, hy, 4, 2.5, 0, 0, Math.PI * 2); g.fill();
+            }
+          } else {
+            g.fillStyle = "rgba(0,0,0,0.35)";
+            g.beginPath(); g.arc(hx, hy, 2.5 + hh2 * 1.5, 0, Math.PI * 2); g.fill();
+          }
+        }
         // CPW Arena: purple ropes, the CPW monogram on the mat, the
         // apron line, and a purple lightning flash every few seconds.
         if (map.twist === "cpw") {
@@ -16350,8 +16626,13 @@ function playRaceBatCrack() {
             g.stroke();
           });
           g.textAlign = "center";
-          g.font = "bold 44px sans-serif"; g.fillStyle = "rgba(123,44,245,0.35)";
-          g.fillText("CPW", W / 2, groundY + 52);
+          // Round 33 fix — the monogram was dark purple on
+          // near-black (illegible) and the 44px text sat with its
+          // baseline at the strip's bottom edge, reading as cut off
+          // at the screen bottom. Light lavender, 36px, baseline
+          // up at groundY+48: fully inside the face with margin.
+          g.font = "bold 36px sans-serif"; g.fillStyle = "rgba(216,180,254,0.85)";
+          g.fillText("CPW", W / 2, groundY + 48);
           g.font = "bold 12px sans-serif"; g.fillStyle = "rgba(192,192,192,0.9)";
           g.fillText("CHAOS PURSUIT WRESTLING", W / 2, groundY + 14);
           var flash = raceNow() % 5000;
@@ -16360,15 +16641,57 @@ function playRaceBatCrack() {
             g.beginPath(); g.moveTo(W * 0.7, 0); g.lineTo(W * 0.66, 90); g.lineTo(W * 0.74, 110); g.lineTo(W * 0.68, 200); g.stroke();
           }
         }
-        // Finish line.
+        // Finish line — Round 33: a REAL finish gate, not a lone
+        // 90px post that vanished behind the nameplate stack. Tall
+        // checkered column (190px) + a checkered beam across the top
+        // + a gold ALLEY FIGHTS pill ABOVE the beam + a waving
+        // checkered flag on top, so the finish reads at full speed.
+        // The pill (-236..-208) and flag (-288) sit ABOVE even a
+        // four-high nameplate stack (top plate ~-174) — the first
+        // version hung the pill under the beam and the stacked
+        // plates covered its text at the line. The gate sits AT the
+        // finish line (2000m, ~57m after the final wall) — the line
+        // never moves.
         var fx = toX(RACE_DIST);
         if (fx > -40 && fx < W + 40) {
           var fgy = toGy(RACE_DIST);
           var fs = toS(RACE_DIST);
-          g.fillStyle = "#fff";
-          for (var f = 0; f < 8; f++) { g.fillStyle = (f % 2 === 0) ? "#111" : "#fff"; g.fillRect(fx - 6 * fs, fgy - 90 * fs + f * 11 * fs, 12 * fs, 11 * fs); }
-          g.fillStyle = "#ffd75e"; g.font = "bold " + Math.max(12, Math.round(28 * fs)) + "px sans-serif"; g.textAlign = "center";
-          g.fillText("🏁 FINISH", fx, fgy - 110 * fs);
+          // Ground checkers across the track strip: the line itself.
+          var fRows = Math.max(2, Math.round(raceBand / 9));
+          for (var fr = 0; fr < fRows; fr++) {
+            for (var fc = 0; fc < 2; fc++) {
+              g.fillStyle = ((fr + fc) % 2 === 0) ? "#111" : "#fff";
+              g.fillRect(fx - 9 * fs + fc * 9 * fs, fgy + fr * 9 * fs, 9 * fs, 9 * fs);
+            }
+          }
+          // Tall checkered column (18 wide, 190 tall).
+          for (var fcy = 0; fcy < 190; fcy += 12) {
+            for (var fcx = 0; fcx < 2; fcx++) {
+              g.fillStyle = (((fcy / 12) + fcx) % 2 === 0) ? "#111" : "#fff";
+              g.fillRect(fx - 9 * fs + fcx * 9 * fs, fgy - 190 * fs + fcy * fs, 9 * fs, 12 * fs);
+            }
+          }
+          // Checkered beam across the top (fx +/- 110).
+          for (var fbx = -110; fbx < 110; fbx += 11) {
+            g.fillStyle = ((fbx / 11) % 2 === 0) ? "#111" : "#fff";
+            g.fillRect(fx + fbx * fs, fgy - 204 * fs, 11 * fs, 16 * fs);
+          }
+          // Gold ALLEY FIGHTS pill above the beam (clear of the
+          // nameplate stack — the stack's top plate is ~-174).
+          g.font = "bold " + Math.max(12, Math.round(20 * fs)) + "px sans-serif"; g.textAlign = "center";
+          var fpw = g.measureText("🏁 ALLEY FIGHTS 🏁").width + 28;
+          g.fillStyle = "rgba(0,0,0,0.7)"; g.fillRect(fx - fpw / 2, fgy - 236 * fs, fpw, 28 * fs);
+          g.fillStyle = "#ffd75e"; g.fillText("🏁 ALLEY FIGHTS 🏁", fx, fgy - 216 * fs);
+          // Waving checkered flag on a pole above the pill.
+          g.strokeStyle = "#2b2b33"; g.lineWidth = 3;
+          g.beginPath(); g.moveTo(fx, fgy - 236 * fs); g.lineTo(fx, fgy - 288 * fs); g.stroke();
+          var fflap = Math.sin(raceNow() / 180) * 4;
+          for (var ffl = 0; ffl < 4; ffl++) {
+            for (var ffl2 = 0; ffl2 < 2; ffl2++) {
+              g.fillStyle = ((ffl + ffl2) % 2 === 0) ? "#111" : "#fff";
+              g.fillRect(fx + ffl * 9 * fs, fgy - 288 * fs + ffl2 * 11 * fs + (ffl % 2 ? fflap * 0.4 : 0), 9 * fs, 11 * fs);
+            }
+          }
         }
         if (!raceTrack || !me) { g.restore(); return; }
         // Landing-ring screen x for a throw: forward clamps to the
@@ -16478,8 +16801,7 @@ function playRaceBatCrack() {
               var wdAhead = eff.a - myDist;
               if (wdAhead <= 35) {
                 g.font = "bold 34px sans-serif";
-                if (wdAhead <= 21) { g.fillStyle = "#39d353"; g.fillText("⬆ JUMP!", wfx, wTop - 118); }
-                else { g.fillStyle = "#ff9d5c"; g.fillText("⚠️ WALL!", wfx, wTop - 118); }
+                raceJumpCues.push({ x: wfx, y: wTop - 118, text: (wdAhead <= 21 ? "⬆ JUMP!" : "⚠️ WALL!"), col: (wdAhead <= 21 ? "#39d353" : "#ff9d5c"), font: "bold 34px sans-serif" });
               }
             }
             return;
@@ -16669,8 +16991,7 @@ function playRaceBatCrack() {
             // label is a green ⬆ JUMP!, not a warning — a real player
             // can time the tap instead of guessing. Further out it
             // stays a ⚠️ FENCE! heads-up.
-            if (cg.d - myDist <= 21) { g.fillStyle = "#39d353"; g.fillText("⬆ JUMP!", cx, cgy - fh - 18 * cs); }
-            else { g.fillStyle = "#ff9d5c"; g.fillText("⚠️ FENCE!", cx, cgy - fh - 18 * cs); }
+            raceJumpCues.push({ x: cx, y: cgy - fh - 18 * cs, text: (cg.d - myDist <= 21 ? "⬆ JUMP!" : "⚠️ FENCE!"), col: (cg.d - myDist <= 21 ? "#39d353" : "#ff9d5c"), font: "bold " + Math.max(14, Math.round(34 * cs)) + "px sans-serif" });
           }
         });
         // Round 32 — BEAR TRAPS on the track: steel jaws +
@@ -16689,8 +17010,12 @@ function playRaceBatCrack() {
           // Round 32 — the trap must read on a dark track:
           // a soft amber glow under the steel so you can see
           // it coming (fair — a hidden trap is not a trap).
-          g.fillStyle = "rgba(255,180,60,0.12)";
-          g.beginPath(); g.ellipse(tx, tgy + 2 * ts, 30 * ts, 8 * ts, 0, 0, Math.PI * 2); g.fill();
+          // Round 33 fix — the amber glow was 0.12 alpha,
+          // invisible in a still: brighter (0.30) and wider, so
+          // the trap reads as a small dark object with a visible
+          // glow at race speed. Function unchanged.
+          g.fillStyle = "rgba(255,180,60,0.30)";
+          g.beginPath(); g.ellipse(tx, tgy + 2 * ts, 38 * ts, 10 * ts, 0, 0, Math.PI * 2); g.fill();
           g.strokeStyle = "#8a8f96"; g.lineWidth = Math.max(1, 2 * ts);
           for (var tli = 0; tli < 4; tli++) {
             g.beginPath(); g.arc(tx + (17 + tli * 7) * ts, tgy - 1 * ts + Math.sin(tli * 1.3) * 1.5 * ts, 2.5 * ts, 0, Math.PI * 2); g.stroke();
@@ -16718,7 +17043,10 @@ function playRaceBatCrack() {
             }
             var gl = 0.5 + 0.5 * Math.sin(tNow / 300 + tr.d);
             g.fillStyle = "rgba(255,255,255," + (0.5 + 0.5 * gl).toFixed(2) + ")";
-            g.beginPath(); g.arc(tx - 12 * ts, tgy - 15 * ts, 3 * ts, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(tx - 12 * ts, tgy - 15 * ts, 4 * ts, 0, Math.PI * 2); g.fill();
+            // Round 33 fix — a second glint on the far jaw, so the
+            // trap sparkles from both sides at race speed.
+            g.beginPath(); g.arc(tx + 12 * ts, tgy - 15 * ts, 3 * ts, 0, Math.PI * 2); g.fill();
           }
           g.restore();
         });
@@ -16737,13 +17065,13 @@ function playRaceBatCrack() {
           var fApexY = fgy - 170;
           var fY = fgy - 8 - fRise * 162;
           var fRpx = toX(fl.d + RACE_FLARE_RADIUS) - toX(fl.d);
-          var fPulse = 0.16 + 0.06 * Math.sin(fNow / 300);
+          var fPulse = 0.30 + 0.10 * Math.sin(fNow / 300); // Round 33 fix — the slow-zone glow was 0.16, too faint in a still
           var fGrad = g.createRadialGradient(fx, fgy - 4, 4, fx, fgy - 4, Math.max(10, fRpx));
           fGrad.addColorStop(0, "rgba(255,140,40," + fPulse.toFixed(2) + ")");
           fGrad.addColorStop(1, "rgba(255,140,40,0)");
           g.fillStyle = fGrad;
           g.beginPath(); g.arc(fx, fgy - 4, Math.max(10, fRpx), 0, Math.PI * 2); g.fill();
-          g.strokeStyle = "rgba(255,180,80,0.45)"; g.lineWidth = 2;
+          g.strokeStyle = "rgba(255,180,80,0.8)"; g.lineWidth = 3.5; // Round 33 fix — stronger slow-zone ring so it reads at race speed in a still
           g.beginPath(); g.arc(fx, fgy - 4, Math.max(10, fRpx), 0, Math.PI * 2); g.stroke();
           if (fRise < 1) {
             g.strokeStyle = "rgba(255,180,80,0.7)"; g.lineWidth = 3;
@@ -17177,13 +17505,26 @@ function playRaceBatCrack() {
           // Round 32 — the aim preview shows the drawn weapon
           // at the landing ring, not its emoji.
           raceDrawWeapon(g, raceState.aim.weapon, aX1, aGy1 - 30, 1, 0, raceNow());
+          // Round 33 fix — clamp both aim labels inside the
+          // screen: the ring clamps to the edge, but the centred
+          // text is wider than the 40px margin, so a far-ahead
+          // LOCKED ON ran off the right edge and a full-range
+          // BEHIND off the left. Each label's centre is clamped
+          // by its own measured width.
+          g.textAlign = "center";
           g.font = "bold 28px sans-serif"; g.fillStyle = aCol;
-          g.fillText(Math.round(aLand - myDist) + "m" + (aBack ? " BEHIND" : ""), aX1, aGy1 - 58);
+          var aDistTxt = Math.round(aLand - myDist) + "m" + (aBack ? " BEHIND" : "");
+          var aDistW = g.measureText(aDistTxt).width;
+          var aDistX = Math.max(aDistW / 2 + 4, Math.min(W - aDistW / 2 - 4, aX1));
+          g.fillText(aDistTxt, aDistX, aGy1 - 58);
           // Round 32 — live lock: name the rival the throw
           // will hit, and mark them on the track.
           if (aLock) {
             g.font = "bold 18px sans-serif"; g.fillStyle = "#ffd75e";
-            g.fillText("LOCKED ON " + raceHitName(aLock).toUpperCase(), aX1, aGy1 - 84);
+            var aLockTxt = "LOCKED ON " + raceHitName(aLock).toUpperCase();
+            var aLockW = g.measureText(aLockTxt).width;
+            var aLockX = Math.max(aLockW / 2 + 4, Math.min(W - aLockW / 2 - 4, aX1));
+            g.fillText(aLockTxt, aLockX, aGy1 - 84);
             var aLx = toX(raceLiveDist(aLock)), aLy = toGy(raceLiveDist(aLock));
             g.save(); g.translate(aLx, aLy - 104); g.rotate(Math.PI / 4);
             g.fillStyle = "#ffd75e"; g.fillRect(-6, -6, 12, 12);
@@ -17222,16 +17563,19 @@ function playRaceBatCrack() {
         // whose plates would overlap stack one slot higher, and every
         // plate is clamped inside the canvas.
         // Round 32 fix — the old slotting assumed one shared
-        // baseline, but a plate's real top is fY - 92 (hill + deck
+        // baseline, but a plate's real top is fY - 96 (hill + deck
         // + jump height + bump lift), so a jumping racer's slot-0
         // plate landed at the same height as a grounded racer's
         // slot-3 plate and printed on top of it (play-test, all 5
         // races). Slots are now assigned on the plates' REAL
         // screen rects (x-overlap AND y-overlap), clamped so a
         // high jumper's plate never slides off the top edge.
+        // Round 33 — plates shrank to 15px (measure font matches
+        // the draw font) and sit 4px higher, clear of the sprite's
+        // head; the stacking logic itself is untouched.
         var racePlate = {};
         (function () {
-          g.font = "bold 22px sans-serif";
+          g.font = "bold 15px sans-serif";
           var items = [];
           RACE_SEATS.forEach(function (s3) {
             if (!(s3 in raceXs)) return;
@@ -17240,7 +17584,7 @@ function playRaceBatCrack() {
             var rs3 = toS(d3);
             var fY3 = toGy(d3) - (sim3 && sim3.support || 0) * rs3 - ((sim3 ? sim3.y : 0) + (raceBump[s3] || 0)) * rs3;
             var nm = raceSeatName(s3).slice(0, 12);
-            items.push({ s: s3, x: raceXs[s3], w: g.measureText(nm).width + 20, top: fY3 - 92 * rs3, slot: 0 });
+            items.push({ s: s3, x: raceXs[s3], w: g.measureText(nm).width + 20, top: fY3 - 96 * rs3, slot: 0 });
           });
           items.sort(function (a, b) { return a.x - b.x; });
           for (var ii = 0; ii < items.length; ii++) {
@@ -17253,17 +17597,17 @@ function playRaceBatCrack() {
             // (slot++ with top3 stuck at 2) and hung the game — hit
             // in the harness on moon/ffa when two racers jumped high
             // together. Unclamped, each slot step moves top3 down
-            // exactly 30px, so the gap to any fixed plate eventually
-            // exceeds 28 and the loop ends; the slot < 12 cap is
+            // exactly 26px, so the gap to any fixed plate eventually
+            // exceeds 24 and the loop ends; the slot < 12 cap is
             // belt-and-braces (4 racers need at most 3). Clamping
             // still happens at draw time (plateY = Math.max(2, ...)).
             while (clash && slot < 12) {
               clash = false;
-              var top3 = it3.top - slot * 30;
+              var top3 = it3.top - slot * 26;
               for (var jj = 0; jj < ii; jj++) {
                 var pv = items[jj];
-                var pvTop = pv.top - pv.slot * 30;
-                if (Math.abs(it3.x - pv.x) < (it3.w + pv.w) / 2 + 8 && Math.abs(top3 - pvTop) < 28) { slot++; clash = true; break; }
+                var pvTop = pv.top - pv.slot * 26;
+                if (Math.abs(it3.x - pv.x) < (it3.w + pv.w) / 2 + 8 && Math.abs(top3 - pvTop) < 24) { slot++; clash = true; break; }
               }
             }
             it3.slot = slot;
@@ -17520,10 +17864,12 @@ function playRaceBatCrack() {
             g.fillStyle = "rgba(0,0,0,0.65)"; g.fillRect(x - tw2 / 2, tauntTop, tw2, 36 * rs);
             g.fillStyle = "#ffd75e"; g.fillText("TAUNT!", x, tauntTop + 30 * rs);
           }
-          // Nameplates: 18px bold on a chip sized to the name.
+          // Nameplates: 15px bold on a chip sized to the name.
           // (13px on a 960px canvas scaled to a ~390px phone read
-          // as ~5px — barely legible.)
-          g.font = "bold " + Math.max(11, Math.round(18 * rs)) + "px sans-serif"; g.textAlign = "center";
+          // as ~5px — barely legible. Round 33: 18px -> 15px and a
+          // shorter chip, so four stacked plates stay compact at
+          // the finish and never cover the sprite's head.)
+          g.font = "bold " + Math.max(10, Math.round(15 * rs)) + "px sans-serif"; g.textAlign = "center";
           var plateName = raceSeatName(s).slice(0, 12);
           var plateW = g.measureText(plateName).width + 20;
           // Round 19: a colored marker above the nameplate (green
@@ -17533,12 +17879,39 @@ function playRaceBatCrack() {
           var markerCol = (s === raceState.role) ? "#39d353" : "#e0231c";
           var plateSlot = (racePlate[s] && racePlate[s].slot) || 0;
           var plateX = (racePlate[s] && racePlate[s].x) || x;
-          var plateY = Math.max(2, fY - 92 * rs - plateSlot * 30);
+          // Round 33 fix — draw-time side clamp. The slotting pass
+          // clamps at 4 canvas px, but 4 canvas px renders as ~3
+          // displayed px on a phone, so a pinned plate still reads
+          // as flush/clipped at the edge (that is exactly what
+          // Worker D flagged on "Bot Tommy" / "Bot Jermaine" — the
+          // chip's left border measured at displayed x=2-3). The
+          // draw-time clamp uses a 10 canvas px margin on BOTH
+          // sides (~9 displayed px), so a pinned plate visibly
+          // clears the edge, and it also covers the raw-x fallback
+          // (racePlate entry missing) that had no clamp at all.
+          plateX = Math.max(plateW / 2 + 10, Math.min(W - plateW / 2 - 10, plateX));
+          // Round 33 fix — clamp plates BELOW the DOM standings
+          // bar (it overlays the top ~79 canvas px on a phone; the
+          // old floor of 2 let a high jumper's plate print over the
+          // distance text / off the top edge). The floor is
+          // slot-aware: when the raw top is above the bar, stack
+          // downward from the floor (90 + slot*26) so clamped
+          // plates keep their 26px separation instead of piling
+          // onto one line.
+          var plateYRaw = fY - 96 * rs - plateSlot * 26;
+          var plateY = plateYRaw < 90 ? 90 + plateSlot * 26 : plateYRaw;
           g.fillStyle = markerCol;
           g.beginPath(); g.moveTo(plateX, plateY - 2 * rs); g.lineTo(plateX - 6 * rs, plateY - 10 * rs); g.lineTo(plateX + 6 * rs, plateY - 10 * rs); g.closePath(); g.fill();
-          g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(plateX - plateW / 2, plateY, plateW, 26 * rs);
-          g.strokeStyle = markerCol; g.lineWidth = 2; g.strokeRect(plateX - plateW / 2, plateY, plateW, 26 * rs);
-          g.fillStyle = "#fff"; g.fillText(plateName, plateX, plateY + 21 * rs);
+          g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(plateX - plateW / 2, plateY, plateW, 22 * rs);
+          g.strokeStyle = markerCol; g.lineWidth = 2; g.strokeRect(plateX - plateW / 2, plateY, plateW, 22 * rs);
+          g.fillStyle = "#fff"; g.fillText(plateName, plateX, plateY + 18 * rs);
+        });
+        // Round 33 fix — deferred JUMP!/warning cues (collected at
+        // the fence/wall above): drawn AFTER the racers so a racer
+        // standing on the fence/wall can never cover them.
+        raceJumpCues.forEach(function (jc) {
+          g.font = jc.font; g.textAlign = "center"; g.fillStyle = jc.col;
+          g.fillText(jc.text, jc.x, jc.y);
         });
         // Respawn: NO big center banner any more (round 20 — Dlow:
         // nothing big bold center-screen during a race except the
@@ -17660,19 +18033,69 @@ function playRaceBatCrack() {
         if (me) {
           var feed = (me.feedLines || []).filter(function (fl) { return fl.until > raceNow(); });
           if (!feed.length && me.toastMsg && me.toastUntil > raceNow()) feed = [{ msg: me.toastMsg, until: me.toastUntil }];
-          feed = feed.slice(-4).reverse();
+          // Round 33 — HUD DE-CLUTTER: at most 2 lines, smaller
+          // (16/14px), and starting at y84 — below the DOM standings
+          // bar, which overlays the canvas top (~61 canvas px on a
+          // phone) and which the old y48 lines overlapped, colliding
+          // with the mute button at the top-right.
+          feed = feed.slice(-2).reverse();
           g.textAlign = "right";
           for (var fi = 0; fi < feed.length; fi++) {
             var fmsg = feed[fi].msg;
-            g.font = fi === 0 ? "20px sans-serif" : "18px sans-serif";
+            g.font = fi === 0 ? "16px sans-serif" : "14px sans-serif";
             var fw2 = g.measureText(fmsg).width + 24;
-            var fy2 = 48 + fi * 32;
-            g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(W - fw2 - 8, fy2, fw2, 28);
+            var fy2 = 84 + fi * 26;
+            g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(W - fw2 - 8, fy2, fw2, 24);
             g.fillStyle = fi === 0 ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.6)";
-            g.fillText(fmsg, W - 20, fy2 + 20);
+            g.fillText(fmsg, W - 20, fy2 + 17);
           }
           g.textAlign = "center";
         }
+        // Round 33 — FINISH GATE CONFETTI: the moment a racer
+        // crosses 2000m, the gate erupts. Seeded once per finisher
+        // from the same `finished` flags the crossing code sets
+        // (draw-side, so host and guest both see every burst — the
+        // crossing itself is sim, this is only the celebration).
+        // Particles are world-anchored at the gate (d in metres) so
+        // they stay with the line as the world scrolls, and rise
+        // then fall with gravity for ~2.5s. Draw-only; no sim touch.
+        // NOTE: raceDraw has no `hash` helper (it lives in
+        // raceDrawBackdrop), so the confetti uses its own local
+        // fract-sin hash — same formula — keeping this block
+        // self-contained.
+        var r33Hash = function (n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+        RACE_SEATS.forEach(function (s5) {
+          var seat5 = raceRoom[s5];
+          if (!seat5 || !seat5.finished || raceConfettiSeeded[s5]) return;
+          raceConfettiSeeded[s5] = true;
+          var cols5 = ["#ffd75e", "#e0231c", "#ffffff", "#ff5fb0", "#39d353", "#7ce7ff"];
+          for (var ci5 = 0; ci5 < 48; ci5++) {
+            raceFinishConfetti.push({
+              d: RACE_DIST + (r33Hash(ci5 * 3.1 + RACE_SEATS.indexOf(s5)) - 0.5) * 14,
+              h: 150 + r33Hash(ci5 * 7.7) * 90,
+              vx: (r33Hash(ci5 * 1.9) - 0.5) * 3,
+              vy: -(1 + r33Hash(ci5 * 5.3) * 2.5),
+              col: cols5[ci5 % cols5.length],
+              sz: 3 + r33Hash(ci5 * 9.1) * 4,
+              spin: (r33Hash(ci5 * 2.3) - 0.5) * 0.3,
+              until: raceNow() + 2500
+            });
+          }
+        });
+        raceFinishConfetti = raceFinishConfetti.filter(function (cfp) { return cfp.until > raceNow(); });
+        raceFinishConfetti.forEach(function (cfp) {
+          var cfx = toX(cfp.d);
+          if (cfx < -20 || cfx > W + 20) return;
+          var cft = 1 - (cfp.until - raceNow()) / 2500; // 0 at burst -> 1 at fade
+          var cfh = cfp.h + cfp.vy * cft * 120 + cft * cft * 160; // rise, then gravity fall
+          g.save();
+          g.globalAlpha = Math.max(0, 1 - cft);
+          g.translate(cfx + cfp.vx * cft * 60, toGy(cfp.d) - cfh);
+          g.rotate(cfp.spin * cft * 20);
+          g.fillStyle = cfp.col;
+          g.fillRect(-cfp.sz / 2, -cfp.sz / 4, cfp.sz, cfp.sz / 2);
+          g.restore();
+        });
         // Jungle boulder rolling behind me.
         if (map.twist === "boulder" && me) {
           var bx2 = toX(me.boulderDist);
@@ -18510,7 +18933,10 @@ function playRaceBatCrack() {
           RACE_EMOJIS.map(function (e) { return '<button type="button" class="race-emo-btn" data-race-emo="' + e + '">' + e + "</button>"; }).join("") +
           '<button type="button" class="race-circle-btn" id="race-taunt-btn" aria-label="Taunt">😎</button>' +
           "</div>";
-        h += '<p class="race-hint">↑ jump · ↓ slide · tap the track to jump</p>';
+        // Round 33 — the control hint is GONE from Chaos races: it
+        // reappeared at the finish (1992m, beach shot) long after its
+        // 5s fade, so it is removed outright, not re-timed. The base
+        // game never emitted a .race-hint element, so it is untouched.
         h += '</div>';
         return h;
       }
