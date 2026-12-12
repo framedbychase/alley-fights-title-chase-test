@@ -1708,7 +1708,7 @@
 .tb-seg button { border:3px solid #10233f; background:#fff; color:#10233f; border-radius:999px; padding:.5rem .95rem; font-weight:1000; font-family:inherit; cursor:pointer; }
 .tb-seg button.tb-on { background:#10233f; color:#fff; }
 .tb-stepper { display:flex; align-items:center; justify-content:center; gap:1rem; }
-.tb-stepper button { width:52px; height:52px; border-radius:50%; border:3px solid #10233f; background:#ffe14d; font-size:1.6rem; font-weight:1000; cursor:pointer; box-shadow:0 4px 0 #10233f; font-family:inherit; }
+.tb-stepper button { width:52px; height:52px; border-radius:50%; border:3px solid #10233f; background:#ffe14d; color:#10233f; font-size:1.6rem; font-weight:1000; cursor:pointer; box-shadow:0 4px 0 #10233f; font-family:inherit; }
 .tb-stepper .tb-count-num { font-size:2.6rem; font-weight:1000; min-width:4.5rem; }
 .tb-note { font-weight:800; color:#33547a; font-size:.92rem; }
 .tb-err { color:#c4004f; font-weight:1000; min-height:1.2em; }
@@ -1720,7 +1720,7 @@
 .tb-tile.tb-sel { outline:4px solid #22c55e; outline-offset:-4px; }
 .tb-tile.tb-sel::after { content:"✓"; position:absolute; top:4px; right:6px; background:#22c55e; color:#fff; font-weight:1000; border-radius:50%; width:24px; height:24px; line-height:24px; border:2px solid #fff; }
 .tb-pick-tabs { display:flex; gap:.5rem; justify-content:center; margin:.4rem 0 .7rem; }
-.tb-pick-tabs button { flex:1; max-width:13rem; border:3px solid #10233f; border-radius:14px; padding:.55rem .4rem; font-weight:1000; font-family:inherit; background:#fff; cursor:pointer; }
+.tb-pick-tabs button { flex:1; max-width:13rem; border:3px solid #10233f; border-radius:14px; padding:.55rem .4rem; font-weight:1000; font-family:inherit; background:#fff; color:#10233f; cursor:pointer; }
 .tb-pick-tabs button.tb-on { background:#10233f; color:#fff; }
 .tb-pick-tabs small { display:block; font-weight:800; opacity:.85; }
 /* Local setup split */
@@ -1786,7 +1786,7 @@
 .tb-half-top .tb-fake-btn { right:.7rem; top:calc(4.3rem + env(safe-area-inset-top)); }
 .tb-duel.tb-local .tb-half-top .tb-fake-btn { transform:rotate(180deg); right:auto; left:.7rem; }
 .tb-center-ui { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); z-index:20; display:flex; align-items:center; justify-content:space-between; padding:0 .55rem; pointer-events:none; }
-.tb-center-ui button { pointer-events:auto; width:44px; height:44px; border-radius:50%; border:3px solid #10233f; background:#fff; font-size:1.1rem; font-weight:1000; cursor:pointer; box-shadow:0 4px 0 #10233f; font-family:inherit; }
+.tb-center-ui button { pointer-events:auto; width:44px; height:44px; border-radius:50%; border:3px solid #10233f; background:#fff; color:#10233f; font-size:1.1rem; font-weight:1000; cursor:pointer; box-shadow:0 4px 0 #10233f; font-family:inherit; }
 .tb-series-chip { background:#10233f; color:#fff; border:3px solid #fff; border-radius:999px; padding:.3rem .8rem; font-weight:1000; font-size:.85rem; box-shadow:0 4px 12px rgba(0,0,0,.35); }
 .tb-banner { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-4deg) scale(.6); z-index:30; background:#10233f; color:#fff; border:4px solid #fff; border-radius:18px; padding:.6rem 1.3rem; font-size:clamp(1.5rem,8vw,2.6rem); font-weight:1000; text-transform:uppercase; letter-spacing:.03em; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.45); opacity:0; pointer-events:none; max-width:92%; }
 .tb-banner.tb-show { animation:tbBanner .55s cubic-bezier(.2,1.8,.4,1) forwards; }
@@ -1823,7 +1823,7 @@
 /* Online */
 .tb-code-big { font-size:3.4rem; font-weight:1000; letter-spacing:.35em; text-indent:.35em; }
 .tb-letterpad { display:grid; grid-template-columns:repeat(6,1fr); gap:.45rem; max-width:24rem; margin:.6rem auto; }
-.tb-letterpad button { aspect-ratio:1/1; border:3px solid #10233f; border-radius:14px; background:#fff; font-size:1.25rem; font-weight:1000; font-family:inherit; cursor:pointer; box-shadow:0 4px 0 #10233f; }
+.tb-letterpad button { aspect-ratio:1/1; border:3px solid #10233f; border-radius:14px; background:#fff; color:#10233f; font-size:1.25rem; font-weight:1000; font-family:inherit; cursor:pointer; box-shadow:0 4px 0 #10233f; }
 .tb-letterpad button:active { transform:translateY(3px); box-shadow:0 1px 0 #10233f; }
 .tb-code-slots { display:flex; gap:.6rem; justify-content:center; margin:.5rem 0; }
 .tb-code-slots span { width:56px; height:68px; border:3px solid #10233f; border-radius:14px; background:#fff; font-size:2.2rem; font-weight:1000; display:flex; align-items:center; justify-content:center; }
@@ -1837,6 +1837,226 @@
 .tb-howto { text-align:left; font-weight:800; color:#24466b; line-height:1.55; }
 .tb-howto b { color:#10233f; }
 @media (max-height:700px){ .tb-hero-hands{height:110px} .tb-hero-hands img{height:110px} .tb-pill{font-size:.85rem} .tb-score{font-size:2.4rem} }
+
+/* ===== FEEL OVERHAUL: telegraph, contact barrier, recoil, clarity ===== */
+/* per-pose arm transitions: pull-back readable, forward explosive, yank fast */
+.tb-arm { transition:transform .34s cubic-bezier(.25,.8,.35,1); }
+.tb-arm.tb-cocked { transition:transform .34s cubic-bezier(.3,.7,.3,1); }
+.tb-arm.tb-striking { transition:transform .26s cubic-bezier(.6,.05,.9,.45); }
+.tb-arm.tb-yanked { transition:transform .17s cubic-bezier(.2,1.5,.3,1); }
+.tb-arm.tb-recoiling { transition:transform .13s cubic-bezier(.2,1.8,.4,1); }
+.tb-arm.tb-pumping { animation:tbPump .55s ease-in-out infinite; }
+@keyframes tbPump { 0%,100%{margin-top:0} 50%{margin-top:-16px} }
+/* cocked tension tremble (bot personality: easy wobbles, legendary steady) */
+.tb-arm.tb-cocked .tb-sway { animation:tbTension .09s linear infinite; }
+@keyframes tbTension { 0%,100%{transform:translate(0,0)} 50%{transform:translate(1.5px,-1px)} }
+.tb-diff-easy .tb-half-top .tb-arm.tb-cocked .tb-sway { animation:tbWobble .16s ease-in-out infinite; }
+@keyframes tbWobble { 0%,100%{transform:translate(-3px,0) rotate(-1.6deg)} 50%{transform:translate(3px,-2px) rotate(1.6deg)} }
+.tb-diff-legendary .tb-half-top .tb-arm.tb-cocked .tb-sway { animation:none; }
+/* speed streaks behind striking hand */
+.tb-streak { position:absolute; left:50%; top:2%; width:70%; height:34%; transform:translateX(-50%);
+  background:repeating-linear-gradient(180deg, rgba(255,255,255,.85) 0 4px, transparent 4px 13px);
+  border-radius:40%; opacity:0; pointer-events:none; filter:blur(1px); }
+.tb-arm.tb-striking .tb-streak { opacity:.75; transition:opacity .05s; }
+/* flinch jerk + hit jerk (on sway layer so pose transform is preserved) */
+.tb-arm.tb-flinch-jerk .tb-sway { animation:tbFlinchJerk .38s ease-out; }
+@keyframes tbFlinchJerk { 0%{transform:translate(0,0)} 25%{transform:translate(-7px,5px) rotate(-3deg)} 55%{transform:translate(6px,2px) rotate(2.5deg)} 80%{transform:translate(-3px,0)} 100%{transform:translate(0,0)} }
+.tb-arm.tb-hit-jerk .tb-sway { animation:tbHitJerk .4s ease-out; }
+@keyframes tbHitJerk { 0%{transform:translate(0,0) scale(1)} 30%{transform:translate(5px,9px) scale(.94) rotate(3deg)} 60%{transform:translate(-4px,4px) rotate(-2deg)} 100%{transform:translate(0,0) scale(1)} }
+/* gradual red blotch: spread grows with damage */
+.tb-red { background:radial-gradient(var(--tb-red-w,34%) var(--tb-red-h,17%) at 50% 15%,
+  rgba(255,0,40,.95) 0%, rgba(255,30,60,.72) 48%, rgba(255,80,90,.32) 72%, rgba(255,80,90,0) 100%);
+  transition:opacity .45s ease; }
+.tb-flash { background:radial-gradient(46% 22% at 50% 14%, rgba(255,255,255,.95), rgba(255,60,80,.8) 55%, rgba(255,60,80,0) 100%); }
+/* contact barrier / impact texture */
+#tb-fx { position:absolute; inset:0; z-index:27; pointer-events:none; }
+.tb-impact { position:absolute; left:50%; width:0; height:0; }
+.tb-impact-ring { position:absolute; left:0; top:0; width:44px; height:44px; margin:-22px 0 0 -22px;
+  border:6px solid #fff; border-radius:50%; box-shadow:0 0 0 3px #10233f, inset 0 0 18px rgba(255,225,77,.9);
+  animation:tbRing .48s cubic-bezier(.1,.8,.3,1) forwards; }
+.tb-impact .tb-ring2 { border-color:#ffe14d; animation-delay:.07s; }
+@keyframes tbRing { 0%{transform:scale(.35); opacity:1} 70%{opacity:.95} 100%{transform:scale(3.4); opacity:0} }
+.tb-impact-burst { position:absolute; left:0; top:0; width:150px; height:150px; margin:-75px 0 0 -75px; border-radius:50%;
+  background:conic-gradient(from 0deg, rgba(255,225,77,.95) 0 9deg, transparent 9deg 24deg, rgba(255,255,255,.95) 24deg 33deg, transparent 33deg 48deg, rgba(255,95,168,.9) 48deg 57deg, transparent 57deg 72deg, rgba(255,225,77,.95) 72deg 81deg, transparent 81deg 96deg, rgba(255,255,255,.95) 96deg 105deg, transparent 105deg 120deg, rgba(53,182,242,.9) 120deg 129deg, transparent 129deg 144deg, rgba(255,225,77,.95) 144deg 153deg, transparent 153deg 168deg, rgba(255,255,255,.95) 168deg 177deg, transparent 177deg 192deg, rgba(255,95,168,.9) 192deg 201deg, transparent 201deg 216deg, rgba(255,225,77,.95) 216deg 225deg, transparent 225deg 240deg, rgba(255,255,255,.95) 240deg 249deg, transparent 249deg 264deg, rgba(53,182,242,.9) 264deg 273deg, transparent 273deg 288deg, rgba(255,225,77,.95) 288deg 297deg, transparent 297deg 312deg, rgba(255,255,255,.95) 312deg 321deg, transparent 321deg 336deg, rgba(255,95,168,.9) 336deg 345deg, transparent 345deg 360deg);
+  -webkit-mask:radial-gradient(circle, transparent 18%, #000 30%, #000 62%, transparent 78%);
+          mask:radial-gradient(circle, transparent 18%, #000 30%, #000 62%, transparent 78%);
+  animation:tbBurst .5s cubic-bezier(.1,.9,.3,1) forwards; }
+@keyframes tbBurst { 0%{transform:scale(.3) rotate(0deg); opacity:1} 100%{transform:scale(1.55) rotate(38deg); opacity:0} }
+.tb-impact-core { position:absolute; left:0; top:0; transform:translate(-50%,-50%); font-size:3.4rem; line-height:1;
+  filter:drop-shadow(0 4px 8px rgba(0,0,0,.45)); animation:tbCore .5s cubic-bezier(.2,1.8,.4,1) forwards; }
+@keyframes tbCore { 0%{transform:translate(-50%,-50%) scale(.4); opacity:1} 45%{transform:translate(-50%,-50%) scale(1.35); opacity:1} 100%{transform:translate(-50%,-50%) scale(1.05); opacity:0} }
+.tb-impact-line { position:absolute; left:-3px; top:-3px; width:6px; height:64px; border-radius:3px;
+  background:linear-gradient(180deg,#fff,rgba(255,225,77,0)); transform-origin:3px 3px;
+  animation:tbLine .44s ease-out forwards; }
+@keyframes tbLine { 0%{transform:rotate(var(--a)) translateY(-14px) scaleY(.3); opacity:1} 100%{transform:rotate(var(--a)) translateY(-86px) scaleY(1.15); opacity:0} }
+.tb-impact-big .tb-impact-burst { width:220px; height:220px; margin:-110px 0 0 -110px; }
+.tb-impact-big .tb-impact-core { font-size:4.6rem; }
+.tb-impact-big .tb-impact-ring { animation-duration:.66s; }
+/* hit-stop freeze on final slap */
+.tb-hitstop .tb-arm, .tb-hitstop .tb-sway { animation-play-state:paused !important; transition:none !important; }
+/* score pop + plus one */
+.tb-pop { animation:tbPop .45s cubic-bezier(.2,2,.4,1); display:inline-block; }
+@keyframes tbPop { 0%{transform:scale(1)} 40%{transform:scale(1.45)} 100%{transform:scale(1)} }
+.tb-plusone { position:absolute; z-index:12; font-size:2.3rem; font-weight:1000; color:#ffe14d;
+  text-shadow:0 3px 0 #10233f,0 6px 14px rgba(0,0,0,.4); pointer-events:none;
+  animation:tbPlus .85s cubic-bezier(.2,1.4,.4,1) forwards; }
+.tb-half-bottom .tb-plusone { right:4.6rem; bottom:calc(2.6rem + env(safe-area-inset-bottom)); }
+.tb-half-top .tb-plusone { right:4.6rem; top:calc(2.6rem + env(safe-area-inset-top)); }
+.tb-duel.tb-local .tb-half-top .tb-plusone { transform:rotate(180deg); right:auto; left:4.6rem; }
+@keyframes tbPlus { 0%{opacity:0; transform:translateY(14px) scale(.6)} 30%{opacity:1; transform:translateY(0) scale(1.2)} 100%{opacity:0; transform:translateY(-44px) scale(1)} }
+.tb-duel.tb-local .tb-half-top .tb-plusone { animation-name:tbPlusTop; }
+@keyframes tbPlusTop { 0%{opacity:0; transform:rotate(180deg) translateY(14px) scale(.6)} 30%{opacity:1; transform:rotate(180deg) translateY(0) scale(1.2)} 100%{opacity:0; transform:rotate(180deg) translateY(-44px) scale(1)} }
+/* taunt bubble */
+.tb-taunt { position:absolute; z-index:11; background:#fff; color:#10233f; border:3px solid #10233f; border-radius:14px;
+  padding:.3rem .65rem; font-weight:1000; font-size:.95rem; box-shadow:0 4px 0 #10233f; pointer-events:none; white-space:nowrap;
+  animation:tbTaunt 1.05s ease-out forwards; }
+.tb-half-bottom .tb-taunt { left:.7rem; bottom:calc(10.4rem + env(safe-area-inset-bottom)); }
+.tb-half-top .tb-taunt { left:.7rem; top:calc(10.4rem + env(safe-area-inset-top)); }
+@keyframes tbTaunt { 0%{opacity:0; transform:translateY(8px) scale(.8)} 18%{opacity:1; transform:translateY(0) scale(1.05)} 30%{transform:scale(1)} 80%{opacity:1} 100%{opacity:0; transform:translateY(-8px)} }
+/* phase pills */
+.tb-pill.tb-wind { background:#f59e0b; color:#10233f; }
+.tb-pill.tb-ready { background:#e0116b; color:#fff; animation:tbPulse .34s ease-in-out infinite; }
+.tb-pill.tb-now { background:#e0116b; color:#fff; animation:tbPulse .2s ease-in-out infinite; }
+.tb-pill-pop { animation:tbPillPop .3s cubic-bezier(.2,2,.4,1); }
+@keyframes tbPillPop { 0%{scale:.82} 100%{scale:1} }
+/* sticky setup bar: count + start always reachable, no scroll fighting */
+.tb-sticky-bar { position:sticky; bottom:calc(.4rem + env(safe-area-inset-bottom)); z-index:10;
+  display:flex; align-items:center; gap:.7rem; max-width:28rem; margin:.8rem auto 0;
+  background:rgba(255,255,255,.94); border:3px solid #10233f; border-radius:20px;
+  padding:.55rem .7rem; box-shadow:0 6px 0 rgba(16,35,63,.85); backdrop-filter:blur(4px); }
+.tb-sticky-count { text-align:center; }
+.tb-sticky-label { display:block; font-size:.68rem; font-weight:1000; letter-spacing:.14em; color:#33547a; }
+.tb-sticky-bar .tb-stepper { gap:.55rem; }
+.tb-sticky-bar .tb-stepper button { width:44px; height:44px; font-size:1.35rem; }
+.tb-sticky-bar .tb-count-num { font-size:2rem; min-width:2.6rem; }
+.tb-sticky-bar .tb-count-note { display:none; }
+.tb-sticky-start { flex:1; width:auto; }
+/* cleaner buttons + tiles press feedback */
+.tb-tile { transition:transform .12s ease, box-shadow .12s ease; }
+.tb-tile:active { transform:scale(.96); box-shadow:0 2px 0 #10233f; }
+.tb-seg button, .tb-pick-tabs button { transition:transform .12s ease, background .15s ease; }
+.tb-seg button:active, .tb-pick-tabs button:active { transform:scale(.95); }
+.tb-stepper button:active { transform:translateY(3px); box-shadow:0 1px 0 #10233f; }
+.tb-count-num.tb-pop { animation:tbPop .35s cubic-bezier(.2,2,.4,1); }
+/* win hand pumps */
+.tb-win-hand { animation:tbWinRaise 1s cubic-bezier(.2,1.6,.4,1), tbPump .6s ease-in-out 1s infinite; }
+@media (prefers-reduced-motion: reduce){
+  .tb-arm.tb-cocked .tb-sway, .tb-arm.tb-pumping, .tb-win-hand { animation:none; }
+}
+
+.tb-banner-slap { font-size:clamp(1.25rem,6vw,1.8rem); padding:.4rem 1rem; top:63%; }
+.tb-impact-burst { width:190px; height:190px; margin:-95px 0 0 -95px; }
+@keyframes tbRing { 0%{transform:scale(.35); opacity:1} 70%{opacity:.95} 100%{transform:scale(4.3); opacity:0} }
+
+</style>
+<style>
+/* ===== Alley Defense in MORE (ad.css) — delimited insertion, prefixed .ad-* / #ad-* =====
+   Da House of Payne Alley Defense identity: deep red + gold, like its lobby.
+   The game itself is the standalone Godot build in an iframe; this CSS only
+   styles the MORE card, the slim escape bar, and the rotate/loading veils. */
+
+/* MORE card — distinct from the gold RPS/Chaos/TB cards */
+.mode-btn.mode-ad {
+  border-color: #b3231b;
+  background: linear-gradient(180deg, #2b0d0c, #1a0b0b);
+}
+.mode-btn.mode-ad .mode-main { color: #ffd75e; }
+.mode-btn.mode-ad:active { background: #3a100e; }
+
+/* AD screen: slim bar on top (BACK always visible, never trapped),
+   iframe fills everything below it edge to edge. */
+#ad-screen { background: #08080a; }
+#ad-bar {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: calc(0.3rem + env(safe-area-inset-top)) calc(0.5rem + env(safe-area-inset-right)) 0.3rem calc(0.5rem + env(safe-area-inset-left));
+  background: linear-gradient(180deg, #2b0d0c, #160707);
+  border-bottom: 2px solid #b3231b;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+}
+#ad-back {
+  flex: 0 0 auto; min-height: 2.4rem; padding: 0.25rem 0.8rem;
+  border: 2px solid #e8c832; border-radius: 999px;
+  background: #1d1d23; color: #fff;
+  font-weight: 800; font-size: 0.95rem;
+}
+#ad-back:active { background: #3a100e; }
+.ad-bar-title {
+  flex: 1 1 auto; min-width: 0; text-align: center;
+  color: #ffd75e; font-weight: 900; font-size: 0.98rem; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ad-bar-title span { color: #ff8a80; font-weight: 700; font-size: 0.8rem; }
+@media (orientation: portrait) {
+  /* Full name truncates next to BACK + buttons at 390px; the card and
+     rotate prompt carry the full name, the bar keeps the short form. */
+  .ad-bar-title { font-size: 0.92rem; }
+  .ad-bar-title span { display: none; }
+  #ad-back { padding: 0.25rem 0.6rem; }
+}
+.ad-bar-btn {
+  flex: 0 0 auto; min-height: 2.4rem; min-width: 2.4rem; padding: 0.25rem 0.55rem;
+  border: 2px solid #5c4a12; border-radius: 999px;
+  background: #1d1d23; color: #ffd75e;
+  font-weight: 800; font-size: 1rem; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-decoration: none; box-sizing: border-box;
+}
+.ad-bar-btn:active { background: #3a100e; }
+
+#ad-stage { position: relative; flex: 1 1 auto; min-height: 0; background: #000; }
+#ad-frame {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  border: 0; display: block; background: #000;
+}
+
+/* Loading veil: shown until the iframe shell loads (Godot then shows its
+   own progress inside). Retry appears if the shell never arrives. */
+#ad-veil {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.6rem; text-align: center; padding: 1.5rem; box-sizing: border-box;
+  background: #08080a; color: #fff;
+}
+#ad-veil[hidden] { display: none; }
+#ad-veil .ad-veil-title { color: #ffd75e; font-weight: 900; font-size: 1.25rem; margin: 0; }
+#ad-veil .ad-veil-sub { color: #bbb; font-weight: 700; font-size: 0.9rem; margin: 0; max-width: 22rem; line-height: 1.4; }
+#ad-retry {
+  min-height: 2.6rem; padding: 0.35rem 1.1rem;
+  border: 2px solid #e8c832; border-radius: 999px;
+  background: #1d1d23; color: #fff; font-weight: 800; font-size: 0.95rem;
+}
+#ad-retry[hidden] { display: none; }
+
+/* Rotate prompt: parent-level, so it reads instantly before/without the
+   Godot shell's own overlay. The iframe keeps loading underneath, so the
+   game is ready (or closer) by the time the phone turns. BACK stays in
+   the bar above this veil, so portrait is never a trap. */
+#ad-rotate {
+  position: absolute; inset: 0; z-index: 4;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.4rem; text-align: center; padding: 1.5rem; box-sizing: border-box;
+  background: #08080a; color: #fff;
+}
+@media (orientation: portrait) {
+  #ad-screen.active #ad-rotate { display: flex; }
+}
+#ad-rotate .ad-rotate-glyph { font-size: 3.6rem; line-height: 1; }
+#ad-rotate .ad-rotate-title { color: #e0231c; font-weight: 900; font-size: 1.45rem; margin: 0; letter-spacing: 0.04em; }
+#ad-rotate p { color: #e8c832; font-weight: 700; font-size: 1.02rem; margin: 0; line-height: 1.4; }
+#ad-rotate .ad-rotate-sub { color: #aaa; font-weight: 600; font-size: 0.85rem; }
+
+/* Transient note (e.g. iPhone Safari has no element fullscreen) */
+#ad-note {
+  position: absolute; left: 50%; bottom: calc(0.7rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 5;
+  max-width: min(92vw, 30rem); box-sizing: border-box;
+  background: rgba(20, 8, 8, 0.94); border: 2px solid #e8c832; border-radius: 12px;
+  color: #fff; font-weight: 700; font-size: 0.85rem; line-height: 1.35;
+  padding: 0.55rem 0.8rem; text-align: center;
+}
+#ad-note[hidden] { display: none; }
 
 </style>
 </head>
@@ -2090,6 +2310,33 @@
     <main id="tb-screen" class="screen">
       <div id="tb-root"></div>
     </main>
+    <!-- ================= ALLEY DEFENSE SCREEN =================
+         Da House of Payne Alley Defense (standalone Godot build) in an
+         iframe, with a slim bar so BACK to MORE is always one tap.
+         Everything is wired by the ad.js module in the script. -->
+    <main id="ad-screen" class="screen">
+      <div id="ad-bar">
+        <button id="ad-back" type="button">← MORE</button>
+        <div class="ad-bar-title">🏰 Da House of Payne <span>· Alley Defense</span></div>
+        <button id="ad-full" class="ad-bar-btn" type="button" aria-label="Fullscreen">⛶</button>
+        <a id="ad-open" class="ad-bar-btn" href="https://framedbychase.github.io/alley-defense/" target="_blank" rel="noopener" aria-label="Open Alley Defense standalone">↗</a>
+      </div>
+      <div id="ad-stage">
+        <iframe id="ad-frame" title="Da House of Payne Alley Defense" allow="autoplay; gamepad"></iframe>
+        <div id="ad-veil">
+          <p class="ad-veil-title">🏰 Da House of Payne</p>
+          <p class="ad-veil-sub" id="ad-veil-sub">Loading the arena… first load can take a bit on phone data.</p>
+          <button id="ad-retry" type="button" hidden>↻ Retry</button>
+        </div>
+        <div id="ad-rotate">
+          <div class="ad-rotate-glyph">🔄📱</div>
+          <p class="ad-rotate-title">TURN YOUR PHONE SIDEWAYS</p>
+          <p>Da House of Payne plays in LANDSCAPE.</p>
+          <p class="ad-rotate-sub">It's loading underneath — turn your phone on its side to play. If it stays upright, check rotation lock is OFF. ← MORE up top always takes you back.</p>
+        </div>
+        <div id="ad-note" hidden></div>
+      </div>
+    </main>
 
     <!-- ================= CHAOS IN THE ALLEY SCREEN =================
          Race mode: 2000m races vs friends and bots on 14 maps, with
@@ -2186,7 +2433,8 @@
         race: document.getElementById("race-screen"),
         rivals: document.getElementById("rivals-screen"),
         poster: document.getElementById("poster-screen"),
-        tb: document.getElementById("tb-screen")
+        tb: document.getElementById("tb-screen"),
+        ad: document.getElementById("ad-screen")
       };
       function showScreen(name) {
         for (var k in screens) screens[k].classList.toggle("active", k === name);
@@ -10372,9 +10620,9 @@
         var friends = onFriends();
         var html = "";
         html +=
-          '<p class="rps-kicker">🌐 Online Games</p>' +
+          '<p class="rps-kicker">🎮 More Games</p>' +
           '<h2 class="rps-title">MORE</h2>' +
-          '<p class="rps-note">Online games — play RPS or race friends, and keep your friends list here.</p>';
+          '<p class="rps-note">More games — RPS, races, slap duels and tower defense, plus your friends list.</p>';
         // Display name: ask once (prefilled "Dlow"); after that show
         // the name with an Edit button. Saved on this phone only.
         if (moreState.editingName || !myName) {
@@ -10393,6 +10641,7 @@
             '<button type="button" class="mode-btn mode-rps" data-more-rps="1"><span class="mode-main">🌐 Online RPS</span><span class="mode-sub">RPS vs a friend on another phone</span></button>' +
             '<button type="button" class="mode-btn mode-rps" data-more-race="1"><span class="mode-main">🏁 Chaos in the Alley</span><span class="mode-sub">2000m races, up to 4 racers — throw stuff, pick an ability</span></button>' +
             '<button type="button" class="mode-btn mode-rps" data-more-tb="1"><span class="mode-main">✋ Trading Blows in the Alley</span><span class="mode-sub">Slap-hands duel — bot, local 2P, or online</span></button>' +
+            '<button type="button" class="mode-btn mode-ad" data-more-ad="1"><span class="mode-main">🏰 Da House of Payne: Alley Defense</span><span class="mode-sub">Tower defense — wrestlers vs balloons, solo + versus · turn phone sideways</span></button>' +
           "</div>" +
           '<h2 class="rps-title">Friends</h2>';
         if (!friends.length) {
@@ -10409,6 +10658,7 @@
         moreRoot.querySelectorAll("[data-more-rps]").forEach(function (b) { b.addEventListener("click", openOnlineRps); });
         moreRoot.querySelectorAll("[data-more-race]").forEach(function (b) { b.addEventListener("click", openRace); });
         moreRoot.querySelectorAll("[data-more-tb]").forEach(function (b) { b.addEventListener("click", openTradingBlows); });
+        moreRoot.querySelectorAll("[data-more-ad]").forEach(function (b) { b.addEventListener("click", function () { openAlleyDefense(); }); });
         moreRoot.querySelectorAll("[data-more-save-name]").forEach(function (b) { b.addEventListener("click", function () { onSaveMyName(function () { renderMore(); }, moreRoot.querySelector("#on-name-input-more")); }); });
         moreRoot.querySelectorAll("[data-more-edit-name]").forEach(function (b) { b.addEventListener("click", onEditMyName); });
         moreRoot.querySelectorAll("[data-more-invite]").forEach(function (b) { b.addEventListener("click", onFriendInvite); });
@@ -19503,6 +19753,10 @@ function playRaceBatCrack() {
       ];
       function tbW(id){ for (var i=0;i<TB_ROSTER.length;i++) if (TB_ROSTER[i].id===id) return TB_ROSTER[i]; return TB_ROSTER[0]; }
       var TB_WINDOW = 260, TB_WINDOW_ONLINE = 280, TB_GRACE = 30, TB_ANTIGUESS = 100;
+      /* Feel timing: pull-back telegraph, then explosive forward.
+         Defender may move from TB_EARLY ms before launch (late pull-back)
+         until contact at onset+TB_WINDOW. Earlier = flinch (guessed). */
+      var TB_PULL = 340, TB_EARLY = 90, TB_FAKE_HOLD = 700;
       var TB_BOT = {
         easy:      { label:"Easy",      median:415, sd:95, floor:220, flinch:.35, freeze:.15, fake:.12, wait:[1200,4500] },
         hard:      { label:"Hard",      median:295, sd:60, floor:170, flinch:.18, freeze:.065, fake:.24, wait:[800,3500] },
@@ -19522,7 +19776,10 @@ function playRaceBatCrack() {
 
       /* ---------- sound: synth slap/whoosh/crowd, respects toggle ---------- */
       var tbCrowd = null;
-      function tbNoise(dur, filterType, f0, f1, gain, q){
+      var tbSndLog = [];
+      function tbLogSnd(name){ tbSndLog.push({ name:name, at:Math.round(performance.now()) });
+        if (tbSndLog.length>80) tbSndLog.shift(); }
+      function tbNoise(dur, filterType, f0, f1, gain, q, attack){
         if (!soundOn) return; var ctx = ensureAudio(); if (!ctx || !noiseBuffer) return;
         var src = ctx.createBufferSource(); src.buffer = noiseBuffer; src.loop = true;
         var fl = ctx.createBiquadFilter(); fl.type = filterType; fl.Q.value = q||0.8;
@@ -19530,8 +19787,11 @@ function playRaceBatCrack() {
         fl.frequency.setValueAtTime(f0, t);
         if (f1) fl.frequency.exponentialRampToValueAtTime(Math.max(40,f1), t+dur);
         var g = ctx.createGain();
-        g.gain.setValueAtTime(gain, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+        if (attack){ g.gain.setValueAtTime(0.001, t);
+          g.gain.exponentialRampToValueAtTime(gain, t+attack);
+          g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+        } else { g.gain.setValueAtTime(gain, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t+dur); }
         src.connect(fl); fl.connect(g); g.connect(masterGain);
         src.start(t); src.stop(t+dur+0.05);
       }
@@ -19544,8 +19804,20 @@ function playRaceBatCrack() {
         g.gain.exponentialRampToValueAtTime(0.001, t+dur);
         o.connect(g); g.connect(masterGain); o.start(t); o.stop(t+dur+0.05);
       }
-      function tbSndSlap(){ tbNoise(0.14,"highpass",900,300,0.85,0.7); tbTone(150,0.16,"sine",0.55,55); }
-      function tbSndWhoosh(){ tbNoise(0.22,"bandpass",500,2400,0.28,1.6); }
+      function tbSndSlap(){ tbLogSnd("smack");
+        /* thwap: snap crack + wet slap body + low thump, all on contact frame */
+        tbNoise(0.05,"highpass",4200,1400,1.0,0.7);          /* whip crack snap */
+        tbTone(1900,0.09,"square",0.16,320);                  /* whip pitch drop */
+        tbNoise(0.18,"bandpass",1200,320,0.85,0.9);           /* thwapp body */
+        tbTone(210,0.15,"triangle",0.55,68);
+        tbTone(92,0.22,"sine",0.7,46); }
+      function tbSndPull(){ tbLogSnd("pull-wind");
+        /* wind rises as the hand cocks back, peaks late in the pull */
+        tbNoise(0.4,"bandpass",380,1900,0.34,1.7,0.24); }   /* big woooosh */
+      function tbSndWhoosh(){ tbLogSnd("forward-whoosh");
+        tbNoise(0.26,"bandpass",550,3200,0.38,1.6,0.04); }
+      function tbSndRetreat(){ tbLogSnd("retreat-whoosh");
+        tbNoise(0.16,"bandpass",900,2400,0.2,1.7,0.03); }
       function tbSndFlinch(){ tbTone(620,0.22,"square",0.12,300); }
       function tbSndClank(){ tbTone(1240,0.3,"square",0.1,900); tbNoise(0.1,"highpass",3000,2000,0.2,2); }
       function tbSndDice(){ for (var i=0;i<6;i++) (function(i){ setTimeout(function(){ tbNoise(0.05,"highpass",2000,1500,0.25,2); }, i*110); })(i); }
@@ -19630,17 +19902,35 @@ function playRaceBatCrack() {
         });
         return h + '</div>';
       }
+      function tbCaptureScroll(){
+        var sc = tbRoot.querySelector(".tb-scroll");
+        var strips = [];
+        tbRoot.querySelectorAll(".tb-strip").forEach(function(s){ strips.push(s.scrollLeft); });
+        return { top: sc ? sc.scrollTop : 0, strips: strips };
+      }
+      function tbRestoreScroll(cap){
+        if (!cap) return;
+        var sc = tbRoot.querySelector(".tb-scroll");
+        if (sc) sc.scrollTop = cap.top;
+        tbRoot.querySelectorAll(".tb-strip").forEach(function(s,i){ if (cap.strips[i]!=null) s.scrollLeft = cap.strips[i]; });
+      }
       function tbCountHTML(count){
         return '<div class="tb-stepper"><button type="button" data-tb-count="-1" aria-label="Fewer slaps">−</button>' +
           '<span class="tb-count-num">' + count + '</span>' +
           '<button type="button" data-tb-count="1" aria-label="More slaps">+</button></div>' +
-          '<p class="tb-note">First to ' + count + ' slaps wins (3–15)</p>';
+          '<p class="tb-note tb-count-note">First to ' + count + ' slaps wins (3–15)</p>';
       }
       function tbWireCount(rerender){
         tbRoot.querySelectorAll("[data-tb-count]").forEach(function(b){
           b.addEventListener("click", function(){
             tb.count = Math.max(3, Math.min(15, tb.count + Number(b.getAttribute("data-tb-count"))));
-            rerender();
+            /* update in place — NEVER rerender (scroll jump bug) */
+            var num = tbRoot.querySelector(".tb-count-num");
+            if (num){ num.textContent = tb.count;
+              num.classList.remove("tb-pop"); void num.offsetWidth; num.classList.add("tb-pop"); }
+            var note = tbRoot.querySelector(".tb-count-note");
+            if (note) note.textContent = "First to " + tb.count + " slaps wins (3–15)";
+            tbBuzz(8);
           });
         });
       }
@@ -19651,6 +19941,7 @@ function playRaceBatCrack() {
         else tbRenderOnlineHome();
       }
       function tbRenderBotSetup(){
+        var cap = tb.phase==="setup" ? tbCaptureScroll() : null;
         tb.phase = "setup";
         var sel = tb.pickTab==="you" ? tb.pickYou : tb.pickBot;
         tbRoot.innerHTML = '<div class="tb-scroll tb-home">' +
@@ -19662,10 +19953,10 @@ function playRaceBatCrack() {
           '<div class="tb-panel"><h3>Bot level</h3><div class="tb-seg">' +
             ["easy","hard","legendary"].map(function(d){ return '<button type="button" data-tb-diff="' + d + '" class="' + (tb.diff===d?"tb-on":"") + '">' + TB_BOT[d].label + '</button>'; }).join("") +
           '</div></div>' +
-          '<div class="tb-panel"><h3>Slap count</h3>' + tbCountHTML(tb.count) + '</div>' +
           '<div class="tb-row"><button type="button" class="tb-ghost" data-tb-home="1">← Back</button>' +
           '<button type="button" class="tb-ghost" data-tb-random="1">🎲 Random bot</button></div>' +
-          '<p></p><button type="button" class="tb-primary" data-tb-start="1">🥊 START DUEL</button>' +
+          '<div class="tb-sticky-bar"><div class="tb-sticky-count"><span class="tb-sticky-label">FIRST TO</span>' + tbCountHTML(tb.count) + '</div>' +
+          '<button type="button" class="tb-primary tb-sticky-start" data-tb-start="1">🥊 START DUEL</button></div>' +
           '</div>';
         tbRoot.querySelectorAll("[data-tb-tab]").forEach(function(b){ b.addEventListener("click", function(){ tb.pickTab=b.getAttribute("data-tb-tab"); tbRenderBotSetup(); }); });
         tbRoot.querySelectorAll("[data-tb-pick]").forEach(function(b){ b.addEventListener("click", function(){
@@ -19681,8 +19972,10 @@ function playRaceBatCrack() {
           tbStartMatch({ mode:"bot", count:tb.count,
             players:[ { wid:tb.pickYou, label:"You" }, { wid:tb.pickBot, label:TB_BOT[tb.diff].label+" Bot" } ] });
         });
+        tbRestoreScroll(cap);
       }
       function tbRenderLocalSetup(){
+        var cap = tb.phase==="setup" ? tbCaptureScroll() : null;
         tb.phase = "setup";
         tbRoot.innerHTML = '<div class="tb-local-setup">' +
           '<div class="tb-local-half tb-local-top"><h3>Top player — ' + tbEsc(tbW(tb.pickLocalTop).name) + '</h3>' + tbStripHTML(tb.pickLocalTop,"data-tb-pick-top") + '</div>' +
@@ -19699,6 +19992,7 @@ function playRaceBatCrack() {
           tbStartMatch({ mode:"local", count:tb.count,
             players:[ { wid:tb.pickLocalBottom, label:"Bottom" }, { wid:tb.pickLocalTop, label:"Top" } ] });
         });
+        tbRestoreScroll(cap);
       }
 
       /* ---------- duel rendering ---------- */
@@ -19708,7 +20002,7 @@ function playRaceBatCrack() {
           '<div class="tb-plate"><div class="tb-pname">' + tbEsc(w.name) + '</div><div class="tb-psub">' + tbEsc(p.label) + (w.nick?" · "+tbEsc(w.nick):"") + '</div></div>' +
           '<div class="tb-score" data-tb-score="' + side + '">0</div>' +
           '<div class="tb-flinches" data-tb-flinches="' + side + '"><span class="tb-flinch-icon">✋</span><span class="tb-flinch-icon">✋</span><span class="tb-flinch-icon">✋</span></div>' +
-          '<div class="tb-armwrap"><div class="tb-arm tb-idle" data-tb-arm="' + side + '"><div class="tb-sway">' +
+          '<div class="tb-armwrap"><div class="tb-arm tb-idle" data-tb-arm="' + side + '"><div class="tb-streak"></div><div class="tb-sway">' +
             '<img class="tb-hand-img" alt="" src="' + TB_HANDS[p.wid] + '">' +
             '<div class="tb-red" data-tb-red="' + side + '"></div><div class="tb-flash" data-tb-flash="' + side + '"></div>' +
             '<div class="tb-shackle">🔒 HELD</div>' +
@@ -19719,11 +20013,11 @@ function playRaceBatCrack() {
       }
       function tbRenderDuel(){
         var g = tb.game;
-        tbRoot.innerHTML = '<div class="tb-duel' + (g.mode==="local"?" tb-local":"") + '" id="tb-duel">' +
+        tbRoot.innerHTML = '<div class="tb-duel' + (g.mode==="local"?" tb-local":"") + (g.mode==="bot"?" tb-diff-"+tb.diff:"") + '" id="tb-duel">' +
           tbHalfHTML(1, g.players[1], g.mode==="local") +
           '<div class="tb-center-line"></div>' +
           tbHalfHTML(0, g.players[0], g.mode==="local") +
-          '<div class="tb-wipe" id="tb-wipe"></div>' +
+          '<div class="tb-wipe" id="tb-wipe"></div><div id="tb-fx"></div>' +
           '<div class="tb-prop" id="tb-prop"></div>' +
           '<div class="tb-banner" id="tb-banner"></div>' +
           '<div class="tb-center-ui"><button type="button" id="tb-quit" aria-label="Quit duel">✕</button>' +
@@ -19754,16 +20048,33 @@ function playRaceBatCrack() {
       function tbArmEl(side){ return tbRoot.querySelector('[data-tb-arm="'+side+'"]'); }
       function tbSetArm(side, pose){
         var el = tbArmEl(side); if (!el) return;
-        var y = { idle:"1%", cock:"9%", strike:"-16%", retreat:"38%", shackled:"0%", win:"-8%" }[pose];
-        el.style.transform = "translateY(" + y + ")";
+        var y = { idle:"1%", cock:"14%", strike:"-25%", retreat:"42%", shackled:"0%", win:"-10%", recoil:"30%" }[pose];
+        var rot = { idle:0, cock:-5, strike:3, retreat:7, shackled:0, win:-3, recoil:9 }[pose] || 0;
+        el.dataset.pose = pose;
+        el.style.transform = "translateY(" + y + ") rotate(" + rot + "deg)";
         el.classList.toggle("tb-idle", pose==="idle");
         el.classList.toggle("tb-shackled", pose==="shackled");
+        el.classList.toggle("tb-cocked", pose==="cock");
+        el.classList.toggle("tb-striking", pose==="strike");
+        el.classList.toggle("tb-yanked", pose==="retreat");
+        el.classList.toggle("tb-recoiling", pose==="recoil");
+        el.classList.toggle("tb-pumping", pose==="win");
+      }
+      function tbArmJerk(side, cls){
+        var el = tbArmEl(side); if (!el) return;
+        el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+        tbLater(420, function(){ el.classList.remove(cls); });
       }
       function tbRedness(side){
         var g = tb.game, p = g.players[side];
-        var frac = g.count>0 ? p.taken/g.count : 0;
+        var frac = g.count>0 ? Math.min(1, p.taken/g.count) : 0;
         var el = tbRoot.querySelector('[data-tb-red="'+side+'"]');
-        if (el) el.style.opacity = p.taken===0 ? 0 : (0.18 + 0.72*Math.min(1,frac)).toFixed(2);
+        if (el){
+          /* gradual build: 1st hit barely pink, deep red only near the end */
+          el.style.opacity = p.taken===0 ? 0 : (0.05 + 0.87*Math.pow(frac,1.55)).toFixed(3);
+          el.style.setProperty("--tb-red-w", Math.round(30 + 36*frac) + "%");
+          el.style.setProperty("--tb-red-h", Math.round(15 + 21*frac) + "%");
+        }
       }
       function tbSyncDuelUI(){
         var g = tb.game; if (!g) return;
@@ -19775,8 +20086,17 @@ function playRaceBatCrack() {
           var pill = tbRoot.querySelector('[data-tb-pill="'+side+'"]');
           if (pill){
             var isAtk = g.attacker===side;
-            pill.textContent = g.phase==="over" ? "—" : (isAtk ? "TAP TO ATTACK" : "TAP TO RETREAT");
-            pill.className = "tb-pill " + (g.phase==="over" ? "tb-wait" : (isAtk ? "tb-attack" : "tb-retreat"));
+            var txt, cls;
+            if (g.phase==="over"){ txt="—"; cls="tb-wait"; }
+            else if (g.phase==="windup"){ txt = isAtk ? "WINDING UP…" : "GET READY…"; cls = isAtk ? "tb-wind" : "tb-ready"; }
+            else if (g.phase==="strike"){ txt = isAtk ? "SLAP!" : "PULL BACK!"; cls = isAtk ? "tb-attack" : "tb-now"; }
+            else if (g.phase==="fake"){ txt = isAtk ? "…?" : "WATCH IT…"; cls = "tb-wind"; }
+            else { txt = isAtk ? "TAP TO ATTACK" : "TAP TO RETREAT"; cls = isAtk ? "tb-attack" : "tb-retreat"; }
+            if (pill.textContent !== txt){
+              pill.textContent = txt;
+              pill.classList.remove("tb-pill-pop"); void pill.offsetWidth; pill.classList.add("tb-pill-pop");
+            }
+            pill.className = "tb-pill " + cls + (pill.classList.contains("tb-pill-pop") ? " tb-pill-pop" : "");
           }
           var fake = tbRoot.querySelector('[data-tb-fake="'+side+'"]');
           if (fake){
@@ -19789,10 +20109,14 @@ function playRaceBatCrack() {
         var chip = tbRoot.querySelector("#tb-series");
         if (chip) chip.textContent = "FIRST TO " + g.count + " · SERIES " + tb.series[0] + "–" + tb.series[1];
       }
-      function tbBanner(html, ms){
-        var b = tbRoot.querySelector("#tb-banner"); if (!b) return;
-        b.innerHTML = html; b.classList.remove("tb-show"); void b.offsetWidth; b.classList.add("tb-show");
-        tbLater(ms||750, function(){ b.classList.remove("tb-show"); b.style.opacity=0; });
+      function tbBanner(html, ms, delay, cls){
+        var show = function(){
+          var b = tbRoot.querySelector("#tb-banner"); if (!b) return;
+          b.innerHTML = html; b.className = "tb-banner" + (cls ? " " + cls : "");
+          void b.offsetWidth; b.classList.add("tb-show");
+          tbLater(ms||750, function(){ b.classList.remove("tb-show"); b.style.opacity=0; });
+        };
+        if (delay) tbLater(delay, show); else show();
       }
       function tbWipe(){ var w=tbRoot.querySelector("#tb-wipe"); if(!w)return; w.classList.remove("tb-go"); void w.offsetWidth; w.classList.add("tb-go"); }
       function tbPropFx(emoji){
@@ -19810,6 +20134,35 @@ function playRaceBatCrack() {
         });
         duel.appendChild(sparks);
         tbLater(800, function(){ sparks.remove(); });
+      }
+      function tbImpactFx(defSide, big){
+        var fx = tbRoot.querySelector("#tb-fx"); if (!fx) return;
+        var d = document.createElement("div");
+        d.className = "tb-impact" + (big ? " tb-impact-big" : "");
+        d.style.top = defSide===1 ? "44%" : "56%";
+        var lines = "";
+        for (var i=0;i<8;i++) lines += '<span class="tb-impact-line" style="--a:' + (i*45) + 'deg"></span>';
+        d.innerHTML = '<span class="tb-impact-ring"></span><span class="tb-impact-ring tb-ring2"></span>' +
+          '<span class="tb-impact-burst"></span><span class="tb-impact-core">💥</span>' + lines;
+        fx.appendChild(d);
+        tbLater(big?820:680, function(){ d.remove(); });
+      }
+      function tbScorePop(side, text){
+        var half = tbRoot.querySelector('[data-tb-half="'+side+'"]'); if (!half) return;
+        var s = document.createElement("div");
+        s.className = "tb-plusone"; s.textContent = text || "+1";
+        half.appendChild(s);
+        var sc = tbRoot.querySelector('[data-tb-score="'+side+'"]');
+        if (sc){ sc.classList.remove("tb-pop"); void sc.offsetWidth; sc.classList.add("tb-pop"); }
+        tbLater(900, function(){ s.remove(); });
+      }
+      function tbTaunt(side, text){
+        var half = tbRoot.querySelector('[data-tb-half="'+side+'"]'); if (!half) return;
+        var old = half.querySelector(".tb-taunt"); if (old) old.remove();
+        var s = document.createElement("div");
+        s.className = "tb-taunt"; s.textContent = text;
+        half.appendChild(s);
+        tbLater(1050, function(){ s.remove(); });
       }
       function tbFlashHand(side){
         var el = tbRoot.querySelector('[data-tb-flash="'+side+'"]'); if (!el) return;
@@ -19882,6 +20235,10 @@ function playRaceBatCrack() {
         if (g.phase==="idle" || g.phase==="fake"){
           if (side===g.attacker){ if (g.phase==="idle") tbStrike(side, now); }
           else tbFlinch(side);
+        } else if (g.phase==="windup" && side!==g.attacker){
+          var d0 = now - g.onsetAt;
+          if (d0 >= -TB_EARLY) tbDodge(side, d0);   /* timed the pull-back */
+          else tbFlinch(side);                      /* jumped too early */
         } else if (g.phase==="strike" && side!==g.attacker){
           var delta = now - g.onsetAt;
           if (delta <= TB_WINDOW) tbDodge(side, delta);
@@ -19889,13 +20246,20 @@ function playRaceBatCrack() {
       }
       function tbStrike(side, now){
         var g = tb.game;
-        g.phase = "strike"; g.onsetAt = now;
-        tbSetArm(side,"strike"); tbSndWhoosh(); tbSyncDuelUI();
-        if (g.mode==="bot" && side===0) tbBotDefend();
+        /* 1) PULL BACK — readable telegraph, defender times the retreat */
+        g.phase = "windup"; g.onsetAt = now + TB_PULL;
+        tbSetArm(side,"cock"); tbSndPull(); tbBuzz(10); tbSyncDuelUI();
         var ex = g.exchange;
-        tbLater(TB_WINDOW, function(){
-          if (!tb.game || g.phase!=="strike" || g.exchange!==ex) return;
-          tbHit(g.attacker, false);
+        tbLater(TB_PULL, function(){
+          if (!tb.game || g.phase!=="windup" || g.exchange!==ex) return;
+          /* 2) EXPLOSIVE FORWARD — contact at onset+TB_WINDOW */
+          g.phase = "strike"; g.onsetAt = performance.now();
+          tbSetArm(side,"strike"); tbSndWhoosh(); tbSyncDuelUI();
+          if (g.mode==="bot" && side===0) tbBotDefend();
+          tbLater(TB_WINDOW, function(){
+            if (!tb.game || g.phase!=="strike" || g.exchange!==ex) return;
+            tbHit(g.attacker, false);
+          });
         });
       }
       function tbFake(side){
@@ -19903,39 +20267,44 @@ function playRaceBatCrack() {
         if (g.mode==="online"){ tbOnlineFake(side); return; }
         if (g.phase!=="idle" || side!==g.attacker) return;
         if (performance.now() < (g.fakeReadyAt||0)) return;
-        g.phase = "fake"; g.fakeUntil = performance.now()+420;
-        g.fakeReadyAt = performance.now()+1400;
-        tbSetArm(side,"cock");
-        tbLater(180, function(){ if (g.phase==="fake") tbSetArm(side,"idle"); });
+        g.phase = "fake"; g.fakeUntil = performance.now()+TB_FAKE_HOLD;
+        g.fakeReadyAt = performance.now()+1500;
+        tbSetArm(side,"cock"); tbSndPull(); tbSyncDuelUI();
         if (g.mode==="bot" && side===0){
           var bot = TB_BOT[tb.diff];
-          if (Math.random() < bot.flinch) tbLater(tbRand(120,340), function(){ if (g.phase==="fake") tbFlinch(1); });
+          if (Math.random() < bot.flinch) tbLater(tbRand(200,520), function(){ if (g.phase==="fake") tbFlinch(1); });
         }
-        tbLater(430, function(){ if (g.phase==="fake"){ g.phase="idle"; tbSyncDuelUI(); tbBotThink(); } });
+        tbLater(TB_PULL+190, function(){ if (g.phase==="fake") tbSetArm(side,"idle"); });
+        tbLater(TB_FAKE_HOLD, function(){ if (g.phase==="fake"){ g.phase="idle"; tbBanner("NO BITE", 420); tbSyncDuelUI(); tbBotThink(); } });
         tbSyncDuelUI();
       }
       function tbFlinch(side){
         var g = tb.game; if (g.phase==="over"||g.phase==="trick"||g.phase==="reset") return;
         var p = g.players[side];
         p.flinches++; p.flinchTotal++;
-        tbSetArm(side,"retreat"); tbSndFlinch(); if (side===0) tbBuzz(25);
-        tbBanner("FLINCH! " + p.flinches + "/3", 620);
+        tbSetArm(side,"retreat"); tbArmJerk(side,"tb-flinch-jerk"); tbSndRetreat(); tbSndFlinch(); if (side===0) tbBuzz(25);
+        tbBanner("FLINCH! " + p.flinches + "/3", 680);
+        if (g.mode==="bot" && side===1) tbTaunt(1, tb.diff==="easy" ? "😬 Oops!" : tb.diff==="legendary" ? "😤 Hmph." : "😬");
+        if (g.mode==="bot" && side===0 && tb.diff!=="easy") tbTaunt(1, tb.diff==="legendary" ? "Too easy. 😏" : "Gotcha! 😏");
         g.phase = "reset"; tbSyncDuelUI();
         if (p.flinches >= 3){ tbLater(480, function(){ tbGloveTrick(g.attacker, side); }); return; }
-        tbLater(520, function(){ tbBeginExchange(180); });
+        tbLater(640, function(){ tbBeginExchange(200); });
       }
       function tbDodge(side, delta){
         var g = tb.game;
         var p = g.players[side];
         if (delta>0 && (p.fastest==null || delta<p.fastest)) p.fastest = Math.round(delta);
-        tbSetArm(side,"retreat");
+        tbSetArm(side,"retreat"); tbArmJerk(side,"tb-flinch-jerk"); tbSndRetreat();
+        tbSetArm(1-side,"strike");           /* whiff through where they were */
         g.phase = "reset";
-        tbBanner("MISSED!", 650); tbWipe(); tbSndGasp();
+        tbBanner("MISSED!<small>ROLES SWAP</small>", 720); tbWipe(); tbSndWhoosh(); tbSndGasp();
+        if (g.mode==="bot" && side===1 && tb.diff==="legendary") tbTaunt(1, "Too slow. 😎");
+        if (g.mode==="bot" && side===0) tbTaunt(1, tb.diff==="easy" ? "😱 Hey!" : "😤");
         g.attacker = side;
         g.players[0].flinches = 0; g.players[1].flinches = 0;
         g.players[1-side].streak = 0;
         tbSyncDuelUI();
-        tbLater(620, function(){ tbBeginExchange(160); });
+        tbLater(780, function(){ tbBeginExchange(200); });
       }
       function tbHit(attacker, isTrick){
         var g = tb.game, def = 1-attacker;
@@ -19943,14 +20312,27 @@ function playRaceBatCrack() {
         ap.score++; dp.taken++; ap.streak++;
         if (ap.streak>ap.bestStreak) ap.bestStreak=ap.streak;
         g.phase = "reset";
-        tbSetArm(attacker,"strike"); tbFlashHand(def); tbShakeDuel(); tbSndSlap();
-        if (def===0 || g.mode==="local") tbBuzz(70);
+        var finalSlap = ap.score >= g.count;
+        tbSetArm(attacker,"strike");
+        tbImpactFx(def, finalSlap || isTrick);
+        tbFlashHand(def); tbShakeDuel(); tbSndSlap();
+        tbSetArm(def,"recoil"); tbArmJerk(def,"tb-hit-jerk");
+        if (def===0 || g.mode==="local") tbBuzz(finalSlap ? [80,40,160] : 80);
+        else tbBuzz(35);
+        tbBanner(finalSlap ? "💥 FINAL SLAP!" : "💥 SLAP! +1", finalSlap ? 1050 : 620, 170, finalSlap ? "" : "tb-banner-slap");
+        tbScorePop(attacker, "+1");
+        if (g.mode==="bot" && def===1) tbTaunt(1, tb.diff==="easy" ? "😵 Ow!" : tb.diff==="legendary" ? "😡 Again." : "😖");
+        if (g.mode==="bot" && attacker===1) tbTaunt(1, tb.diff==="easy" ? "😄 Got you!" : tb.diff==="legendary" ? "Predictable. 😎" : "Got you! 😏");
         if (ap.score===g.count-1 && dp.score===g.count-1) tbSndGasp();
-        else if (ap.score>=3) tbSndCheer(false);
+        else tbSndCheer(finalSlap);
         tbSyncDuelUI();
-        tbLater(300, function(){ tbSetArm(def,"retreat"); });
-        if (ap.score >= g.count){ tbLater(900, function(){ tbMatchOver(attacker); }); return; }
-        tbLater(760, function(){ tbBeginExchange(160); });
+        if (finalSlap){
+          var duel = tbRoot.querySelector("#tb-duel");
+          if (duel){ duel.classList.add("tb-hitstop");
+            tbLater(340, function(){ duel.classList.remove("tb-hitstop"); }); }
+          tbLater(1150, function(){ tbMatchOver(attacker); }); return;
+        }
+        tbLater(880, function(){ tbBeginExchange(200); });
       }
       function tbGloveTrick(attacker, defender){
         var g = tb.game;
@@ -19966,28 +20348,42 @@ function playRaceBatCrack() {
           if (w.id==="pretty-papi") tbFlashHand(defender);
           tbTone(880,0.35,"triangle",0.2,1320);
         });
+        tbLater(1020, function(){ tbSetArm(attacker,"strike"); tbSndWhoosh(); });
         tbLater(1280, function(){
           g.players[defender].flinches = 0;
           tbHit(attacker, true);
         });
       }
       function tbMatchOver(winner){
-        var g = tb.game; g.phase="over";
+        var g = tb.game; if (g.phase==="over" && g.celebrated) return;
+        g.phase="over"; g.celebrated = true;
         if (g.mode!=="online") tb.series[winner]++; // online series is room-authoritative
         tbSetArm(winner,"win"); tbSetArm(1-winner,"retreat");
-        tbSndCheer(true); tbBuzz([60,40,120]);
+        var w = tbW(g.players[winner].wid);
+        var mine = g.mode!=="local" && winner===g.mySide;
+        tbBanner("🏆 " + (g.mode==="local" ? tbEsc(w.name)+" WINS!" : (mine ? "YOU WIN!" : tbEsc(w.name)+" WINS")) +
+          "<small>" + g.players[winner].score + " – " + g.players[1-winner].score + "</small>", 1750);
+        var duel = tbRoot.querySelector("#tb-duel");
+        if (duel){
+          var conf = document.createElement("div"); conf.className="tb-confetti";
+          var colors=["#ff5fa8","#35b6f2","#ffe14d","#22c55e","#fff"];
+          var ch=""; for (var i=0;i<70;i++) ch += '<span style="left:'+(Math.random()*100)+'%;background:'+colors[i%5]+';animation-duration:'+(1.4+Math.random()*1.4)+'s;animation-delay:'+(Math.random()*0.5)+'s"></span>';
+          conf.innerHTML = ch; duel.appendChild(conf);
+        }
+        tbSndCheer(true); tbBuzz([70,50,90,50,180]);
         tbSyncDuelUI();
-        tbLater(1100, function(){ tbRenderWin(winner); });
+        tbLater(1950, function(){ tbRenderWin(winner); });
       }
       function tbRenderWin(winner){
         var g = tb.game, w = tbW(g.players[winner].wid), p = g.players[winner], q = g.players[1-winner];
         tb.phase = "win"; tbMusicMenus();
         var confetti = "";
         var colors=["#ff5fa8","#35b6f2","#ffe14d","#22c55e","#fff"];
-        for (var i=0;i<42;i++) confetti += '<span style="left:'+(Math.random()*100)+'%;background:'+colors[i%5]+';animation-duration:'+(1.6+Math.random()*1.8)+'s;animation-delay:'+(Math.random()*0.7)+'s"></span>';
+        for (var i=0;i<90;i++) confetti += '<span style="left:'+(Math.random()*100)+'%;background:'+colors[i%5]+';animation-duration:'+(1.6+Math.random()*1.8)+'s;animation-delay:'+(Math.random()*0.7)+'s"></span>';
         tbRoot.innerHTML = '<div class="tb-scroll tb-win"><div class="tb-confetti">' + confetti + '</div>' +
           '<p class="tb-kicker">Trading Blows in the Alley</p>' +
-          '<h2 class="tb-title">' + tbEsc(w.name) + '<br><span class="tb-title-pink">WINS!</span></h2>' +
+          '<h2 class="tb-title">' + (g.mode!=="local" ? (winner===g.mySide ? '🏆 YOU<br><span class="tb-title-pink">WIN!</span>' : tbEsc(w.name) + '<br><span class="tb-title-pink">WINS</span>') : tbEsc(w.name) + '<br><span class="tb-title-pink">WINS!</span>') + '</h2>' +
+          '<p class="tb-note" style="font-size:1.05rem">' + tbEsc(w.name) + ' takes it ' + p.score + ' – ' + q.score + '</p>' +
           '<img class="tb-win-hand" alt="" src="' + TB_HANDS[w.id] + '">' +
           '<div class="tb-code-big" style="font-size:2.6rem">' + p.score + ' – ' + q.score + '</div>' +
           '<p class="tb-note">Series: ' + tb.series[0] + ' – ' + tb.series[1] + ' · First to ' + g.count + '</p>' +
@@ -20027,9 +20423,9 @@ function playRaceBatCrack() {
           if (Math.random() < bot.fake){
             tbLater(wait*0.55, function(){
               if (!tb.game || g.phase!=="idle" || g.exchange!==ex || g.attacker!==1) return;
-              g.phase="fake"; tbSetArm(1,"cock");
-              tbLater(180,function(){ if(g.phase==="fake") tbSetArm(1,"idle"); });
-              tbLater(430,function(){ if(g.phase==="fake"){ g.phase="idle"; tbSyncDuelUI(); tbBotThink(); } });
+              g.phase="fake"; tbSetArm(1,"cock"); tbSndPull(); tbSyncDuelUI();
+              tbLater(TB_PULL+190,function(){ if(g.phase==="fake") tbSetArm(1,"idle"); });
+              tbLater(TB_FAKE_HOLD,function(){ if(g.phase==="fake"){ g.phase="idle"; tbSyncDuelUI(); tbBotThink(); } });
               tbSyncDuelUI();
             });
           } else {
@@ -20235,6 +20631,7 @@ function playRaceBatCrack() {
       }
       function tbRenderLobby(){
         if (!tbOn || !tbOn.room) return;
+        var cap = tb.phase==="online-lobby" ? tbCaptureScroll() : null;
         var room = tbOn.room, me = room[tbOn.role]||{}, opp = room[tbOtherRole()];
         var isHost = room.hostSeat===tbOn.role;
         function seatHTML(seat, label){
@@ -20270,7 +20667,12 @@ function playRaceBatCrack() {
         });
         if (isHost) tbRoot.querySelectorAll("[data-tb-count]").forEach(function(b){
           b.addEventListener("click", function(){
-            var c = Math.max(3, Math.min(15, (room.count||7) + Number(b.getAttribute("data-tb-count"))));
+            var c = Math.max(3, Math.min(15, (tb.count||room.count||7) + Number(b.getAttribute("data-tb-count"))));
+            tb.count = c;
+            var num = tbRoot.querySelector(".tb-count-num");
+            if (num){ num.textContent = c; num.classList.remove("tb-pop"); void num.offsetWidth; num.classList.add("tb-pop"); }
+            var note = tbRoot.querySelector(".tb-count-note");
+            if (note) note.textContent = "First to " + c + " slaps wins (3–15)";
             tbOn.ref.update({ count:c });
           });
         });
@@ -20285,6 +20687,7 @@ function playRaceBatCrack() {
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done).catch(function(){ if(note)note.textContent=link; });
           else if (note) note.textContent = link;
         });
+        tbRestoreScroll(cap);
         tbRoot.querySelector("[data-tb-share]").addEventListener("click", function(){
           var text = "Trading Blows in the Alley — join my room: " + tbOn.code + " " + link;
           if (navigator.share) navigator.share({ title:"Trading Blows in the Alley", text:text, url:link }).catch(function(){});
@@ -20334,25 +20737,24 @@ function playRaceBatCrack() {
         if (g.phase==="idle" && iAmAttacker){
           tbSetArm(0,"cock"); tbBuzz(15);
           tbOnlineWriteExchange("slap");
-        } else if ((g.phase==="idle"||g.phase==="windup") && !iAmAttacker){
-          tbSetArm(0,"retreat");
+        } else if (g.phase==="idle" && !iAmAttacker){
+          tbSetArm(0,"retreat"); tbArmJerk(0,"tb-flinch-jerk");
           tbOnlineWriteExchange("flinch");
-        } else if (g.phase==="strike" && !iAmAttacker){
+        } else if ((g.phase==="windup" || g.phase==="strike") && !iAmAttacker){
+          /* delta vs scheduled launch: late pull-back (-90..) = timed dodge,
+             earlier = flinch. Yank NOW so the move feels instant. */
           var delta = Math.round(now - g.onsetAt);
-          tbSetArm(0,"retreat"); tbBuzz(15);
+          if (g.retreatSentFor === rg.exchange) return;
+          g.retreatSentFor = rg.exchange;
+          tbSetArm(0,"retreat"); tbArmJerk(0,"tb-flinch-jerk"); tbBuzz(15);
           try{ tbOn.ref.update({ retreat:{ id:rg.exchange, by:tbOn.role, delta:delta } }); }catch(e){}
-        } else if (g.phase==="windup" && !iAmAttacker){
-          // tapped before the strike appeared: flinch, timed locally negative
-          var d2 = Math.round(now - (g.onsetAt||now));
-          tbSetArm(0,"retreat");
-          try{ tbOn.ref.update({ retreat:{ id:rg.exchange, by:tbOn.role, delta:d2 } }); }catch(e){}
         }
       }
       function tbOnlineFake(side){
         var g = tb.game; if (!g || side!==0 || !tbOn || !tbOn.room) return;
         if (g.phase!=="idle" || tbOn.room.game.attacker!==tbOn.role) return;
         if (performance.now() < (g.fakeReadyAt||0)) return;
-        g.fakeReadyAt = performance.now()+1400;
+        g.fakeReadyAt = performance.now()+1500;
         tbSetArm(0,"cock");
         tbOnlineWriteExchange("fake");
       }
@@ -20377,14 +20779,35 @@ function playRaceBatCrack() {
           var delay = Math.max(0, onsetLocal - Date.now());
           g.phase = "windup"; g.onsetAt = performance.now()+delay;
           var atkSide = tbRoleSide(room.game.attacker);
+          var defSide = 1-atkSide;
+          tbSyncDuelUI();
+          /* pull-back telegraph, synced to the scheduled launch */
+          var pullDelay = Math.max(0, delay - TB_PULL);
+          var tp = setTimeout(function(){
+            if (!tb.game || tb.phase!=="duel" || g.phase!=="windup") return;
+            tbSetArm(atkSide,"cock"); tbSndPull();
+          }, pullDelay);
+          tbOn.timers.push(tp);
           var t = setTimeout(function(){
             if (!tb.game || tb.phase!=="duel") return;
             if (ex.type==="slap"){
+              if (g.phase!=="windup") return;
               g.phase="strike"; g.onsetAt=performance.now();
               tbSetArm(atkSide,"strike"); tbSndWhoosh(); tbSyncDuelUI();
+              /* defender knows instantly if they never moved: contact feel
+                 at the contact frame, result confirms score right after */
+              var tc = setTimeout(function(){
+                if (!tb.game || tb.phase!=="duel" || g.phase!=="strike") return;
+                if (defSide===0 && g.retreatSentFor!==ex.id){
+                  tbImpactFx(defSide,false); tbFlashHand(defSide); tbShakeDuel(); tbSndSlap();
+                  tbSetArm(defSide,"recoil"); tbArmJerk(defSide,"tb-hit-jerk"); tbBuzz(80);
+                  tbBanner("💥 SLAP! +1", 620, 170, "tb-banner-slap"); g.contactShownFor = ex.id;
+                }
+              }, TB_WINDOW_ONLINE);
+              tbOn.timers.push(tc);
             } else if (ex.type==="fake"){
-              tbSetArm(atkSide,"cock");
-              setTimeout(function(){ if (tb.game && g.phase==="windup") tbSetArm(atkSide,"idle"); }, 200);
+              tbSetArm(atkSide,"cock"); tbSyncDuelUI();
+              setTimeout(function(){ if (tb.game && g.phase==="windup"){ tbSetArm(atkSide,"idle"); } }, 360);
             }
           }, delay);
           tbOn.timers.push(t);
@@ -20447,7 +20870,7 @@ function playRaceBatCrack() {
         // slap
         if (retreat){
           var d = retreat.delta;
-          if (d < TB_ANTIGUESS) resolve("flinch", d);
+          if (d < -TB_EARLY) resolve("flinch", d);
           else if (d <= TB_WINDOW_ONLINE) resolve("dodge", d);
           else if (d <= TB_WINDOW_ONLINE+TB_GRACE) resolve("graze", d);
           else resolve("hit", d);
@@ -20459,7 +20882,7 @@ function playRaceBatCrack() {
           var r = tbOn.room.retreat && tbOn.room.retreat.id===ex.id ? tbOn.room.retreat : null;
           if (!r){ resolve("hit", null); return; }
           var d2 = r.delta;
-          if (d2 < TB_ANTIGUESS) resolve("flinch", d2);
+          if (d2 < -TB_EARLY) resolve("flinch", d2);
           else if (d2 <= TB_WINDOW_ONLINE) resolve("dodge", d2);
           else if (d2 <= TB_WINDOW_ONLINE+TB_GRACE) resolve("graze", d2);
           else resolve("hit", d2);
@@ -20481,20 +20904,25 @@ function playRaceBatCrack() {
         var defSide = 1-atkSide;
         g.phase = "reset";
         if (res.outcome==="hit"){
-          tbSetArm(atkSide,"strike"); tbFlashHand(defSide); tbShakeDuel(); tbSndSlap();
-          if (defSide===0) tbBuzz(70);
+          tbSetArm(atkSide,"strike");
+          if (g.contactShownFor!==res.id){
+            tbImpactFx(defSide,false); tbFlashHand(defSide); tbShakeDuel(); tbSndSlap();
+            tbSetArm(defSide,"recoil"); tbArmJerk(defSide,"tb-hit-jerk");
+            tbBanner("💥 SLAP! +1", 620, 170, "tb-banner-slap");
+            if (defSide===0) tbBuzz(80);
+          }
+          tbScorePop(atkSide, "+1");
           tbOnlineSyncGame(room);
-          tbLater(320, function(){ tbSetArm(defSide,"retreat"); });
         } else if (res.outcome==="dodge" || res.outcome==="graze"){
-          tbSetArm(defSide,"retreat"); tbSetArm(atkSide,"strike");
-          tbBanner(res.outcome==="graze"?"GRAZE!":"MISSED!", 650); tbWipe(); tbSndGasp();
+          tbSetArm(defSide,"retreat"); tbArmJerk(defSide,"tb-flinch-jerk"); tbSetArm(atkSide,"strike");
+          tbBanner((res.outcome==="graze"?"GRAZE!":"MISSED!")+"<small>ROLES SWAP</small>", 720); tbWipe(); tbSndWhoosh(); tbSndGasp();
           if (res.delta!=null && res.delta>0){
             var p=g.players[defSide];
             if (p.fastest==null||res.delta<p.fastest) p.fastest=res.delta;
           }
           tbOnlineSyncGame(room);
         } else if (res.outcome==="flinch"){
-          tbSetArm(defSide,"retreat"); tbSndFlinch();
+          tbSetArm(defSide,"retreat"); tbArmJerk(defSide,"tb-flinch-jerk"); tbSndFlinch();
           tbOnlineSyncGame(room);
           tbBanner("FLINCH! " + g.players[defSide].flinches + "/3", 620);
         } else if (res.outcome==="trick"){
@@ -20504,16 +20932,19 @@ function playRaceBatCrack() {
           tbSetArm(defSide,"shackled"); tbSetArm(atkSide,"cock"); tbSndClank();
           tbBanner(tbEsc(w.name) + "<small>✨ " + tbEsc(w.trick.name) + " ✨</small>", 1250);
           tbLater(620, function(){ tbPropFx(w.trick.prop); tbTone(880,0.35,"triangle",0.2,1320); });
+          tbLater(1020, function(){ tbSetArm(atkSide,"strike"); tbSndWhoosh(); });
           tbLater(1280, function(){
-            tbFlashHand(defSide); tbShakeDuel(); tbSndSlap(); tbSetArm(atkSide,"strike");
-            if (defSide===0) tbBuzz(70);
+            tbImpactFx(defSide,true); tbFlashHand(defSide); tbShakeDuel(); tbSndSlap(); tbSetArm(atkSide,"strike");
+            tbSetArm(defSide,"recoil"); tbArmJerk(defSide,"tb-hit-jerk");
+            tbBanner("💥 SLAP! +1", 700, 170, "tb-banner-slap"); tbScorePop(atkSide, "+1");
+            if (defSide===0) tbBuzz(80);
           });
         } else if (res.outcome==="fakehold"){
-          tbSetArm(atkSide,"idle");
+          tbSetArm(atkSide,"idle"); tbBanner("NO BITE", 420);
           tbOnlineSyncGame(room);
         }
         var over = room.phase==="over";
-        tbLater(res.outcome==="trick"?2100:780, function(){
+        tbLater(res.outcome==="trick"?2200:920, function(){
           if (!tb.game || tb.phase!=="duel") return;
           if (over){ tbOnlineSyncGame(tbOn.room); tbMatchOver(tbRoleSide(tbOn.room.game.winner)); return; }
           g.phase="idle"; tbSetArm(0,"idle"); tbSetArm(1,"idle"); tbSyncDuelUI();
@@ -20602,7 +21033,7 @@ function playRaceBatCrack() {
         open: openTradingBlows,
         roster: TB_ROSTER,
         state: function(){ return tb; },
-        online: function(){ return tbOn; },
+        online: function(){ return tbOn; }, sndLog: function(){ return tbSndLog.slice(); },
         tap: tbTap, fake: tbFake, start: tbStartMatch,
         startBot: function(diff,count){ tb.diff=diff||"hard"; tb.count=count||10; tb.mode="bot";
           tbStartMatch({mode:"bot",count:tb.count,players:[{wid:tb.pickYou,label:"You"},{wid:tb.pickBot,label:"Bot"}]}); },
@@ -20614,6 +21045,156 @@ function playRaceBatCrack() {
             players:[{wid:attackerWid,label:"You"},{wid:"luis-leon",label:"Bot"}]});
           setTimeout(function(){ tb.game.players[1].flinches=2; tbFlinch(1); }, 900);
         }
+      };
+
+      /* ===== Alley Defense in MORE (ad.js) — delimited insertion =====
+         Da House of Payne Alley Defense is the standalone Godot build at
+         https://framedbychase.github.io/alley-defense/ embedded in an
+         iframe. Why iframe over link-out: BACK returns to MORE in one tap
+         (link-out strands the player in a new tab/page with no way back
+         into Title Chase), the slim bar is always visible so nobody is
+         trapped, and GitHub Pages sends no framing headers that block it.
+         The Godot shell's own rotate overlay keeps working inside the
+         frame. Deliberately NO allow="fullscreen" on the iframe: the
+         shell's first-tap fullscreen would fullscreen the iframe alone
+         and hide the BACK bar (trapped until exit gesture). Fullscreen
+         goes through the parent ⛶ button on #ad-screen instead, so the
+         bar — and BACK — stays visible inside fullscreen.
+         Saves: when Title Chase is served from framedbychase.github.io
+         the iframe is SAME-ORIGIN with standalone Alley Defense, so its
+         Godot IndexedDB saves are literally the same saves — progress
+         carries both ways with no bridge. Base-game coins do NOT carry
+         (no postMessage API exists in the Godot build; see report).
+         Leaving via BACK unloads the iframe (about:blank) so Godot audio
+         and CPU stop instead of running behind MORE; re-entry reloads
+         (browser-cached) and saved progress is intact. */
+      var AD_BASE_URL = "https://framedbychase.github.io/alley-defense/";
+      var adState = { open: false, code: "", loaded: false, loadTimer: 0, noteTimer: 0 };
+
+      function adUrl(code) {
+        var c = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        return AD_BASE_URL + (c ? "?advs=" + encodeURIComponent(c) : "");
+      }
+      function adEl(id) { return document.getElementById(id); }
+      function adShowNote(msg) {
+        var note = adEl("ad-note");
+        if (!note) return;
+        note.textContent = msg;
+        note.hidden = false;
+        clearTimeout(adState.noteTimer);
+        adState.noteTimer = setTimeout(function () { note.hidden = true; }, 4500);
+      }
+      function adSetVeil(show, retry) {
+        var veil = adEl("ad-veil");
+        if (veil) veil.hidden = !show;
+        var r = adEl("ad-retry");
+        if (r) r.hidden = !retry;
+      }
+      function adLoad(code) {
+        var frame = adEl("ad-frame");
+        if (!frame) return;
+        adState.code = String(code || "").toUpperCase();
+        adState.loaded = false;
+        adSetVeil(true, false);
+        var sub = adEl("ad-veil-sub");
+        if (sub) sub.textContent = adState.code
+          ? "Joining versus room " + adState.code + " — loading the arena…"
+          : "Loading the arena… first load can take a bit on phone data.";
+        frame.src = adUrl(adState.code);
+        clearTimeout(adState.loadTimer);
+        adState.loadTimer = setTimeout(function () {
+          if (adState.open && !adState.loaded) {
+            adSetVeil(true, true);
+            if (sub) sub.textContent = "Still loading — check your connection, tap Retry, or use ↗ to open Alley Defense standalone. ← MORE always takes you back.";
+          }
+        }, 20000);
+      }
+      function openAlleyDefense(code) {
+        adState.open = true;
+        /* showScreen("ad") also stops menu music: "ad" is not a
+           MENU_MUSIC_SCREENS entry, so musicSync() pauses the playlist
+           and Alley Defense's own audio owns the phone. */
+        showScreen("ad");
+        var frame = adEl("ad-frame");
+        var want = adUrl(code);
+        if (!frame || frame.src !== want) adLoad(code);
+      }
+      function closeAlleyDefense() {
+        adState.open = false;
+        clearTimeout(adState.loadTimer);
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            var p = document.exitFullscreen();
+            if (p && p.catch) p.catch(function () {});
+          }
+        } catch (e) {}
+        var frame = adEl("ad-frame");
+        if (frame) frame.src = "about:blank"; /* stop Godot audio/CPU behind MORE */
+        adState.loaded = false;
+        adSetVeil(true, false);
+        openMore();
+      }
+      function adTryFullscreen() {
+        var scr = adEl("ad-screen");
+        var req = scr && (scr.requestFullscreen || scr.webkitRequestFullscreen);
+        if (!req) {
+          adShowNote("iPhone Safari can't fullscreen this — turn the phone sideways for the biggest view, or tap ↗ to open Alley Defense standalone.");
+          return;
+        }
+        try {
+          var p = req.call(scr);
+          var lock = function () {
+            try {
+              if (screen.orientation && screen.orientation.lock) {
+                var lp = screen.orientation.lock("landscape");
+                if (lp && lp.catch) lp.catch(function () {});
+              }
+            } catch (e) {}
+          };
+          if (p && p.then) p.then(lock).catch(function () {
+            adShowNote("Fullscreen was blocked — turn the phone sideways, or tap ↗ to open Alley Defense standalone.");
+          });
+          else lock();
+        } catch (e) {
+          adShowNote("Fullscreen isn't available here — turn the phone sideways, or tap ↗ to open Alley Defense standalone.");
+        }
+      }
+      (function adWire() {
+        var frame = adEl("ad-frame");
+        if (frame) frame.addEventListener("load", function () {
+          /* about:blank also fires load after BACK — only a real AD
+             document counts, and only while the screen is open. */
+          if (!adState.open) return;
+          if (!frame.src || frame.src.indexOf(AD_BASE_URL) !== 0) return;
+          adState.loaded = true;
+          clearTimeout(adState.loadTimer);
+          adSetVeil(false, false);
+        });
+        var back = adEl("ad-back");
+        if (back) back.addEventListener("click", closeAlleyDefense);
+        var full = adEl("ad-full");
+        if (full) full.addEventListener("click", adTryFullscreen);
+        var retry = adEl("ad-retry");
+        if (retry) retry.addEventListener("click", function () { adLoad(adState.code); });
+        var open = adEl("ad-open");
+        if (open) open.href = AD_BASE_URL;
+      })();
+      /* Deep link ?advs=CODE on the Title Chase URL: land straight in
+         Alley Defense with the code forwarded into the iframe, same as
+         ?tb= / ?race= / ?room= for the other games. Codes are 4 chars
+         from AD's alphabet; accept 4-8 alphanumerics defensively. */
+      (function adDeepLink() {
+        try {
+          var m = (window.location.search || "").match(/[?&]advs=([A-Za-z0-9]{4,8})/);
+          if (!m) return;
+          openAlleyDefense(m[1].toUpperCase());
+        } catch (e) {}
+      })();
+      window.AlleyDefenseMore = {
+        open: openAlleyDefense,
+        close: closeAlleyDefense,
+        url: adUrl,
+        state: function () { return { open: adState.open, code: adState.code, loaded: adState.loaded }; }
       };
 
       // Deep-link join: a friend who opens a shared invite link lands
