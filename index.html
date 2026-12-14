@@ -2419,6 +2419,46 @@ img.ee-ava-luis-leon { object-position:50% 22% !important; }
 .ee-hand .ee-card { width:88px; height:130px; }
 .ee-actions { min-height:46px; }
 
+/* responsive hand fit: fan always inside the phone, any hand size.
+   --cw/--step/--cs computed in eeRenderTable from viewport width. */
+.ee-hand { overflow:visible; flex-direction:column; align-items:center; justify-content:flex-end;
+  min-height:0; padding:16px 4px calc(6px + env(safe-area-inset-bottom)); flex:none; }
+.ee-hand-row { display:flex; justify-content:center; align-items:flex-end; max-width:100%; }
+.ee-hand-row2 { margin-top:-44px; position:relative; z-index:2; }
+.ee-hand .ee-card { width:var(--cw,88px); height:calc(var(--cw,88px) * 1.477);
+  margin-left:calc(var(--step,54px) - var(--cw,88px)); border-radius:calc(14px * var(--cs,1)); }
+.ee-hand .ee-card:first-child { margin-left:0; }
+.ee-hand .ee-card:last-child { margin-right:0; }
+.ee-hand .ee-card .ee-num { font-size:calc(2rem * var(--cs,1)); }
+.ee-hand .ee-card .ee-sym { font-size:calc(1.7rem * var(--cs,1)); }
+.ee-hand .ee-card .ee-corner { font-size:calc(.95rem * var(--cs,1)); }
+.ee-hand .ee-card .ee-name-strip { font-size:max(.4rem, calc(.46rem * var(--cs,1))); }
+@media (max-height:700px) {
+  .ee-hand .ee-card { width:var(--cw,80px); height:calc(var(--cw,80px) * 1.477); }
+}
+
+/* 8 seats: scale table down so seats + piles + hand all fit cleanly */
+.ee-table-many .ee-opps { min-height:0; }
+.ee-table-many .ee-opp .ee-ava { width:38px; height:38px; }
+.ee-table-many .ee-card.ee-big { width:92px; height:136px; }
+.ee-table-many .ee-dir { font-size:1.15rem; }
+.ee-table-many .ee-status { font-size:.98rem; }
+.ee-table-many .ee-actions { min-height:42px; }
+.ee-table-many .ee-act-btn { padding:.5rem 1rem; font-size:1rem; }
+.ee-table-many .ee-me .ee-ava { width:40px; height:40px; }
+.ee-table-many .ee-center { gap:.2rem; min-height:0; }
+.ee-center { min-height:0; }
+@media (max-height:700px) {
+  .ee-opps { min-height:0; } .ee-opp .ee-ava { width:46px; height:46px; }
+  .ee-card.ee-big { width:86px; height:127px; }
+  .ee-table-many .ee-card.ee-big { width:78px; height:115px; }
+  .ee-dir { font-size:1.1rem; } .ee-status { font-size:.95rem; }
+  .ee-actions { min-height:40px; } .ee-act-btn { padding:.45rem .95rem; font-size:.98rem; }
+  .ee-me .ee-ava { width:38px; height:38px; }
+  .ee-hand { padding-top:10px; }
+  .ee-hand-row2 { margin-top:-52px; }
+}
+
 </style>
 </head>
   <body>
@@ -22586,15 +22626,40 @@ function playRaceBatCrack() {
           if (order[ca.c] !== order[cb.c]) return order[ca.c] - order[cb.c];
           return String(ca.v).localeCompare(String(cb.v), undefined, { numeric:true });
         });
-        var handHTML = hand.map(function(id, hi){
+        /* responsive hand fit: whole fan inside viewport at any size.
+           Single row while the visible strip per card stays tappable
+           (>=27px); bigger hands split into two overlapping rows. */
+        var hn = hand.length;
+        var avail = Math.max(240, (eeRoot.clientWidth || window.innerWidth || 390) - 48);
+        var rows = 1, perRow = hn, cw = 88, step = 54;
+        if (hn > 1) {
+          step = Math.min(54, (avail - cw) / (hn - 1));
+          if (step < 27) { rows = 2; perRow = Math.ceil(hn / 2); cw = 80;
+            step = perRow > 1 ? Math.min(50, (avail - cw) / (perRow - 1)) : 0; }
+          if (step < 24) { cw = Math.max(58, avail - (perRow - 1) * 24);
+            step = perRow > 1 ? (avail - cw) / (perRow - 1) : 0; }
+        } else { cw = Math.min(88, avail); step = 0; }
+        var handStyle = '--cw:' + cw.toFixed(1) + 'px;--step:' + step.toFixed(1) +
+          'px;--cs:' + (cw / 88).toFixed(3);
+        var cardHTMLs = hand.map(function(id, hi){
           var c = g.cards[id];
           var playable = myTurn && eePlayable(g, c) && (g.phase !== "drawn" || g.drawnId === id);
-          var mid = (hand.length - 1) / 2;
-          var rot = Math.max(-9, Math.min(9, (hi - mid) * 2.2));
-          var dip = Math.abs(hi - mid) * 2.5;
+          var inRow = rows === 2 ? (hi % perRow) : hi;
+          var rowN = rows === 2 ? Math.min(perRow, hn - Math.floor(hi / perRow) * perRow) : hn;
+          var mid = (rowN - 1) / 2;
+          var rotStep = Math.min(2.2, 15 / Math.max(1, rowN));
+          var rot = Math.max(-8, Math.min(8, (inRow - mid) * rotStep));
+          var dip = Math.min(7, Math.abs(inRow - mid) * 1.6);
           return eeCardHTML(c, { cardId:id, playable:playable, dim:myTurn && !playable, drawn:g.drawnId===id })
             .replace('class="ee-card', 'style="--rot:' + rot.toFixed(1) + 'deg;--dip:' + dip.toFixed(1) + 'px" class="ee-card');
-        }).join("");
+        });
+        var handHTML;
+        if (rows === 2) {
+          handHTML = '<div class="ee-hand-row">' + cardHTMLs.slice(0, perRow).join("") + '</div>' +
+            '<div class="ee-hand-row ee-hand-row2">' + cardHTMLs.slice(perRow).join("") + '</div>';
+        } else {
+          handHTML = '<div class="ee-hand-row">' + cardHTMLs.join("") + '</div>';
+        }
         var actions = "";
         if (g.eliteSeat === me && !g.eliteCalled && g.players[me].hand.length === 1)
           actions += '<button type="button" class="ee-act-btn ee-act-elite" data-ee-elite="1">ELITE! 🃏</button>';
@@ -22610,7 +22675,7 @@ function playRaceBatCrack() {
         var timer = "";
         if (ee.mode === "online" && g.phase !== "over" && g.deadline)
           timer = '<span class="ee-timer" id="ee-timer"></span>';
-        eeRoot.innerHTML = '<div class="ee-table ee-felt">' +
+        eeRoot.innerHTML = '<div class="ee-table ee-felt' + (opps.length > 3 ? " ee-table-many" : "") + '">' +
           '<div class="ee-topbar" style="max-width:none;margin:0"><button type="button" class="ee-ghost" data-ee-quit="1">←</button>' +
           '<span class="ee-spacer"></span><span style="font-weight:1000;color:#ffd166">🃏 ELITE EIGHT</span>' +
           (ee.mode==="online" && ee.online ? '<span style="font-weight:900">· ' + eeEsc(ee.online.code) + '</span>' : "") + '</div>' +
@@ -22630,7 +22695,7 @@ function playRaceBatCrack() {
             '<div class="ee-ava"><img class="ee-ava-' + g.players[me].wrestler + '" src="' + eeFace(g.players[me].wrestler) + '" alt=""></div>' +
             '<span class="ee-me-name">' + eeEsc(g.players[me].name) + (g.players[me].wins ? ' 🏆' + g.players[me].wins : "") + '</span>' +
             (g.players[me].hand.length===1 ? '<span class="ee-elite-badge">ELITE!</span>' : "") + timer + '</div>' +
-          '<div class="ee-hand">' + handHTML + '</div>' +
+          '<div class="ee-hand" style="' + handStyle + '">' + handHTML + '</div>' +
           (ee.wildCard ? eeWildPickerHTML() : "") +
           (ee._callout ? '<div class="ee-callout">' + eeEsc(ee._callout) + '</div>' : "") +
           '</div>';
