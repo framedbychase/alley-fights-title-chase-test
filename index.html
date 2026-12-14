@@ -22700,7 +22700,7 @@ function playRaceBatCrack() {
           (ee._callout ? '<div class="ee-callout">' + eeEsc(ee._callout) + '</div>' : "") +
           '</div>';
         eeWireTable();
-        if (ee._callout){ var co = ee._callout; eeLater(950, function(){ if (ee && ee._callout === co){ ee._callout = ""; if (ee.screen==="table") eeRenderTable(); } }); }
+        if (ee._callout){ var co = ee._callout; eeLater(ee.mode==="online" ? 950 : 1750, function(){ if (ee && ee._callout === co){ ee._callout = ""; if (ee.screen==="table") eeRenderTable(); } }); }
         eeTickTimer();
       }
       function eeWildPickerHTML(){
@@ -22819,7 +22819,7 @@ function playRaceBatCrack() {
         g.players.forEach(function(p, i){
           if (!p.bot || i === seat) return;
           if (Math.random() < eeBotCatchChance(p.diff))
-            eeLater(900 + Math.random()*900, function(){
+            eeLater(1400 + Math.random()*1000, function(){
               if (ee && ee.game === g && g.eliteSeat === seat && !g.eliteCalled){
                 eeApplyIntent(i, { type:"catch" });
               }
@@ -22830,7 +22830,7 @@ function playRaceBatCrack() {
         var g = ee.game; if (!g || g.phase === "over") return;
         var p = g.players[g.turn];
         if (!p.bot) return;
-        var delay = ee._fastBots ? 60 : 520 + Math.random()*430;
+        var delay = ee._fastBots ? 60 : 1400 + Math.random()*1000;
         eeLater(delay, function(){
           if (!ee || ee.game !== g || g.phase === "over" || g.players[g.turn] !== p) return;
           var move = eeBotMove(g, g.turn);
@@ -22838,7 +22838,7 @@ function playRaceBatCrack() {
           eeApplyIntent(seat, move);
           /* bot ELITE call (sometimes misses) */
           if (g.eliteSeat === seat && !g.eliteCalled && !eeBotEliteMiss(p.diff))
-            eeLater(350, function(){ if (ee && ee.game === g) eeApplyIntent(seat, { type:"elite" }); });
+            eeLater(700, function(){ if (ee && ee.game === g) eeApplyIntent(seat, { type:"elite" }); });
         });
       }
       function eeRenderWin(){
@@ -23208,7 +23208,7 @@ function playRaceBatCrack() {
         var botTurn = p.bot || away;
         if (botTurn && !on._botBusy){
           on._botBusy = true;
-          var delay = ee._fastBots ? 60 : 520 + Math.random()*430;
+          var delay = ee._fastBots ? 60 : 1400 + Math.random()*1000;
           setTimeout(function(){
             on._botBusy = false;
             if (!ee.online || ee.online !== on || !on.host) return;
