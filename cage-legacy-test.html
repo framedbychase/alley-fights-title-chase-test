@@ -55,11 +55,13 @@
   #rotate .phone{font-size:64px;animation:tilt 1.6s ease-in-out infinite}
   @keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
   #rotate p{margin-top:16px;font-size:19px;font-weight:800;line-height:1.5}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(0,0,0,.55) 100%)}
   @media (orientation:portrait){#rotate{display:flex}}
 </style>
 </head>
 <body>
 <div id="game"></div>
+<div id="vignette"></div>
 
 <div id="hud" class="hidden">
   <div class="fighterHud">
@@ -132,42 +134,72 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
 document.getElementById('game').appendChild(renderer.domElement);
 
 var scene = new THREE.Scene();
 scene.background = new THREE.Color(0x07070c);
-scene.fog = new THREE.Fog(0x07070c, 16, 34);
+scene.fog = new THREE.FogExp2(0x07070c, 0.028);
 var camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 80);
 camera.position.set(0, 3.4, 9.5);
 
-scene.add(new THREE.AmbientLight(0x8899bb, 0.55));
-var spot = new THREE.SpotLight(0xfff2d0, 1.55, 40, 0.62, 0.45, 1);
+var hemi = new THREE.HemisphereLight(0x9db4d8, 0x1a140d, 0.34);
+scene.add(hemi);
+var spot = new THREE.SpotLight(0xfff0d4, 1.65, 42, 0.58, 0.5, 1);
 spot.position.set(0, 11, 2.5);
 spot.castShadow = true;
-spot.shadow.mapSize.set(1024,1024);
+spot.shadow.mapSize.set(2048,2048);
+spot.shadow.bias=-0.0004;
 scene.add(spot); scene.add(spot.target);
-var rim = new THREE.PointLight(0xf5c542, 0.7, 22); rim.position.set(-7,4,-6); scene.add(rim);
-var rim2 = new THREE.PointLight(0x4466ff, 0.55, 22); rim2.position.set(7,4,-6); scene.add(rim2);
+var key2 = new THREE.SpotLight(0xdfe9ff, 0.5, 40, 0.7, 0.8, 1);
+key2.position.set(-8,7,7); scene.add(key2); scene.add(key2.target);
+var rim = new THREE.PointLight(0xf5c542, 1.15, 24); rim.position.set(-7,4.2,-6); scene.add(rim);
+var rim2 = new THREE.PointLight(0x4466ff, 0.95, 24); rim2.position.set(7,4.2,-6); scene.add(rim2);
+var camPunch=0;
+/* Screen grade: large/desktop displays blew out (white canvas, glowing screen).
+   Phone keeps the approved brighter grade; >=1100px wide gets a darker grade. */
+function applyScreenGrade(){
+  var big = innerWidth>=1100;
+  renderer.toneMappingExposure = big?0.76:1.02;
+  hemi.intensity = big?0.20:0.34;
+  spot.intensity = big?1.08:1.65;
+  key2.intensity = big?0.32:0.5;
+  rim.intensity = big?0.7:1.15;
+  rim2.intensity = big?0.55:0.95;
+}
+applyScreenGrade();
 
 /* ================= Canvas textures ================= */
 function canvasTex(w,h,draw){
   var c=document.createElement('canvas'); c.width=w; c.height=h;
   draw(c.getContext('2d'),w,h);
-  var t=new THREE.CanvasTexture(c); t.anisotropy=4; return t;
+  var t=new THREE.CanvasTexture(c); t.anisotropy=4; t.encoding=THREE.sRGBEncoding; return t;
 }
 var floorTex = canvasTex(1024,1024,function(g,w,h){
-  g.fillStyle='#2a2c33'; g.fillRect(0,0,w,h);
+  g.fillStyle='#22242b'; g.fillRect(0,0,w,h);
   for(var i=0;i<9000;i++){ g.fillStyle='rgba('+(40+Math.random()*40|0)+','+(42+Math.random()*40|0)+','+(50+Math.random()*40|0)+',0.5)';
     g.fillRect(Math.random()*w,Math.random()*h,3,3); }
   g.strokeStyle='rgba(245,197,66,0.9)'; g.lineWidth=10;
   g.beginPath(); g.arc(w/2,h/2,330,0,Math.PI*2); g.stroke();
   g.strokeStyle='rgba(255,255,255,0.16)'; g.lineWidth=4;
   g.beginPath(); g.arc(w/2,h/2,300,0,Math.PI*2); g.stroke();
-  g.fillStyle='#f5c542'; g.textAlign='center';
+  g.fillStyle='rgba(205,158,44,0.92)'; g.textAlign='center';
   g.font='italic 900 118px Arial'; g.fillText('CAGE', w/2, h/2-28);
   g.font='italic 900 118px Arial'; g.fillText('LEGACY', w/2, h/2+92);
   g.font='700 34px Arial'; g.fillStyle='rgba(255,255,255,0.75)';
   g.fillText('• MMA •', w/2, h/2+152);
+  /* scuffs, sweat sheen patches, worn canvas */
+  for(var i2=0;i2<260;i2++){ g.strokeStyle='rgba(12,12,16,'+(0.05+Math.random()*0.16)+')'; g.lineWidth=1+Math.random()*3;
+    var sx=Math.random()*w, sy=Math.random()*h; g.beginPath(); g.moveTo(sx,sy);
+    g.lineTo(sx+(Math.random()-0.5)*130, sy+(Math.random()-0.5)*36); g.stroke(); }
+  for(var i3=0;i3<46;i3++){ var gx=Math.random()*w, gy=Math.random()*h, gr=24+Math.random()*80;
+    var grad=g.createRadialGradient(gx,gy,2,gx,gy,gr);
+    grad.addColorStop(0,'rgba(190,205,225,0.10)'); grad.addColorStop(1,'rgba(190,205,225,0)');
+    g.fillStyle=grad; g.beginPath(); g.arc(gx,gy,gr,0,Math.PI*2); g.fill(); }
+  for(var i4=0;i4<900;i4++){ g.fillStyle='rgba(255,255,255,'+(Math.random()*0.05)+')';
+    g.fillRect(Math.random()*w,Math.random()*h,2,2); }
 });
 var fenceTex = canvasTex(256,256,function(g,w,h){
   g.clearRect(0,0,w,h);
@@ -179,26 +211,51 @@ var fenceTex = canvasTex(256,256,function(g,w,h){
   }
 });
 fenceTex.wrapS=fenceTex.wrapT=THREE.RepeatWrapping; fenceTex.repeat.set(6,2);
+function skinShade(g,w,h,base){
+  g.fillStyle=base; g.fillRect(0,0,w,h);
+  for(var i=0;i<2600;i++){ g.fillStyle='rgba('+(Math.random()<0.5?'0,0,0':'255,235,215')+','+(Math.random()*0.055)+')';
+    g.fillRect(Math.random()*w,Math.random()*h,2.4,2.4); }
+  /* muscle shading bands + veins */
+  for(var b=0;b<6;b++){ var grd=g.createLinearGradient(0,b*44,0,b*44+44);
+    grd.addColorStop(0,'rgba(0,0,0,0.13)'); grd.addColorStop(0.45,'rgba(255,240,220,0.045)'); grd.addColorStop(1,'rgba(0,0,0,0.13)');
+    g.fillStyle=grd; g.fillRect(0,b*44,w,44); }
+  g.strokeStyle='rgba(70,90,120,0.35)'; g.lineWidth=1.6;
+  for(var v=0;v<9;v++){ g.beginPath(); var vx=20+Math.random()*(w-40); g.moveTo(vx,0);
+    g.bezierCurveTo(vx+16,h*0.33,vx-16,h*0.66,vx+8,h); g.stroke(); }
+}
+function skinTex(base){ return canvasTex(256,256,function(g,w,h){ skinShade(g,w,h,base); }); }
 function tattooTex(base, ink){
   return canvasTex(256,256,function(g,w,h){
-    g.fillStyle=base; g.fillRect(0,0,w,h);
-    g.strokeStyle=ink; g.fillStyle=ink; g.lineWidth=5;
-    for(var i=0;i<7;i++){
-      g.beginPath();
-      g.arc(30+i*34, 60+((i%3)*55), 24, Math.PI*0.15, Math.PI*1.5);
-      g.stroke();
-      g.beginPath();
-      g.moveTo(10+i*36,210); g.quadraticCurveTo(28+i*36,150,46+i*36,215);
-      g.stroke();
+    skinShade(g,w,h,base);
+    g.strokeStyle=ink; g.fillStyle=ink;
+    /* tribal sleeve bands + flame shapes */
+    for(var i=0;i<8;i++){
+      g.lineWidth=7-(i%3);
+      g.beginPath(); g.arc(18+i*32, 52+((i%3)*58), 26, Math.PI*0.1, Math.PI*1.55); g.stroke();
+      g.beginPath(); g.moveTo(4+i*34,232);
+      g.quadraticCurveTo(20+i*34,140+((i%2)*36),40+i*34,238);
+      g.quadraticCurveTo(24+i*34,196,4+i*34,232); g.fill();
     }
-    g.font='900 44px Arial'; g.textAlign='center'; g.fillText('★',128,120);
+    g.beginPath(); g.arc(128,118,40,0,Math.PI*2); g.lineWidth=6; g.stroke();
+    g.font='900 52px Arial'; g.textAlign='center'; g.fillText('★',128,138);
+    g.font='900 25px Arial'; g.fillText('FORGE',128,205);
   });
 }
 function shortsTex(main, trim, label){
   return canvasTex(256,256,function(g,w,h){
     g.fillStyle=main; g.fillRect(0,0,w,h);
-    g.fillStyle=trim; g.fillRect(0,0,w,26); g.fillRect(0,h-30,w,30);
-    g.font='italic 900 40px Arial'; g.textAlign='center'; g.fillText(label,w/2,140);
+    /* fabric weave + folds */
+    for(var i=0;i<2400;i++){ g.fillStyle='rgba('+(Math.random()<0.5?'0,0,0':'255,255,255')+','+(Math.random()*0.06)+')';
+      g.fillRect(Math.random()*w,Math.random()*h,2,2); }
+    for(var f=0;f<9;f++){ var grd=g.createLinearGradient(f*30,0,f*30+30,0);
+      grd.addColorStop(0,'rgba(0,0,0,0.30)'); grd.addColorStop(0.5,'rgba(255,255,255,0.045)'); grd.addColorStop(1,'rgba(0,0,0,0.30)');
+      g.fillStyle=grd; g.fillRect(f*30,26,30,h-56); }
+    g.fillStyle=trim; g.fillRect(0,0,w,30); g.fillRect(0,h-34,w,34);
+    g.fillStyle='rgba(0,0,0,0.55)'; g.fillRect(0,30,w,4); g.fillRect(0,h-38,w,4);
+    g.strokeStyle='rgba(255,255,255,0.5)'; g.lineWidth=2; g.setLineDash([6,5]);
+    g.beginPath(); g.moveTo(0,40); g.lineTo(w,40); g.moveTo(0,h-46); g.lineTo(w,h-46); g.stroke(); g.setLineDash([]);
+    g.fillStyle=trim; g.font='italic 900 42px Arial'; g.textAlign='center'; g.fillText(label,w/2,146);
+    g.font='900 19px Arial'; g.fillText('CAGE LEGACY',w/2,182);
   });
 }
 
@@ -206,7 +263,7 @@ function shortsTex(main, trim, label){
 var CAGE_R = 5.4;
 var floor = new THREE.Mesh(
   new THREE.CircleGeometry(CAGE_R+0.55, 8),
-  new THREE.MeshStandardMaterial({map:floorTex, roughness:0.92, metalness:0.02})
+  new THREE.MeshStandardMaterial({map:floorTex, color:0x8f959f, roughness:0.92, metalness:0.0})
 );
 floor.rotation.x = -Math.PI/2; floor.rotation.z = Math.PI/8;
 floor.receiveShadow = true;
@@ -219,7 +276,7 @@ apron.rotation.x=-Math.PI/2; apron.position.y=-0.03; scene.add(apron);
 
 var postMat = new THREE.MeshStandardMaterial({color:0x15161c, roughness:0.55, metalness:0.5});
 var padMat  = new THREE.MeshStandardMaterial({color:0x8a6414, roughness:0.8});
-var fenceMat = new THREE.MeshBasicMaterial({map:fenceTex, transparent:true, opacity:0.5, side:THREE.DoubleSide, depthWrite:false});
+var fenceMat = new THREE.MeshStandardMaterial({map:fenceTex, transparent:true, opacity:0.62, side:THREE.DoubleSide, depthWrite:false, roughness:0.32, metalness:0.85, color:0xd7dee8});
 var posts=[];
 for(var i=0;i<8;i++){
   var a = (i/8)*Math.PI*2 + Math.PI/8;
@@ -235,7 +292,7 @@ for(var j=0;j<8;j++){
   var mid=p1.clone().add(p2).multiplyScalar(0.5);
   var len=p1.distanceTo(p2);
   var pm=fenceMat;
-  if(mid.z>2.6){ pm=fenceMat.clone(); pm.opacity=0.13; }
+  if(mid.z>2.6){ pm=fenceMat.clone(); pm.opacity=0.15; }
   var panel=new THREE.Mesh(new THREE.PlaneGeometry(len,2.3), pm);
   panel.position.set(mid.x,1.28,mid.z);
   panel.lookAt(0,1.28,0);
@@ -249,20 +306,52 @@ for(var j=0;j<8;j++){
 /* crowd: rings of dim heads + phone lights */
 (function crowd(){
   var geo=new THREE.SphereGeometry(0.16,6,5);
-  var cols=[0x2c2f3a,0x3a2f2c,0x2c3a33,0x40382a,0x33334a,0x4a2c34];
+  var cols=[0x0a0b10,0x0d0b09,0x090e0b,0x100d08,0x0b0b13,0x110a0d];
   for(var ring=0;ring<3;ring++){
-    var r=9.2+ring*1.7, y=1.1+ring*1.15, n=64+ring*18;
+    var r=10.0+ring*1.8, y=1.35+ring*1.2, n=64+ring*18;
     for(var k=0;k<n;k++){
       var ang=(k/n)*Math.PI*2 + ring*0.13;
       var m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:cols[(k+ring)%cols.length],roughness:1}));
+      m.scale.set(0.92,1.18,0.92);
       m.position.set(Math.cos(ang)*r, y+Math.sin(k*7.3)*0.09, Math.sin(ang)*r);
       scene.add(m);
       if((k*13+ring)%29===0){
         var pl=new THREE.Mesh(new THREE.PlaneGeometry(0.13,0.2),
-          new THREE.MeshBasicMaterial({color:0xcfe4ff}));
+          new THREE.MeshBasicMaterial({color:0x546a84,transparent:true,opacity:0.55}));
         pl.position.copy(m.position); pl.position.y+=0.28; pl.lookAt(0,2,0); scene.add(pl);
       }
     }
+  }
+  /* crowd torsos for depth */
+  var torsoGeo=new THREE.CylinderGeometry(0.20,0.23,0.5,10);
+  for(var ring2=0;ring2<3;ring2++){
+    var r2=10.0+ring2*1.8, y2=1.35+ring2*1.2, n2=64+ring2*18;
+    for(var k2=0;k2<n2;k2+=2){
+      var ang2=(k2/n2)*Math.PI*2 + ring2*0.13;
+      var tm=new THREE.Mesh(torsoGeo,new THREE.MeshStandardMaterial({color:cols[(k2+ring2*2)%cols.length],roughness:1}));
+      tm.scale.set(1.45,1,0.8); tm.lookAt(0,tm.position.y,0);
+      tm.position.set(Math.cos(ang2)*r2, y2-0.44+Math.sin(k2*7.3)*0.09, Math.sin(ang2)*r2); tm.lookAt(0,tm.position.y,0);
+      scene.add(tm);
+    }
+  }
+  /* big screen glow behind cage */
+  var screenTex=canvasTex(512,256,function(g,w,h){
+    var grd=g.createRadialGradient(w/2,h/2,20,w/2,h/2,w/2);
+    grd.addColorStop(0,'#1c1508'); grd.addColorStop(1,'#050508'); g.fillStyle=grd; g.fillRect(0,0,w,h);
+    g.fillStyle='rgba(160,122,40,0.85)'; g.textAlign='center'; g.font='italic 900 74px Arial';
+    g.fillText('CAGE',w/2,h/2-8); g.fillText('LEGACY',w/2,h/2+70);
+    g.fillStyle='rgba(200,200,200,0.45)'; g.font='700 26px Arial'; g.fillText('• MMA •',w/2,h/2+112);
+  });
+  var screen=new THREE.Mesh(new THREE.PlaneGeometry(7.2,3.6),new THREE.MeshBasicMaterial({map:screenTex,fog:false,color:0x4a4234}));
+  screen.position.set(-10.5,7.8,-19); screen.rotation.y=0.42; scene.add(screen);
+  /* volumetric-ish light beams */
+  var beamMat=new THREE.MeshBasicMaterial({color:0xffe9bb,transparent:true,opacity:0.016,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
+  for(var bm=0;bm<4;bm++){
+    var beam=new THREE.Mesh(new THREE.ConeGeometry(2.6,7.2,20,1,true),beamMat);
+    var ba=bm*Math.PI/2+0.4;
+    beam.position.set(Math.cos(ba)*1.7,3.6,Math.sin(ba)*1.7);
+    beam.rotation.z=Math.cos(ba)*0.16; beam.rotation.x=-Math.sin(ba)*0.16;
+    scene.add(beam);
   }
   /* light rig */
   var rigMat=new THREE.MeshStandardMaterial({color:0x101116,roughness:0.6,metalness:0.6});
@@ -318,10 +407,10 @@ function ball(r,material,sx,sy,sz){
   m.scale.set(sx||1,sy||1,sz||1); m.castShadow=true; return m;
 }
 function buildFighter(cfg){
-  var skin=mat(cfg.skin,0.62);
-  var skinTat=new THREE.MeshStandardMaterial({map:tattooTex(cfg.skinCss,'rgba(18,16,22,0.88)'),roughness:0.62});
-  var hairM=mat(cfg.hair,0.9), gloveM=mat(cfg.gloves,0.5), trimM=mat(cfg.trim,0.6);
-  var shortsM=new THREE.MeshStandardMaterial({map:shortsTex(cfg.shortsCss,cfg.trimCss,cfg.label),roughness:0.85});
+  var skin=new THREE.MeshPhysicalMaterial({map:skinTex(cfg.skinCss),roughness:0.52,clearcoat:0.25,clearcoatRoughness:0.6});
+  var skinTat=new THREE.MeshPhysicalMaterial({map:tattooTex(cfg.skinCss,'rgba(16,14,20,0.9)'),roughness:0.52,clearcoat:0.25,clearcoatRoughness:0.6});
+  var hairM=mat(cfg.hair,0.92), gloveM=new THREE.MeshPhysicalMaterial({color:cfg.gloves,roughness:0.38,clearcoat:0.7,clearcoatRoughness:0.35}), trimM=mat(cfg.trim,0.55);
+  var shortsM=new THREE.MeshStandardMaterial({map:shortsTex(cfg.shortsCss,cfg.trimCss,cfg.label),roughness:0.88});
 
   var root=new THREE.Group();
   var hips=new THREE.Group(); hips.position.y=0.98; root.add(hips);
@@ -332,6 +421,16 @@ function buildFighter(cfg){
   var chest=ball(0.235,cfg.tattoo?skinTat:skin,1.28,1.02,0.82); chest.position.y=0.47; torso.add(chest);
   var pecL=ball(0.105,skin,1.15,0.8,0.6); pecL.position.set(0.13,0.5,0.15); torso.add(pecL);
   var pecR=ball(0.105,skin,1.15,0.8,0.6); pecR.position.set(-0.13,0.5,0.15); torso.add(pecR);
+  var traps=ball(0.17,skin,1.55,0.62,0.85); traps.position.set(0,0.63,-0.03); torso.add(traps);
+  [-1,1].forEach(function(sd){
+    var lat=ball(0.13,skin,0.72,1.5,0.62); lat.position.set(sd*0.20,0.34,-0.09); lat.rotation.z=sd*0.28; torso.add(lat);
+    var obl=ball(0.085,skin,0.62,1.35,0.7); obl.position.set(sd*0.165,0.16,0.06); torso.add(obl);
+    var deltCap=ball(0.10,skin,1,0.85,1); deltCap.position.set(sd*0.29,0.60,0); torso.add(deltCap);
+  });
+  for(var ab=0;ab<3;ab++)[-1,1].forEach(function(sd){
+    var abM=ball(0.062,skin,0.95,0.82,0.5); abM.position.set(sd*0.068,0.315-ab*0.105,0.145-ab*0.012); torso.add(abM);
+  });
+  var navel=ball(0.016,mat(0x3a2417,0.8),1,1.3,0.5); navel.position.set(0,0.045,0.155); torso.add(navel);
 
   var headG=new THREE.Group(); headG.position.y=0.72; torso.add(headG);
   var neck=limb(0.07,0.085,0.14,skin); neck.position.y=0.1; neck.rotation.x=Math.PI; headG.add(neck);
@@ -342,32 +441,73 @@ function buildFighter(cfg){
     var mouth=ball(0.05,skin,1.1,0.55,0.7); mouth.position.set(0,0.085,0.125); headG.add(mouth);
   }
   var nose=ball(0.032,skin,0.8,1.15,0.9); nose.position.set(0,0.16,0.15); headG.add(nose);
+  var noseBridge=ball(0.02,skin,0.75,1.5,0.7); noseBridge.position.set(0,0.205,0.142); headG.add(noseBridge);
+  var lips=ball(0.037,new THREE.MeshStandardMaterial({color:0x9a5a4e,roughness:0.55}),1.25,0.5,0.6);
+  lips.position.set(0,0.088,0.138); headG.add(lips);
+  var chin=ball(0.05,skin,1.05,0.8,0.85); chin.position.set(0,0.028,0.085); headG.add(chin);
+  [-1,1].forEach(function(sd){
+    var cheek=ball(0.052,skin,1,0.8,0.72); cheek.position.set(sd*0.095,0.145,0.095); headG.add(cheek);
+    var temple=ball(0.055,skin,0.72,1.05,0.85); temple.position.set(sd*0.125,0.235,0.03); headG.add(temple);
+  });
+  /* progressive damage: swelling + cut + blood trickle (opacity driven by hp) */
+  var dmgMats=[];
+  function dmgMesh(geo,color,x,y,z,sx,sy,sz){
+    var mm=new THREE.MeshStandardMaterial({color:color,transparent:true,opacity:0,roughness:0.45});
+    var m=new THREE.Mesh(geo,mm); m.position.set(x,y,z); m.scale.set(sx||1,sy||1,sz||1);
+    headG.add(m); dmgMats.push(mm); return m;
+  }
+  dmgMesh(new THREE.SphereGeometry(0.045,10,8),0x7a3b4a, 0.062,0.20,0.125,1.15,0.8,0.55); /* swell L */
+  dmgMesh(new THREE.SphereGeometry(0.045,10,8),0x7a3b4a,-0.062,0.20,0.125,1.15,0.8,0.55); /* swell R */
+  dmgMesh(new THREE.BoxGeometry(0.055,0.012,0.014),0x8f1010, 0.06,0.252,0.148,1,1,1);      /* brow cut */
+  dmgMesh(new THREE.BoxGeometry(0.014,0.11,0.01),0x7d0d0d, 0.082,0.185,0.14,1,1,1);        /* blood trickle */
+  dmgMesh(new THREE.SphereGeometry(0.05,10,8),0x8a4a52, 0,0.10,0.13,1.3,0.75,0.5);         /* mouth bruise */
   [-1,1].forEach(function(s){
-    var eye=ball(0.02,mat(0x14100c,0.35)); eye.position.set(s*0.055,0.205,0.135); headG.add(eye);
+    var eyeW=ball(0.023,mat(0xf2ece2,0.3),1,0.82,0.6); eyeW.position.set(s*0.055,0.205,0.132); headG.add(eyeW);
+    var eye=ball(0.0125,mat(0x1c120a,0.25)); eye.position.set(s*0.055,0.205,0.15); headG.add(eye);
     var brow=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.018,0.02),hairM);
     brow.position.set(s*0.058,0.245,0.14); brow.rotation.z=s*-0.18; headG.add(brow);
-    var ear=ball(0.04,skin,0.5,0.85,0.7); ear.position.set(s*0.145,0.17,0); headG.add(ear);
+    var ear=ball(cfg.braids?0.04:0.048,skin,cfg.braids?0.5:0.62,0.85,0.72); ear.position.set(s*0.145,0.17,0); headG.add(ear);
   });
   /* hair */
   var hairTop=ball(0.165,hairM,0.98,0.92,1.02); hairTop.position.set(0,0.235,-0.025); headG.add(hairTop);
   if(cfg.braids){
-    for(var b=0;b<5;b++){
-      var braid=limb(0.028,0.02,0.42,hairM);
-      braid.position.set(-0.1+b*0.05,0.3,-0.13);
-      braid.rotation.x=0.22; headG.add(braid);
+    for(var b=0;b<7;b++){
+      var bx=-0.12+b*0.04;
+      for(var seg=0;seg<6;seg++){
+        var bead=ball(0.026-seg*0.0018,hairM,1,1.15,1);
+        bead.position.set(bx+Math.sin(seg*1.4+b)*0.008, 0.30-seg*0.068, -0.135-seg*0.016);
+        headG.add(bead);
+      }
+      var tip=ball(0.014,trimM); tip.position.set(bx,0.30-6*0.068,-0.135-6*0.016); headG.add(tip);
+    }
+    for(var b2=0;b2<4;b2++){
+      var corn=ball(0.03,hairM,0.8,0.55,2.6); corn.position.set(-0.09+b2*0.06,0.345,-0.02); headG.add(corn);
     }
   } else {
-    var mohawk=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.13,0.3),hairM);
-    mohawk.position.set(0,0.36,-0.02); mohawk.castShadow=true; headG.add(mohawk);
+    /* short crop with faded sides */
+    var crop=ball(0.162,hairM,0.96,0.78,1.0); crop.position.set(0,0.265,-0.03); headG.add(crop);
+    [-1,1].forEach(function(sd){
+      var fade=ball(0.13,new THREE.MeshStandardMaterial({map:skinTex(cfg.skinCss),roughness:0.8,color:0x9a8a7a}),0.42,0.95,0.95);
+      fade.position.set(sd*0.135,0.21,-0.02); headG.add(fade);
+    });
+    var fringe=ball(0.1,hairM,1.25,0.42,0.6); fringe.position.set(0,0.315,0.1); headG.add(fringe);
   }
 
   function arm(side){ /* side +1 = fighter left */
     var sh=new THREE.Group(); sh.position.set(side*0.30,0.56,0); torso.add(sh);
-    var delt=ball(0.115,cfg.tattoo&&side>0?skinTat:skin,1,1.1,1); sh.add(delt);
-    sh.add(limb(0.082,0.068,0.34,cfg.tattoo&&side>0?skinTat:skin));
+    var armSkin=cfg.tattoo&&side>0?skinTat:skin;
+    var delt=ball(0.12,armSkin,1,1.15,1); sh.add(delt);
+    sh.add(limb(0.084,0.066,0.34,armSkin));
+    var bicep=ball(0.082,armSkin,0.95,1.45,0.95); bicep.position.set(0,-0.15,0.028); sh.add(bicep);
+    var tricep=ball(0.074,armSkin,0.9,1.4,0.9); tricep.position.set(0,-0.17,-0.035); sh.add(tricep);
     var el=new THREE.Group(); el.position.y=-0.34; sh.add(el);
-    el.add(limb(0.064,0.052,0.30,cfg.tattoo&&side>0?skinTat:skin));
-    var glove=ball(0.105,gloveM,0.95,1.12,1.05); glove.position.y=-0.36; el.add(glove);
+    var elbowBall=ball(0.058,armSkin); el.add(elbowBall);
+    el.add(limb(0.066,0.05,0.30,armSkin));
+    var forearm=ball(0.068,armSkin,0.95,1.5,0.95); forearm.position.set(0,-0.11,0.01); el.add(forearm);
+    var glove=ball(0.105,gloveM,0.95,1.12,1.08); glove.position.y=-0.36; el.add(glove);
+    var thumb=ball(0.042,gloveM,0.8,1.35,0.8); thumb.position.set(side*-0.075,-0.33,0.045); thumb.rotation.z=side*0.5; el.add(thumb);
+    var knuckle=ball(0.082,gloveM,1.08,0.62,0.9); knuckle.position.set(0,-0.435,0.028); el.add(knuckle);
+    var gloveLogo=ball(0.045,trimM,1,0.7,0.35); gloveLogo.position.set(0,-0.34,0.105); el.add(gloveLogo);
     var cuff=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.075,0.09,10),trimM);
     cuff.position.y=-0.27; el.add(cuff);
     return {sh:sh, el:el};
@@ -376,18 +516,28 @@ function buildFighter(cfg){
     var hip=new THREE.Group(); hip.position.set(side*0.13,-0.04,0); hips.add(hip);
     var shortLeg=new THREE.Mesh(new THREE.CylinderGeometry(0.135,0.15,0.3,10),shortsM);
     shortLeg.position.y=-0.13; shortLeg.castShadow=true; hip.add(shortLeg);
-    hip.add(limb(0.105,0.082,0.44,skin));
+    hip.add(limb(0.108,0.08,0.44,skin));
+    var thigh=ball(0.115,skin,0.95,1.55,1.0); thigh.position.set(0,-0.24,0.022); hip.add(thigh);
+    var ham=ball(0.095,skin,0.9,1.45,0.9); ham.position.set(0,-0.26,-0.04); hip.add(ham);
     var knee=new THREE.Group(); knee.position.y=-0.44; hip.add(knee);
-    knee.add(limb(0.078,0.055,0.44,skin));
+    var kneeCap=ball(0.062,skin,0.95,0.9,0.8); kneeCap.position.set(0,0,0.045); knee.add(kneeCap);
+    knee.add(limb(0.076,0.052,0.44,skin));
+    var calf=ball(0.082,skin,0.92,1.5,0.95); calf.position.set(0,-0.14,-0.032); knee.add(calf);
+    var shin=ball(0.05,skin,0.8,1.9,0.62); shin.position.set(0,-0.24,0.038); knee.add(shin);
     var foot=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.055,0.24),skin);
     foot.position.set(0,-0.46,0.055); foot.castShadow=true; knee.add(foot);
+    var heel=ball(0.052,skin,0.95,0.85,1); heel.position.set(0,-0.455,-0.055); knee.add(heel);
+    for(var toe=0;toe<4;toe++){
+      var toeM=ball(0.021-toe*0.0025,skin,0.9,0.75,1.25);
+      toeM.position.set(-0.036+toe*0.024,-0.472,0.185); knee.add(toeM);
+    }
     var wrap=new THREE.Mesh(new THREE.CylinderGeometry(0.062,0.062,0.09,10),trimM);
     wrap.position.y=-0.4; knee.add(wrap);
     return {hip:hip, knee:knee};
   }
   var armL=arm(1), armR=arm(-1), legL=leg(1), legR=leg(-1);
   scene.add(root);
-  return {root:root,hips:hips,torso:torso,headG:headG,armL:armL,armR:armR,legL:legL,legR:legR};
+  return {root:root,hips:hips,torso:torso,headG:headG,armL:armL,armR:armR,legL:legL,legR:legR,dmgMats:dmgMats,skinMats:[skin,skinTat]};
 }
 
 /* ================= Fight state ================= */
@@ -516,7 +666,7 @@ function applyHit(att,def,name){
     var headPos=def.pos.clone(); headPos.y=fightState==='ground'?0.45:1.62;
     burst(headPos, name==='jab'?7:16, 2.6, 1.6);
     if(name==='cross'||name==='kick'||name==='knee'||name==='takedown'){
-      hitStop=0.07; camShake=Math.min(0.16,camShake+0.09);
+      hitStop=0.07; camShake=Math.min(0.16,camShake+0.09); camPunch=1;
     }
     pushBack(def,att,name==='takedown'?0.5:0.2);
     grapple.inactive=0;
@@ -536,6 +686,7 @@ function applyHit(att,def,name){
     if(att.combo>=3) crowdPop();
   }
   def.hp=Math.max(0,def.hp-dmg);
+  updateDamage(def);
   if(name==='advance' && fightState==='ground' && grapple.top===att){
     if(Math.random()<0.72 && grapple.pos<3){
       grapple.pos++;
@@ -548,6 +699,14 @@ function applyHit(att,def,name){
     feedback("HE'S HURT BAD!",'#ff8a7a');
   }
   if(def.hp<=0 && !def.ko){ def.ko=true; def.downT=999; endFight(att, fightState==='ground'||fightState==='sub' ? 'TKO — REF STOPPAGE' : 'KNOCKOUT'); }
+}
+function updateDamage(f){
+  var lost=100-f.hp;
+  var swell=Math.min(0.92,Math.max(0,(lost-18)/70));
+  var cut=Math.min(0.95,Math.max(0,(lost-42)/45));
+  var blood=Math.min(0.9,Math.max(0,(lost-55)/40));
+  var m=f.vis.dmgMats; if(!m) return;
+  m[0].opacity=swell; m[1].opacity=swell*0.75; m[2].opacity=cut; m[3].opacity=blood; m[4].opacity=swell*0.8;
 }
 function pushBack(def,att,amt){
   var dx=def.pos.x-att.pos.x, dz=def.pos.z-att.pos.z, l=Math.sqrt(dx*dx+dz*dz)||1;
@@ -1144,7 +1303,7 @@ document.getElementById('rematchBtn').addEventListener('click',startFight);
 window.CAGE={start:startFight,
   get player(){return player;}, get ai(){return ai;},
   strike:function(n){ return startAction(player,n||'cross'); },
-  setHp:function(p,a){ player.hp=p; ai.hp=a; },
+  setHp:function(p,a){ player.hp=p; ai.hp=a; updateDamage(player); updateDamage(ai); },
   teleport:function(px,pz,ax,az){ player.pos.set(px,0,pz); ai.pos.set(ax,0,az); },
   clinch:function(){ player.pos.set(-0.3,0,0); ai.pos.set(0.3,0,0); enterClinch(player); ai.aiThink=30; },
   ground:function(pos,playerTop){ player.pos.set(0,0,0); ai.pos.set(0.8,0,0);
@@ -1225,7 +1384,7 @@ function animate(){
   /* broadcast camera: side view of the midpoint, follows action */
   var mid=new THREE.Vector3().addVectors(player.pos,ai.pos).multiplyScalar(0.5);
   var d=dist(player,ai);
-  var want=new THREE.Vector3(mid.x*0.6, 1.95+Math.min(0.7,d*0.11), 5.35+Math.min(1.9,d*0.48));
+  var want=new THREE.Vector3(mid.x*0.6, 1.58+Math.min(0.5,d*0.10), 4.55+Math.min(1.7,d*0.44));
   camPos.lerp(want,0.045);
   camera.position.copy(camPos);
   if(camShake>0.003){
@@ -1233,7 +1392,14 @@ function animate(){
     camera.position.y+=(Math.random()-0.5)*camShake;
     camShake*=Math.pow(0.001,rawDt*2.2);
   }
-  camera.lookAt(mid.x,1.02,mid.z);
+  camera.lookAt(mid.x,1.08,mid.z);
+  if(camPunch>0.01){ camPunch*=Math.pow(0.02,rawDt*1.6); } else camPunch=0;
+  var wantFov=46-camPunch*5;
+  if(Math.abs(camera.fov-wantFov)>0.05){ camera.fov=wantFov; camera.updateProjectionMatrix(); }
+  /* sweat shine builds over the round */
+  var sweat=Math.min(1,elapsed/75);
+  [player,ai].forEach(function(f){ if(f&&f.vis.skinMats) f.vis.skinMats.forEach(function(m){
+    m.roughness=0.52-sweat*0.24; m.clearcoat=0.25+sweat*0.55; }); });
   spot.target.position.copy(mid);
   renderer.render(scene,camera);
 }
@@ -1243,6 +1409,7 @@ addEventListener('resize',function(){
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
+  applyScreenGrade();
 });
 })();
 </script>
